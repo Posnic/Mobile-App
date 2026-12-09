@@ -37,7 +37,8 @@ test("refuses ambiguous worksheets, formula prices, styled numeric identifiers a
 });
 
 test("sparse Excel prices retain worksheet coordinates for review errors", () => {
-  const bytes = modify("xl/worksheets/sheet1.xml", xml =>
-    xml.replace(/r="([A-Z]*)2"/g, (_, column) => 'r="' + column + '19"'));
+  const bytes = modify("xl/worksheets/sheet1.xml", (xml) =>
+    xml.replace(/r="([A-Z]*)2"/g, (_, column) => 'r="' + column + '19"'),
+  );
   assert.deepEqual(readAssistWorkbook(bytes).rowNumbers, [19]);
 });

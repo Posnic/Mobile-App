@@ -43,7 +43,7 @@ type ChatFile = {
   document?: ReturnType<typeof readOrderDocument>;
   documentReview?: AssistTurn;
   photo?: { data: string; target: string };
-  selection?: ReturnType<typeof readAssistCsv> & {rowNumbers?: number[]};
+  selection?: ReturnType<typeof readAssistCsv> & { rowNumbers?: number[] };
   review?: string;
   answer?: string;
   tables?: Awaited<ReturnType<MobileAssist["kitchenTables"]>>;
@@ -112,7 +112,9 @@ export function AssistChat({
   const [savedItems, setSavedItems] = useState<
     Record<number, AssistItem | undefined>
   >({});
-  const [openTaxes, setOpenTaxes] = useState<Record<string, AssistTax | undefined>>({});
+  const [openTaxes, setOpenTaxes] = useState<
+    Record<string, AssistTax | undefined>
+  >({});
   const [saved, setSaved] = useState<SavedMessage[]>([]);
   const [history, setHistory] = useState<HistoryPage | null>(null);
   const [historyQuery, setHistoryQuery] = useState("");
@@ -267,26 +269,32 @@ export function AssistChat({
         );
         const excerpt = documentExcerpt(
           named?.prompt ?? question,
-          access.cloud ? attached?.document?.text ?? "" : "",
+          access.cloud ? (attached?.document?.text ?? "") : "",
           access.cloud ? attached?.document?.pages : undefined,
           entry.documentId !== undefined,
         );
-        if (named?.missing || excerpt !== undefined || (named && !access.cloud)) {
+        if (
+          named?.missing ||
+          excerpt !== undefined ||
+          (named && !access.cloud)
+        ) {
           setEntries((all) => [
             ...all,
             {
               question,
               localDocument: true,
               reply: {
-                answer:
-                  !access.cloud
-                    ? t("assistFileRequiresCloud")
-                    : named?.missing || !attached?.document
+                answer: !access.cloud
+                  ? t("assistFileRequiresCloud")
+                  : named?.missing || !attached?.document
                     ? t("assistAttachNamed")
                     : excerpt || t("assistTextNoMatch"),
-                cloud_offer: !access.cloud && access.state === "expired"
-                  ? "renew"
-                  : !access.cloud && access.state === "community" ? "signup" : undefined,
+                cloud_offer:
+                  !access.cloud && access.state === "expired"
+                    ? "renew"
+                    : !access.cloud && access.state === "community"
+                      ? "signup"
+                      : undefined,
               },
             },
           ]);
@@ -305,7 +313,12 @@ export function AssistChat({
             reply.receipt_print?.id ?? reply.receipt_context;
           setEntries((all) => [...all, { question, reply }]);
           if (reply.conversation_id) setConversation(reply.conversation_id);
-          if (access.cloud && access.mode === "auto" && reply.receipt_print?.auto && reply.receipt_print.requestId)
+          if (
+            access.cloud &&
+            access.mode === "auto" &&
+            reply.receipt_print?.auto &&
+            reply.receipt_print.requestId
+          )
             await printReceipt(reply, false);
         }
       } catch (error) {
@@ -374,18 +387,35 @@ export function AssistChat({
     const tax = openTaxes[id];
     return (
       <View>
-        <Pressable accessibilityRole="button" disabled={busy}
-          onPress={() => void run(async () => {
-            const value = tax ? undefined : await api.tax(id);
-            if (mounted.current) setOpenTaxes(previous => ({ ...previous, [id]: value }));
-          })}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() =>
+            void run(async () => {
+              const value = tax ? undefined : await api.tax(id);
+              if (mounted.current)
+                setOpenTaxes((previous) => ({ ...previous, [id]: value }));
+            })
+          }
+        >
           <Text style={{ color: p.accent, paddingVertical: 10 }}>
             {tax ? t("close") + " · " + tax.name : t("assistViewTaxRate")}
           </Text>
         </Pressable>
-        {tax && <Text selectable style={{ color: p.ink }}>
-          {[tax.name, new Intl.NumberFormat(locale, {style: "percent", maximumFractionDigits: 2}).format(tax.rate / 100), tax.branch_name].filter(Boolean).join(" · ")}
-        </Text>}
+        {tax && (
+          <Text selectable style={{ color: p.ink }}>
+            {[
+              tax.name,
+              new Intl.NumberFormat(locale, {
+                style: "percent",
+                maximumFractionDigits: 2,
+              }).format(tax.rate / 100),
+              tax.branch_name,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        )}
       </View>
     );
   };
@@ -943,23 +973,30 @@ export function AssistChat({
           )}
         </View>
       )}
-      {!history && !saved.length && !entries.length && !asking && !queue.length && !file && (
-        <View style={{ gap: 4 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showStarter }}
-            onPress={() => setShowStarter(open => !open)}
-            style={{ alignSelf: "flex-start", padding: 8 }}
-          >
-            <Text style={{ color: p.accent }}>{t("assistStarter")}</Text>
-          </Pressable>
-          {showStarter && (
-            <Text style={{ color: p.ink }}>
-              {t("assistStarterSteps").replace("{mode}", () => t("assistAsk"))}
-            </Text>
-          )}
-        </View>
-      )}
+      {!history &&
+        !saved.length &&
+        !entries.length &&
+        !asking &&
+        !queue.length &&
+        !file && (
+          <View style={{ gap: 4 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showStarter }}
+              onPress={() => setShowStarter((open) => !open)}
+              style={{ alignSelf: "flex-start", padding: 8 }}
+            >
+              <Text style={{ color: p.accent }}>{t("assistStarter")}</Text>
+            </Pressable>
+            {showStarter && (
+              <Text style={{ color: p.ink }}>
+                {t("assistStarterSteps").replace("{mode}", () =>
+                  t("assistAsk"),
+                )}
+              </Text>
+            )}
+          </View>
+        )}
       {!history &&
         saved.map((message, index) => {
           const user = message.role === "user",
@@ -1007,7 +1044,15 @@ export function AssistChat({
       {!history &&
         entries.map(
           (
-            { question, reply, result, savedItemId, savedTaxId, item, canRefreshPrint },
+            {
+              question,
+              reply,
+              result,
+              savedItemId,
+              savedTaxId,
+              item,
+              canRefreshPrint,
+            },
             i,
           ) => (
             <View key={i} style={{ gap: 10 }}>
@@ -1442,36 +1487,40 @@ export function AssistChat({
                   )}
                 </View>
               )}
-              {!file.review && file.selection?.kinds.map((kind) => (
-                <Pressable
-                  key={kind}
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={() =>
-                    void run(async () => {
-                      const review = await api.previewCsv(
-                        kind,
-                        file.selection!.encode(kind),
-                        file.selection!.rowNumbers,
-                      );
-                      if (mounted.current)
-                        setFile({
-                          name: file.name,
-                          answer: review.answer,
-                          review: review.review,
-                          selection: kind === "prices" ? file.selection : undefined,
-                        });
-                    })
-                  }
-                >
-                  <Text style={{ color: p.accent, padding: 8 }}>
-                    {t(
-                      kind === "prices" ? "assistCsvReview" : "assistCsvItems",
-                    )}{" "}
-                    · {file.selection!.count}
-                  </Text>
-                </Pressable>
-              ))}
+              {!file.review &&
+                file.selection?.kinds.map((kind) => (
+                  <Pressable
+                    key={kind}
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={() =>
+                      void run(async () => {
+                        const review = await api.previewCsv(
+                          kind,
+                          file.selection!.encode(kind),
+                          file.selection!.rowNumbers,
+                        );
+                        if (mounted.current)
+                          setFile({
+                            name: file.name,
+                            answer: review.answer,
+                            review: review.review,
+                            selection:
+                              kind === "prices" ? file.selection : undefined,
+                          });
+                      })
+                    }
+                  >
+                    <Text style={{ color: p.accent, padding: 8 }}>
+                      {t(
+                        kind === "prices"
+                          ? "assistCsvReview"
+                          : "assistCsvItems",
+                      )}{" "}
+                      · {file.selection!.count}
+                    </Text>
+                  </Pressable>
+                ))}
               {file.review && (
                 <Pressable
                   accessibilityRole="button"
@@ -1480,10 +1529,19 @@ export function AssistChat({
                     void run(async () => {
                       try {
                         const answer = await api.applyFile(file.review!);
-                        if (mounted.current) setFile({ name: file.name, answer });
+                        if (mounted.current)
+                          setFile({ name: file.name, answer });
                       } catch (error) {
-                        if (mounted.current && file.selection && error instanceof ApiError && error.code === "stale_price_review")
-                          setFile({ name: file.name, selection: file.selection });
+                        if (
+                          mounted.current &&
+                          file.selection &&
+                          error instanceof ApiError &&
+                          error.code === "stale_price_review"
+                        )
+                          setFile({
+                            name: file.name,
+                            selection: file.selection,
+                          });
                         throw error;
                       }
                     })
@@ -1586,9 +1644,15 @@ export function AssistChat({
                     t("next") + " · " + entry.text,
                     () => {
                       setQueue((current) => {
-                        const index = current.findIndex((item) => item.id === entry.id);
+                        const index = current.findIndex(
+                          (item) => item.id === entry.id,
+                        );
                         if (index <= 0) return current;
-                        return [current[index]!, ...current.slice(0, index), ...current.slice(index + 1)];
+                        return [
+                          current[index]!,
+                          ...current.slice(0, index),
+                          ...current.slice(index + 1),
+                        ];
                       });
                     },
                     queue[0]?.id === entry.id,

@@ -269,7 +269,8 @@ export class MobileAssist {
       .parse(await this.request(path, body, method)).data;
   }
   async tax(idToRead: string) {
-    const tax = z.object({ data: taxDetails })
+    const tax = z
+      .object({ data: taxDetails })
       .parse(await this.request("/tax-rates/" + id.parse(idToRead))).data;
     if (tax._id !== idToRead) throw new ApiError("invalidServer");
     return tax;
@@ -290,8 +291,13 @@ export class MobileAssist {
           answer: z.string(),
         }),
       })
-      .parse(await this.request("/files/preview", { extension: "csv", data, rowNumbers }))
-      .data;
+      .parse(
+        await this.request("/files/preview", {
+          extension: "csv",
+          data,
+          rowNumbers,
+        }),
+      ).data;
   }
   async previewCashLines(lines: string) {
     return z

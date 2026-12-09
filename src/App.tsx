@@ -1850,9 +1850,24 @@ function Till() {
         </>
       );
     if (!shop) return null;
-    if ((screen === "aiAssist" || screen === "aiAssistSettings") && shop.mode === "live" && shop.baseUrl && shop.capabilities.aiAssist)
-      return <AssistChat key={[shop.baseUrl, shop.id, shop.branchId, shop.staffId].join("/")}
-        initialSettings={screen === "aiAssistSettings"} base={shop.baseUrl} palette={palette} locale={locale} currency={shop.currency} t={t} close={() => go(screen === "aiAssistSettings" ? "more" : "sell")} />;
+    if (
+      (screen === "aiAssist" || screen === "aiAssistSettings") &&
+      shop.mode === "live" &&
+      shop.baseUrl &&
+      shop.capabilities.aiAssist
+    )
+      return (
+        <AssistChat
+          key={[shop.baseUrl, shop.id, shop.branchId, shop.staffId].join("/")}
+          initialSettings={screen === "aiAssistSettings"}
+          base={shop.baseUrl}
+          palette={palette}
+          locale={locale}
+          currency={shop.currency}
+          t={t}
+          close={() => go(screen === "aiAssistSettings" ? "more" : "sell")}
+        />
+      );
     if (screen === "inventory" && !shop.capabilities.inventory)
       return (
         <>
@@ -3673,7 +3688,10 @@ function Till() {
             </View>
             {menu("pause-circle", t("held"), "held")}
             {menu("lock", t("setPin"), "pin")}
-            {shop.mode === "live" && shop.baseUrl && shop.capabilities.aiAssist && menu("zap", "AI Assist", "aiAssistSettings", t("settings"))}
+            {shop.mode === "live" &&
+              shop.baseUrl &&
+              shop.capabilities.aiAssist &&
+              menu("zap", "AI Assist", "aiAssistSettings", t("settings"))}
             {pinEnabled && button(t("lockNow"), lock)}
             {button(t("switchUser"), () => setConfirmSignOut(true))}
             {shop.permissions.itemWrite &&
@@ -3927,11 +3945,25 @@ function Till() {
           >
             {content()}
           </GestureScroll>
-          {shop?.mode === "live" && shop.baseUrl && shop.capabilities.aiAssist && !locked &&
+          {shop?.mode === "live" &&
+            shop.baseUrl &&
+            shop.capabilities.aiAssist &&
+            !locked &&
             (screen === "sell" || screen === "quick") && (
-              <Pressable accessibilityRole="button" accessibilityLabel="AI Assist" testID="open-ai-assist"
-                onPress={() => go("aiAssist")} style={{ alignSelf: "flex-end", marginRight: 16,
-                  marginVertical: 4, padding: 12, borderRadius: 24, backgroundColor: palette.accent }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="AI Assist"
+                testID="open-ai-assist"
+                onPress={() => go("aiAssist")}
+                style={{
+                  alignSelf: "flex-end",
+                  marginRight: 16,
+                  marginVertical: 4,
+                  padding: 12,
+                  borderRadius: 24,
+                  backgroundColor: palette.accent,
+                }}
+              >
                 <Feather name="zap" size={21} color={palette.onAccent} />
               </Pressable>
             )}

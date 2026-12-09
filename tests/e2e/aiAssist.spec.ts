@@ -107,7 +107,9 @@ for (const edition of [
             const bytes = Buffer.from(req.postDataJSON().pcm, "base64");
             expect(bytes.length).toBeGreaterThan(1000);
             expect(bytes.length).toBeLessThanOrEqual(640000);
-            data = { data: { text: dictations++ === 0 ? "ஒரு Diet Coke" : "" } };
+            data = {
+              data: { text: dictations++ === 0 ? "ஒரு Diet Coke" : "" },
+            };
           } else if (path.endsWith("/restaurant/review-lines")) {
             expect(restaurant).toBe(true);
             expect(req.postDataJSON()).toEqual({ lines_text: "2 x 0007" });
@@ -193,7 +195,14 @@ for (const edition of [
                       cash_review: sale,
                     },
                   },
-                  ...(cloud ? [{ role: "assistant", payload: { answer: "Pilot tax saved.", taxId: tax } }] : []),
+                  ...(cloud
+                    ? [
+                        {
+                          role: "assistant",
+                          payload: { answer: "Pilot tax saved.", taxId: tax },
+                        },
+                      ]
+                    : []),
                   ...(cloud
                     ? [
                         {
@@ -243,13 +252,29 @@ for (const edition of [
                 conversation_id: sale,
               },
             };
-          } else if (path.endsWith("/ask") && req.postDataJSON().question === "Add tax Pilot at 7.5%") {
-            data = {data: {answer: "Save Pilot tax at 7.5%?", proposal: tax, conversation_id: sale}};
+          } else if (
+            path.endsWith("/ask") &&
+            req.postDataJSON().question === "Add tax Pilot at 7.5%"
+          ) {
+            data = {
+              data: {
+                answer: "Save Pilot tax at 7.5%?",
+                proposal: tax,
+                conversation_id: sale,
+              },
+            };
           } else if (path.endsWith("/reviews/" + tax + "/confirm")) {
-            data = {data: {answer: "Pilot tax saved.", taxId: tax}};
+            data = { data: { answer: "Pilot tax saved.", taxId: tax } };
           } else if (path.endsWith("/tax-rates/" + tax)) {
             expect(req.method()).toBe("GET");
-            data = {data: {_id: tax, name: "Pilot", rate: 7.5, branch_name: "Test outlet"}};
+            data = {
+              data: {
+                _id: tax,
+                name: "Pilot",
+                rate: 7.5,
+                branch_name: "Test outlet",
+              },
+            };
           } else if (path.endsWith("/reviews/" + item + "/confirm")) {
             data = { data: { answer: "Diet Coke created.", itemId: item } };
           } else if (path.endsWith("/catalog/" + item)) {
@@ -510,11 +535,18 @@ for (const edition of [
       await page.getByLabel("Password", { exact: true }).fill("fixture");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await page.getByTestId("open-ai-assist").click();
-      const starter = page.getByRole("button", { name: "Getting started", exact: true });
+      const starter = page.getByRole("button", {
+        name: "Getting started",
+        exact: true,
+      });
       await starter.click();
-      await expect(page.getByText(/Ask how to record a sale or import items/)).toBeVisible();
+      await expect(
+        page.getByText(/Ask how to record a sale or import items/),
+      ).toBeVisible();
       await starter.click();
-      await expect(page.getByText(/Ask how to record a sale or import items/)).toHaveCount(0);
+      await expect(
+        page.getByText(/Ask how to record a sale or import items/),
+      ).toHaveCount(0);
       const attach = page.getByRole("button", { name: /Attach file/ });
       const microphone = page.getByRole("button", { name: /Dictate message/ });
       if (edition === "Cloud") {
@@ -541,8 +573,14 @@ for (const edition of [
         ).toBeDisabled();
         await page.getByTestId("assist-question").fill("Review only");
         await microphone.click();
-        await expect(page.getByText("No speech recognized. Try again or type your message.")).toBeVisible();
-        await expect(page.getByTestId("assist-question")).toHaveValue("Review only");
+        await expect(
+          page.getByText(
+            "No speech recognized. Try again or type your message.",
+          ),
+        ).toBeVisible();
+        await expect(page.getByTestId("assist-question")).toHaveValue(
+          "Review only",
+        );
         await expect(
           page.getByRole("button", { name: "Send", exact: true }),
         ).toBeEnabled();
@@ -729,16 +767,28 @@ for (const edition of [
         await composer.fill("Please summarize it.");
         await page.getByRole("button", { name: "Send", exact: true }).click();
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        for (const question of ["Check stock", "Review prices", "Create another sale"]) {
+        for (const question of [
+          "Check stock",
+          "Review prices",
+          "Create another sale",
+        ]) {
           await composer.fill(question);
           await page.getByRole("button", { name: "Send", exact: true }).click();
         }
         await composer.fill("Keep this draft");
-        await page.getByRole("button", {name:"Clear · Create another sale"}).click();
-        await page.getByRole("button", {name:"Change · Review prices"}).click();
-        await page.getByRole("textbox", {name:"Change",exact:true}).fill("Review current prices");
-        await page.getByRole("button", {name:"Save",exact:true}).click();
-        await page.getByRole("button", {name:"Next · Review current prices"}).click();
+        await page
+          .getByRole("button", { name: "Clear · Create another sale" })
+          .click();
+        await page
+          .getByRole("button", { name: "Change · Review prices" })
+          .click();
+        await page
+          .getByRole("textbox", { name: "Change", exact: true })
+          .fill("Review current prices");
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        await page
+          .getByRole("button", { name: "Next · Review current prices" })
+          .click();
         release();
         await expect(
           page.getByText(
@@ -746,12 +796,21 @@ for (const edition of [
             { exact: true },
           ),
         ).toBeVisible();
-        const expectedAsks = ["Check open orders", "Review current prices", "Check stock"];
+        const expectedAsks = [
+          "Check open orders",
+          "Review current prices",
+          "Check stock",
+        ];
         await expect.poll(() => asks).toEqual(expectedAsks);
         await expect(composer).toHaveValue("Keep this draft");
         await composer.fill("How much tax is on the uploaded invoice?");
         await page.getByRole("button", { name: "Send", exact: true }).click();
-        await expect(page.getByText("Attach the named document to read it on this device.", { exact: true })).toHaveCount(2);
+        await expect(
+          page.getByText(
+            "Attach the named document to read it on this device.",
+            { exact: true },
+          ),
+        ).toHaveCount(2);
         expect(asks).toEqual(expectedAsks);
         await page.unroute(endpoint);
         for (const [type, label, total] of [
@@ -902,11 +961,21 @@ for (const edition of [
         await expect(attach).toBeDisabled();
         const privateQuestion = "Read confidential-customer-note.pdf";
         await page.getByTestId("assist-question").fill(privateQuestion);
-        await page.getByRole("button", {name:"Send",exact:true}).click();
-        await expect(page.getByText("Reading files on this device requires active Cloud access.")).toBeVisible();
-        await expect(page.getByRole("link",{name:expired?"Renew Cloud":"Try Cloud"})).toBeVisible();
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await expect(
+          page.getByText(
+            "Reading files on this device requires active Cloud access.",
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("link", {
+            name: expired ? "Renew Cloud" : "Try Cloud",
+          }),
+        ).toBeVisible();
         expect(questionsSent).not.toContain(privateQuestion);
-        await page.getByRole("button",{name:"New chat",exact:true}).click();
+        await page
+          .getByRole("button", { name: "New chat", exact: true })
+          .click();
       }
 
       await page
@@ -1053,8 +1122,10 @@ for (const edition of [
         exact: true,
       });
       if (cloud) {
-        await page.getByRole("button", {name: "View tax rate"}).click();
-        await expect(page.getByText("Pilot · 7.5% · Test outlet", {exact: true})).toBeVisible();
+        await page.getByRole("button", { name: "View tax rate" }).click();
+        await expect(
+          page.getByText("Pilot · 7.5% · Test outlet", { exact: true }),
+        ).toBeVisible();
         await savedItem.click();
         await expect(
           page.getByText("SKU · COKE-300", { exact: true }),
@@ -1106,10 +1177,12 @@ for (const edition of [
       ).toHaveCount(0);
       if (cloud) {
         await page.getByTestId("assist-question").fill("Add tax Pilot at 7.5%");
-        await page.getByRole("button", {name: "Send", exact: true}).click();
-        await page.getByRole("button", {name: "Save", exact: true}).click();
-        await page.getByRole("button", {name: "View tax rate"}).click();
-        await expect(page.getByText("Pilot · 7.5% · Test outlet", {exact: true})).toBeVisible();
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        await page.getByRole("button", { name: "View tax rate" }).click();
+        await expect(
+          page.getByText("Pilot · 7.5% · Test outlet", { exact: true }),
+        ).toBeVisible();
         await page.getByTestId("assist-question").fill("Add Diet Coke Rs70");
         await page.getByRole("button", { name: "Send", exact: true }).click();
         await expect(
@@ -1171,7 +1244,11 @@ for (const edition of [
               data: {
                 conversation_id: sale,
                 answer: "Received " + body.question,
-                receipt_context: ["Second", "After retry"].includes(body.question) ? sale : undefined,
+                receipt_context: ["Second", "After retry"].includes(
+                  body.question,
+                )
+                  ? sale
+                  : undefined,
               },
             },
           });
@@ -1224,10 +1301,17 @@ for (const edition of [
         await submit("Look up latest receipt");
         await expect(retry).toBeVisible();
         await submit("Print that receipt");
-        await page.getByRole("button", { name: "Clear · Look up latest receipt" }).click();
+        await page
+          .getByRole("button", { name: "Clear · Look up latest receipt" })
+          .click();
         await retry.click();
-        await expect(page.getByText("Received Print that receipt", {exact:true})).toBeVisible();
-        expect(sent.slice(6)).toEqual(["Look up latest receipt", "Print that receipt"]);
+        await expect(
+          page.getByText("Received Print that receipt", { exact: true }),
+        ).toBeVisible();
+        expect(sent.slice(6)).toEqual([
+          "Look up latest receipt",
+          "Print that receipt",
+        ]);
       }
       await page.getByLabel("Close", { exact: true }).click();
       await page.getByRole("tab", { name: "More", exact: true }).click();
@@ -1253,10 +1337,15 @@ for (const edition of [
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect.poll(() => tickets).toBe(2);
       if (edition === "Community") {
-        const assistMenu = page.getByRole("button", {name:"AI Assist",exact:true});
+        const assistMenu = page.getByRole("button", {
+          name: "AI Assist",
+          exact: true,
+        });
         assistEnabled = false;
         await page.clock.fastForward(31000);
-        await expect(page.getByRole("tab",{name:"More",exact:true})).toHaveAttribute("aria-selected","true");
+        await expect(
+          page.getByRole("tab", { name: "More", exact: true }),
+        ).toHaveAttribute("aria-selected", "true");
         await expect(assistMenu).toHaveCount(0);
         await expect(page.getByTestId("open-ai-assist")).toHaveCount(0);
         assistEnabled = true;

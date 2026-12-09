@@ -49,7 +49,11 @@ test("every supported POS language supplies every mobile message without English
       );
       assert.equal(translator(language.code)(key), pack[key]);
     }
-    assert.equal(pack.assistStarterSteps?.split("{mode}").length, 2, language.code);
+    assert.equal(
+      pack.assistStarterSteps?.split("{mode}").length,
+      2,
+      language.code,
+    );
     assert.deepEqual(translationCoverage(language.code), {
       translated: Object.keys(en).length,
       total: Object.keys(en).length,

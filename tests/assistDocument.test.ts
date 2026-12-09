@@ -109,8 +109,17 @@ test("PDF excerpts cite actual pages and preserve duplicate references on separa
 
 test("polite follow-ups use the active attachment while POS requests keep their normal route", () => {
   const source = "WEST-15\n2 x COLA";
-  assert.equal(documentExcerpt("How many crates in the attached supplier invoice?", "Dispatch\nCrates: 12"), "Crates: 12");
-  assert.deepEqual(namedDocumentPrompt("How much tax in bill.pdf?", "bill.pdf"), { prompt: "How much tax in this file?" });
+  assert.equal(
+    documentExcerpt(
+      "How many crates in the attached supplier invoice?",
+      "Dispatch\nCrates: 12",
+    ),
+    "Crates: 12",
+  );
+  assert.deepEqual(
+    namedDocumentPrompt("How much tax in bill.pdf?", "bill.pdf"),
+    { prompt: "How much tax in this file?" },
+  );
   assert.equal(documentExcerpt("How many sales today?", source), undefined);
   for (const question of [
     "Please summarize it.",

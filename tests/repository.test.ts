@@ -530,7 +530,11 @@ test("online authorization refusal suspends new actions without discarding paid 
       ...trainingShop,
       mode: "live",
       baseUrl: "https://shop.example/api",
-      capabilities: { ...trainingShop.capabilities, saleSync: true, aiAssist: true },
+      capabilities: {
+        ...trainingShop.capabilities,
+        saleSync: true,
+        aiAssist: true,
+      },
     },
     trainingItems,
   );

@@ -77,8 +77,14 @@ export class PosnicApi {
                         ? "serverUpgrade"
                         : "networkError",
           response.status,
-          path.startsWith("/ask-posnic/") && response.status >= 400 && response.status < 500 && typeof serverMessage === "string"
-            ? serverMessage.slice(0, path === "/ask-posnic/files/preview" ? 4096 : 400)
+          path.startsWith("/ask-posnic/") &&
+            response.status >= 400 &&
+            response.status < 500 &&
+            typeof serverMessage === "string"
+            ? serverMessage.slice(
+                0,
+                path === "/ask-posnic/files/preview" ? 4096 : 400,
+              )
             : undefined,
           details?.code === "stale_price_review" ? details.code : undefined,
         );

@@ -99,8 +99,17 @@ export function readAssistWorkbook(bytes: Uint8Array) {
     const rowNumbers: number[] = [];
     const matrix = rows.map((row, index) => {
       const cells = Array.from(row.getElementsByTagNameNS("*", "c"));
-      const number = Number(row.getAttribute("r") || cells[0]?.getAttribute("r")?.match(/\d+$/)?.[0] || (rowNumbers.at(-1) || 0) + 1);
-      if (!Number.isInteger(number) || number <= (rowNumbers.at(-1) || 0) || number > 1048576) invalid();
+      const number = Number(
+        row.getAttribute("r") ||
+          cells[0]?.getAttribute("r")?.match(/\d+$/)?.[0] ||
+          (rowNumbers.at(-1) || 0) + 1,
+      );
+      if (
+        !Number.isInteger(number) ||
+        number <= (rowNumbers.at(-1) || 0) ||
+        number > 1048576
+      )
+        invalid();
       rowNumbers.push(number);
       const values = new Map<number, string>();
       for (const cell of cells) {
@@ -155,7 +164,9 @@ export function readAssistWorkbook(bytes: Uint8Array) {
     if (!kinds.length) invalid();
     return {
       count: selection.count,
-      rowNumbers: rowNumbers.some((n,i) => n !== i+1) ? rowNumbers.slice(1) : undefined,
+      rowNumbers: rowNumbers.some((n, i) => n !== i + 1)
+        ? rowNumbers.slice(1)
+        : undefined,
       kinds,
       encode(kind: (typeof kinds)[number]) {
         if (!kinds.includes(kind)) invalid();

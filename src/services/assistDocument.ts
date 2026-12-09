@@ -85,9 +85,13 @@ export function documentExcerpt(
 ) {
   const reading = localReading(question);
   if (
-    !hasDocumentContext && !reading &&
-    !/\b(?:this|that|above|attached|uploaded|my)\s+(?:supplier\s+)?(?:file|attachment|document|note|pdf|invoice|bill|receipt|order|quotation)\b|\bpage\s+\d+\b/i.test(question)
-  ) return;
+    !hasDocumentContext &&
+    !reading &&
+    !/\b(?:this|that|above|attached|uploaded|my)\s+(?:supplier\s+)?(?:file|attachment|document|note|pdf|invoice|bill|receipt|order|quotation)\b|\bpage\s+\d+\b/i.test(
+      question,
+    )
+  )
+    return;
   const request = reading
     ? reading.page
       ? "read page " + reading.page
@@ -98,7 +102,10 @@ export function documentExcerpt(
     .toLowerCase()
     .replace(/[’']/g, "'")
     .replace(/\bwhat's\b/g, "what is")
-    .replace(/\b(?:attached|uploaded)\s+(?:supplier\s+)?(?:invoice|bill|receipt|order|quotation)\b/g, "file")
+    .replace(
+      /\b(?:attached|uploaded)\s+(?:supplier\s+)?(?:invoice|bill|receipt|order|quotation)\b/g,
+      "file",
+    )
     .replace(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/, "")
     .replace(/[?!.]+$/, "")
     .trim();
@@ -111,7 +118,9 @@ export function documentExcerpt(
     (!/\b(file|attachment|document|note|pdf)\b/i.test(prompt) &&
       !pageRef &&
       !implicit) ||
-    !/^(what|which|who|where|how much|how many|tell|read|summari[sz]e|find|show)\b/i.test(prompt)
+    !/^(what|which|who|where|how much|how many|tell|read|summari[sz]e|find|show)\b/i.test(
+      prompt,
+    )
   )
     return;
   const stop = new Set(
