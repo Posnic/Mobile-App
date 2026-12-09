@@ -421,7 +421,10 @@
     "receiptDesignAssets": "கடை வடிவமைப்பு பதிவிறக்கம் செய்யப்பட்டுள்ளது, ஆனால் அதன் லோகோ ஆஃப்லைனில் கிடைக்காது. டெஸ்க்டாப் ரசீது அமைப்புகளில் லோகோவைப் புதுப்பித்து மீண்டும் ஒத்த",
     "none": "எதுவும் இல்லை",
     "suppliers": "சப்ளையர்கள்",
-    "availableForSale": "விற்பனைக்கு கிடைக்கிறது"
+    "availableForSale": "விற்பனைக்கு கிடைக்கிறது",
+    "assistCheckoutCancelled": "விற்பனை ரத்து செய்யப்பட்டது.",
+    "assistWaitingCash": "பணம் கிடைத்ததும் உறுதிப்படுத்தவும்.",
+    "assistNotYet": "இன்னும் இல்லை"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -843,7 +846,10 @@
     "assistHelpful": "उपयोगी",
     "assistUnhelpful": "उपयोगी नहीं",
     "assistSignup": "Cloud आज़माएँ",
-    "assistRenew": "Cloud नवीनीकृत करें"
+    "assistRenew": "Cloud नवीनीकृत करें",
+    "assistCheckoutCancelled": "बिक्री रद्द कर दी गई।",
+    "assistWaitingCash": "नकद मिलने पर पुष्टि करें।",
+    "assistNotYet": "अभी नहीं"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1265,7 +1271,10 @@
     "assistHelpful": "സഹായകരം",
     "assistUnhelpful": "സഹായകരമല്ല",
     "assistSignup": "Cloud പരീക്ഷിക്കുക",
-    "assistRenew": "Cloud പുതുക്കുക"
+    "assistRenew": "Cloud പുതുക്കുക",
+    "assistCheckoutCancelled": "വിൽപ്പന റദ്ദാക്കി.",
+    "assistWaitingCash": "പണം ലഭിച്ചാൽ സ്ഥിരീകരിക്കുക.",
+    "assistNotYet": "ഇതുവരെ ഇല്ല"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1687,7 +1696,10 @@
     "assistHelpful": "ಉಪಯುಕ್ತ",
     "assistUnhelpful": "ಉಪಯುಕ್ತವಲ್ಲ",
     "assistSignup": "Cloud ಪ್ರಯತ್ನಿಸಿ",
-    "assistRenew": "Cloud ನವೀಕರಿಸಿ"
+    "assistRenew": "Cloud ನವೀಕರಿಸಿ",
+    "assistCheckoutCancelled": "ಮಾರಾಟವನ್ನು ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.",
+    "assistWaitingCash": "ನಗದು ಸ್ವೀಕರಿಸಿದಾಗ ದೃಢೀಕರಿಸಿ.",
+    "assistNotYet": "ಇನ್ನೂ ಇಲ್ಲ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2109,7 +2121,10 @@
     "assistHelpful": "ఉపయోగకరం",
     "assistUnhelpful": "ఉపయోగకరం కాదు",
     "assistSignup": "Cloud ప్రయత్నించండి",
-    "assistRenew": "Cloud పునరుద్ధరించండి"
+    "assistRenew": "Cloud పునరుద్ధరించండి",
+    "assistCheckoutCancelled": "విక్రయం రద్దయింది.",
+    "assistWaitingCash": "నగదు అందిన తర్వాత నిర్ధారించండి.",
+    "assistNotYet": "ఇంకా లేదు"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2531,7 +2546,10 @@
     "assistHelpful": "ප්‍රයෝජනවත්",
     "assistUnhelpful": "ප්‍රයෝජනවත් නැත",
     "assistSignup": "Cloud අත්හදා බලන්න",
-    "assistRenew": "Cloud අලුත් කරන්න"
+    "assistRenew": "Cloud අලුත් කරන්න",
+    "assistCheckoutCancelled": "විකිණීම අවලංගු කළා.",
+    "assistWaitingCash": "මුදල් ලැබුණු විට තහවුරු කරන්න.",
+    "assistNotYet": "තවම නැත"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -2953,7 +2971,10 @@
     "assistHelpful": "उपयोगी",
     "assistUnhelpful": "उपयोगी छैन",
     "assistSignup": "Cloud प्रयोग गरी हेर्नुहोस्",
-    "assistRenew": "Cloud नवीकरण गर्नुहोस्"
+    "assistRenew": "Cloud नवीकरण गर्नुहोस्",
+    "assistCheckoutCancelled": "बिक्री रद्द भयो।",
+    "assistWaitingCash": "नगद प्राप्त भएपछि पुष्टि गर्नुहोस्।",
+    "assistNotYet": "अहिलेसम्म छैन"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3376,7 +3397,10 @@
     "assistHelpful": "مفيد",
     "assistUnhelpful": "غير مفيد",
     "assistSignup": "جرّب Cloud",
-    "assistRenew": "جدّد Cloud"
+    "assistRenew": "جدّد Cloud",
+    "assistCheckoutCancelled": "أُلغيت عملية البيع.",
+    "assistWaitingCash": "أكّد عند استلام المبلغ نقدًا.",
+    "assistNotYet": "ليس بعد"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -3798,7 +3822,10 @@
     "assistHelpful": "Utile",
     "assistUnhelpful": "Peu utile",
     "assistSignup": "Essayer Cloud",
-    "assistRenew": "Renouveler Cloud"
+    "assistRenew": "Renouveler Cloud",
+    "assistCheckoutCancelled": "Vente annulée.",
+    "assistWaitingCash": "Confirmez une fois les espèces reçues.",
+    "assistNotYet": "Pas encore"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4220,7 +4247,10 @@
     "assistHelpful": "Útil",
     "assistUnhelpful": "Poco útil",
     "assistSignup": "Probar Cloud",
-    "assistRenew": "Renovar Cloud"
+    "assistRenew": "Renovar Cloud",
+    "assistCheckoutCancelled": "Venta cancelada.",
+    "assistWaitingCash": "Confirma cuando recibas el efectivo.",
+    "assistNotYet": "Todavía no"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -4642,7 +4672,10 @@
     "assistHelpful": "Útil",
     "assistUnhelpful": "Pouco útil",
     "assistSignup": "Experimentar Cloud",
-    "assistRenew": "Renovar Cloud"
+    "assistRenew": "Renovar Cloud",
+    "assistCheckoutCancelled": "Venda cancelada.",
+    "assistWaitingCash": "Confirme quando receber o dinheiro.",
+    "assistNotYet": "Ainda não"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5064,7 +5097,10 @@
     "assistHelpful": "Membantu",
     "assistUnhelpful": "Tidak membantu",
     "assistSignup": "Coba Cloud",
-    "assistRenew": "Perpanjang Cloud"
+    "assistRenew": "Perpanjang Cloud",
+    "assistCheckoutCancelled": "Penjualan dibatalkan.",
+    "assistWaitingCash": "Konfirmasikan setelah menerima uang tunai.",
+    "assistNotYet": "Belum"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5486,7 +5522,10 @@
     "assistHelpful": "มีประโยชน์",
     "assistUnhelpful": "ไม่มีประโยชน์",
     "assistSignup": "ทดลองใช้ Cloud",
-    "assistRenew": "ต่ออายุ Cloud"
+    "assistRenew": "ต่ออายุ Cloud",
+    "assistCheckoutCancelled": "ยกเลิกการขายแล้ว",
+    "assistWaitingCash": "ยืนยันเมื่อได้รับเงินสด",
+    "assistNotYet": "ยังไม่ได้รับ"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -5908,7 +5947,10 @@
     "assistHelpful": "Hilfreich",
     "assistUnhelpful": "Nicht hilfreich",
     "assistSignup": "Cloud testen",
-    "assistRenew": "Cloud verlängern"
+    "assistRenew": "Cloud verlängern",
+    "assistCheckoutCancelled": "Verkauf abgebrochen.",
+    "assistWaitingCash": "Bestätigen Sie den Erhalt des Bargelds.",
+    "assistNotYet": "Noch nicht"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6330,7 +6372,10 @@
     "assistHelpful": "Imesaidia",
     "assistUnhelpful": "Haijasaidia",
     "assistSignup": "Jaribu Cloud",
-    "assistRenew": "Sasisha usajili wa Cloud"
+    "assistRenew": "Sasisha usajili wa Cloud",
+    "assistCheckoutCancelled": "Mauzo yameghairiwa.",
+    "assistWaitingCash": "Thibitisha ukipokea pesa taslimu.",
+    "assistNotYet": "Bado"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -6752,7 +6797,10 @@
     "assistHelpful": "Nuttig",
     "assistUnhelpful": "Niet nuttig",
     "assistSignup": "Cloud proberen",
-    "assistRenew": "Cloud verlengen"
+    "assistRenew": "Cloud verlengen",
+    "assistCheckoutCancelled": "Verkoop geannuleerd.",
+    "assistWaitingCash": "Bevestig zodra u het contante geld hebt ontvangen.",
+    "assistNotYet": "Nog niet"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7174,6 +7222,9 @@
     "assistHelpful": "Utile",
     "assistUnhelpful": "Poco utile",
     "assistSignup": "Prova Cloud",
-    "assistRenew": "Rinnova Cloud"
+    "assistRenew": "Rinnova Cloud",
+    "assistCheckoutCancelled": "Vendita annullata.",
+    "assistWaitingCash": "Conferma quando ricevi i contanti.",
+    "assistNotYet": "Non ancora"
   }
 }

@@ -56,11 +56,13 @@ type Entry = {
   reply: AssistTurn;
   localDocument?: boolean;
   result?: string;
+  waitingForCash?: boolean;
   savedItemId?: string;
   savedTaxId?: string;
   item?: AssistItem;
 };
 type QueuedQuestion = {
+  cashReview?: string;
   id: number;
   text: string;
   documentId?: number;
@@ -235,6 +237,7 @@ export function AssistChat({
     if (!text || !access) return;
     const entry = {
       id: ++nextQuestion.current,
+      cashReview: entries.at(-1)?.reply.cash_review,
       text,
       documentId: file?.document ? attachmentId.current : undefined,
     };
@@ -298,6 +301,36 @@ export function AssistChat({
               },
             },
           ]);
+          return;
+        }
+        const pendingIndex = entries.length - 1;
+        const pending = entries[pendingIndex];
+        const choice = question
+          .trim()
+          .toLowerCase()
+          .replace(/[.!?]+$/, "");
+        if (
+          pending?.reply.cash_review &&
+          entry.cashReview === pending.reply.cash_review &&
+          !pending.result &&
+          /^(yes|no|not yet|cancel)$/.test(choice)
+        ) {
+          if (choice === "yes") {
+            if (!canApplyChanges) throw new Error(t("assistRead"));
+            const sale = await api.confirm(pending.reply);
+            if (mounted.current) {
+              receiptContext.current = sale.sales_id ?? undefined;
+              update(pendingIndex, {
+                result: [t("saved"), sale.sale_number]
+                  .filter(Boolean)
+                  .join(" · "),
+              });
+            }
+          } else if (choice === "cancel") {
+            update(pendingIndex, { result: t("assistCheckoutCancelled") });
+          } else {
+            update(pendingIndex, { waitingForCash: true });
+          }
           return;
         }
         const reply = await api.ask(
@@ -1146,6 +1179,27 @@ export function AssistChat({
                     </Text>
                   </Pressable>
                 )
+              )}
+              {reply.cash_review && !result && (
+                <>
+                  {entries[i]?.waitingForCash && (
+                    <Text style={{ color: p.ink }}>
+                      {t("assistWaitingCash")}
+                    </Text>
+                  )}
+                  {control(
+                    "clock",
+                    t("assistNotYet"),
+                    () => update(i, { waitingForCash: true }),
+                    busy,
+                  )}
+                  {control(
+                    "x",
+                    t("cancel"),
+                    () => update(i, { result: t("assistCheckoutCancelled") }),
+                    busy,
+                  )}
+                </>
               )}
               {(savedItemId || reply.itemId) &&
                 itemControl((savedItemId || reply.itemId)!, item, (value) =>

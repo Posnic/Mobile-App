@@ -997,9 +997,16 @@ for (const edition of [
       ).toBeVisible();
       expect(confirms).toBe(0);
       if (cloud) {
-        await page
-          .getByRole("button", { name: "Cash received", exact: true })
-          .click();
+        await page.getByTestId("assist-question").fill("no");
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await expect(
+          page.getByText(
+            "Waiting for payment. Confirm when you receive the cash.",
+          ),
+        ).toBeVisible();
+        expect(confirms).toBe(0);
+        await page.getByTestId("assist-question").fill("yes");
+        await page.getByRole("button", { name: "Send", exact: true }).click();
         await expect(page.getByText(/Sale saved · S-101/)).toBeVisible();
         expect(confirms).toBe(1);
       } else {
