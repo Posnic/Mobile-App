@@ -1,0 +1,124 @@
+import { createPrivateKey, sign } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+
+const app = "6818860892";
+const pilot = "Posnic POS Pilot";
+const number = process.env.PILOT_BUILD;
+if (!/^\d{6,12}$/.test(number || "")) throw Error("Invalid pilot build number");
+
+const key = createPrivateKey(Buffer.from(process.env.ASC_API_KEY_P8, "base64"));
+const encode = (object) =>
+  Buffer.from(JSON.stringify(object)).toString("base64url");
+async function request(path, body) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = encode({
+    alg: "ES256",
+    kid: process.env.ASC_API_KEY_ID,
+    typ: "JWT",
+  });
+  const payload = encode({
+    iss: process.env.ASC_API_ISSUER,
+    iat: now,
+    exp: now + 300,
+    aud: "appstoreconnect-v1",
+  });
+  const input = header + "." + payload;
+  const signature = sign("sha256", Buffer.from(input), {
+    key,
+    dsaEncoding: "ieee-p1363",
+  });
+  const response = await fetch(
+    "https://api.appstoreconnect.apple.com/v1/" + path,
+    {
+      method: body ? "POST" : "GET",
+      redirect: "error",
+      headers: {
+        authorization:
+          "Bearer " + input + "." + signature.toString("base64url"),
+        "content-type": "application/json",
+      },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    },
+  );
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw Error(
+      "Apple returned " +
+        response.status +
+        ": " +
+        (error.errors || []).map((e) => e.code + " " + e.detail).join("; "),
+    );
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+const groups = await request(
+  "betaGroups?" +
+    new URLSearchParams({
+      "filter[app]": app,
+      "filter[name]": pilot,
+      limit: "200",
+    }),
+);
+const matches = groups.data.filter((g) => g.attributes.name === pilot);
+if (matches.length !== 1 || matches[0].attributes.publicLinkEnabled === true)
+  throw Error(
+    "Expected one named pilot group without a public invitation link",
+  );
+const group = matches[0].id;
+let build;
+for (let attempt = 0; attempt < 40; attempt++) {
+  const list = await request(
+    "builds?" +
+      new URLSearchParams({
+        "filter[app]": app,
+        "filter[version]": number,
+        include: "preReleaseVersion",
+      }),
+  );
+  if (list.data.length > 1)
+    throw Error("Build number is ambiguous in this app");
+  const row = list.data[0];
+  if (row) {
+    const release = list.included?.find(
+      (r) =>
+        r.id === row.relationships.preReleaseVersion.data.id &&
+        r.type === "preReleaseVersions",
+    );
+    if (
+      release?.attributes.platform !== "IOS" ||
+      row.attributes.version !== number ||
+      row.attributes.expired
+    )
+      throw Error("Unexpected build platform, number or expiry");
+    const state = row.attributes.processingState;
+    if (state === "VALID") {
+      build = row.id;
+      break;
+    }
+    if (state !== "PROCESSING") throw Error("Apple processing state: " + state);
+  }
+  console.log("Awaiting Apple processing for build", number);
+  await delay(45000);
+}
+if (!build) throw Error("Apple processing is still pending");
+const assignment = await request("builds/" + build + "/betaGroups?limit=200");
+if (!assignment.data.some((g) => g.id === group))
+  await request("betaGroups/" + group + "/relationships/builds", {
+    data: [{ type: "builds", id: build }],
+  });
+const verified = await request("builds/" + build + "/betaGroups?limit=200");
+if (!verified.data.some((g) => g.id === group))
+  throw Error("Pilot group assignment could not be verified");
+const detail = await request("builds/" + build + "/buildBetaDetail");
+console.log(
+  "Verified build",
+  number,
+  "in",
+  pilot,
+  "with state",
+  matches[0].attributes.isInternalGroup
+    ? detail.data.attributes.internalBuildState
+    : detail.data.attributes.externalBuildState,
+);

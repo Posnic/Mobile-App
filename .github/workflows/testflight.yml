@@ -1,6 +1,11 @@
 name: iOS TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      existing_build:
+        description: Existing uploaded build number to assign to the pilot (leave empty to build)
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -8,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   ios:
+    if: inputs.existing_build == ''
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -69,3 +75,23 @@ jobs:
           printf '%s' "$ASC_API_KEY_P8" > "$KEY_FILE"
           chmod 600 "$KEY_FILE"
           xcrun altool --upload-app --type ios --file artifacts/ios-release/PosnicPOS.ipa --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER"
+
+  pilot:
+    needs: ios
+    if: always() && (needs.ios.result == 'success' || (needs.ios.result == 'skipped' && inputs.existing_build != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Assign the processed build to Posnic POS Pilot
+        env:
+          EXISTING_BUILD: ${{ inputs.existing_build }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER: ${{ secrets.ASC_API_ISSUER }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          export PILOT_BUILD="${EXISTING_BUILD:-$((100000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))}"
+          node scripts/assign-ios-pilot.mjs
