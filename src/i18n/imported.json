@@ -41,7 +41,9 @@
     "branch": "புதிய கிளை",
     "dismiss": "மறை",
     "paid": "செலுத்தப்பட்டது",
-    "unavailable": "கிடைக்கவில்லை"
+    "unavailable": "கிடைக்கவில்லை",
+    "yes": "ஆம்",
+    "no": "இல்லை"
   },
   "hi": {
     "cloudAccount": "Posnic क्लाउड खाता",
@@ -85,7 +87,9 @@
     "branch": "शाखा",
     "dismiss": "खारिज करें",
     "paid": "भुगतान हुआ",
-    "unavailable": "उपलब्ध नहीं"
+    "unavailable": "उपलब्ध नहीं",
+    "yes": "हां",
+    "no": "नहीं"
   },
   "ml": {
     "cloudAccount": "Posnic ക്ലൗഡ് അക്കൗണ്ട്",
@@ -129,7 +133,9 @@
     "branch": "ബ്രാഞ്ച്",
     "dismiss": "ഒഴിവാക്കുക",
     "paid": "അടച്ചു",
-    "unavailable": "ലഭ്യമല്ല"
+    "unavailable": "ലഭ്യമല്ല",
+    "yes": "അതെ",
+    "no": "അല്ല"
   },
   "kn": {
     "cloudAccount": "Posnic ಕ್ಲೌಡ್ ಖಾತೆ",
@@ -173,7 +179,9 @@
     "branch": "ಶಾಖೆ",
     "dismiss": "ವಜಾಗೊಳಿಸಿ",
     "paid": "ಪಾವತಿಸಲಾಗಿದೆ",
-    "unavailable": "ಲಭ್ಯವಿಲ್ಲ"
+    "unavailable": "ಲಭ್ಯವಿಲ್ಲ",
+    "yes": "ಹೌದು",
+    "no": "ಇಲ್ಲ"
   },
   "te": {
     "cloudAccount": "Posnic క్లౌడ్ ఖాతా",
@@ -217,7 +225,9 @@
     "branch": "శాఖ",
     "dismiss": "విస్మరించు",
     "paid": "చెల్లించబడింది",
-    "unavailable": "అందుబాటులో లేదు"
+    "unavailable": "అందుబాటులో లేదు",
+    "yes": "అవును",
+    "no": "కాదు"
   },
   "si": {
     "cloudAccount": "Posnic ක්ලවුඩ් ගිණුම",
@@ -261,7 +271,9 @@
     "branch": "ශාඛාව",
     "dismiss": "ඉවත් කරන්න",
     "paid": "ගෙවා ඇත",
-    "unavailable": "ලබා ගත නොහැක"
+    "unavailable": "ලබා ගත නොහැක",
+    "yes": "ඔව්",
+    "no": "නැත"
   },
   "ne": {
     "cloudAccount": "Posnic क्लाउड खाता",
@@ -305,7 +317,9 @@
     "branch": "शाखा",
     "dismiss": "हटाउनुहोस्",
     "paid": "तिरिएको",
-    "unavailable": "उपलब्ध छैन"
+    "unavailable": "उपलब्ध छैन",
+    "yes": "हो",
+    "no": "होइन"
   },
   "ar": {
     "cloudAccount": "حساب Posnic السحابي",
@@ -349,7 +363,9 @@
     "branch": "فرع",
     "dismiss": "تجاهل",
     "paid": "مدفوعة",
-    "unavailable": "غير متاح"
+    "unavailable": "غير متاح",
+    "yes": "نعم",
+    "no": "لا"
   },
   "fr": {
     "cloudAccount": "Compte cloud Posnic",
@@ -393,7 +409,9 @@
     "branch": "Succursale",
     "dismiss": "Ignorer",
     "paid": "PAYÉ",
-    "unavailable": "Indisponible"
+    "unavailable": "Indisponible",
+    "yes": "Oui",
+    "no": "Non"
   },
   "es": {
     "cloudAccount": "Cuenta en la nube de Posnic",
@@ -437,7 +455,9 @@
     "branch": "Sucursal",
     "dismiss": "Descartar",
     "paid": "PAGADO",
-    "unavailable": "No disponible"
+    "unavailable": "No disponible",
+    "yes": "Sí",
+    "no": "No"
   },
   "pt": {
     "cloudAccount": "Conta na nuvem Posnic",
@@ -481,7 +501,9 @@
     "branch": "Filial",
     "dismiss": "Dispensar",
     "paid": "PAGO",
-    "unavailable": "Indisponível"
+    "unavailable": "Indisponível",
+    "yes": "Sim",
+    "no": "Não"
   },
   "id": {
     "cloudAccount": "Akun Cloud Posnic",
@@ -525,7 +547,9 @@
     "branch": "Cabang",
     "dismiss": "Abaikan",
     "paid": "LUNAS",
-    "unavailable": "Tidak tersedia"
+    "unavailable": "Tidak tersedia",
+    "yes": "Ya",
+    "no": "Tidak"
   },
   "th": {
     "cloudAccount": "บัญชีคลาวด์ Posnic",
@@ -569,7 +593,9 @@
     "branch": "สาขา",
     "dismiss": "ซ่อน",
     "paid": "ชำระแล้ว",
-    "unavailable": "ไม่พร้อมใช้งาน"
+    "unavailable": "ไม่พร้อมใช้งาน",
+    "yes": "ใช่",
+    "no": "ไม่"
   },
   "de": {
     "cloudAccount": "Posnic-Cloud-Konto",
@@ -613,7 +639,9 @@
     "branch": "Filiale",
     "dismiss": "Verwerfen",
     "paid": "BEZAHLT",
-    "unavailable": "Nicht verfügbar"
+    "unavailable": "Nicht verfügbar",
+    "yes": "Ja",
+    "no": "Nein"
   },
   "sw": {
     "cloudAccount": "Akaunti ya wingu ya Posnic",
@@ -657,7 +685,9 @@
     "branch": "Tawi",
     "dismiss": "Ondoa",
     "paid": "IMELIPWA",
-    "unavailable": "Haipatikani"
+    "unavailable": "Haipatikani",
+    "yes": "Ndiyo",
+    "no": "Hapana"
   },
   "nl": {
     "cloudAccount": "Posnic-cloudaccount",
@@ -701,7 +731,9 @@
     "branch": "Filiaal",
     "dismiss": "Negeren",
     "paid": "BETAALD",
-    "unavailable": "Niet beschikbaar"
+    "unavailable": "Niet beschikbaar",
+    "yes": "Ja",
+    "no": "Nee"
   },
   "it": {
     "cloudAccount": "Account cloud Posnic",
@@ -745,6 +777,8 @@
     "branch": "Filiale",
     "dismiss": "Ignora",
     "paid": "PAGATO",
-    "unavailable": "Non disponibile"
+    "unavailable": "Non disponibile",
+    "yes": "Sì",
+    "no": "No"
   }
 }
