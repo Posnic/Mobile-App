@@ -6,7 +6,7 @@ const pilot = "Posnic POS Pilot";
 const number = process.env.PILOT_BUILD;
 if (!/^\d{6,12}$/.test(number || "")) throw Error("Invalid pilot build number");
 
-const key = createPrivateKey(Buffer.from(process.env.ASC_API_KEY_P8, "base64"));
+const key = createPrivateKey(process.env.ASC_API_KEY_P8);
 const encode = (object) =>
   Buffer.from(JSON.stringify(object)).toString("base64url");
 async function request(path, body) {
