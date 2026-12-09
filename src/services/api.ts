@@ -9,6 +9,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status = 0,
+    public detail?: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -24,6 +26,7 @@ export class PosnicApi {
     path: string,
     body?: unknown,
     token?: string | null,
+    method?: "PUT" | "PATCH" | "DELETE",
   ): Promise<unknown> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -32,7 +35,7 @@ export class PosnicApi {
       // to PosnicApi and fails before a network request is sent.
       const fetchRequest = this.fetcher;
       const response = await fetchRequest(this.base + path, {
-        method: body === undefined ? "GET" : "POST",
+        method: method ?? (body === undefined ? "GET" : "POST"),
         headers: {
           Accept: "application/json",
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -74,6 +77,16 @@ export class PosnicApi {
                         ? "serverUpgrade"
                         : "networkError",
           response.status,
+          path.startsWith("/ask-posnic/") &&
+            response.status >= 400 &&
+            response.status < 500 &&
+            typeof serverMessage === "string"
+            ? serverMessage.slice(
+                0,
+                path === "/ask-posnic/files/preview" ? 4096 : 400,
+              )
+            : undefined,
+          details?.code === "stale_price_review" ? details.code : undefined,
         );
       }
       return await response.json();
@@ -409,6 +422,7 @@ export const bootstrap = z.object({
     defaultUpiAccountId: z.string().optional(),
     capabilities: z.object({
       inventory: z.boolean().optional(),
+      aiAssist: z.boolean().optional(),
       saleSync: z.boolean(),
       devicePairing: z.boolean(),
       tillPrint: z.boolean(),

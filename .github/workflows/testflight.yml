@@ -1,6 +1,11 @@
 name: iOS TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      existing_build:
+        description: Existing uploaded build number to assign to the pilot (leave empty to build)
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -8,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   ios:
+    if: inputs.existing_build == ''
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -22,6 +28,12 @@ jobs:
         run: |
           swiftc modules/posnic-security/apple/PosnicPinKey.swift tests/native/PinKeyTest.swift -o "$RUNNER_TEMP/pin-key-test"
           "$RUNNER_TEMP/pin-key-test"
+      - name: Verify dictation audio
+        run: |
+          swiftc modules/posnic-recognition/apple/SpeechClip.swift tests/native/SpeechClipTest.swift -o "$RUNNER_TEMP/speech-clip-test"
+          "$RUNNER_TEMP/speech-clip-test"
+      - name: Verify local PDF reading on an iPhone simulator
+        run: bash scripts/test-ios-pdf.sh
       - name: Generate iOS project
         run: |
           node -e 'const fs=require("fs"); const p="app.json"; const j=JSON.parse(fs.readFileSync(p)); j.expo.ios.buildNumber=String(100000+Number(process.env.GITHUB_RUN_NUMBER)*100+Number(process.env.GITHUB_RUN_ATTEMPT)); fs.writeFileSync(p,JSON.stringify(j,null,2));'
@@ -33,11 +45,21 @@ jobs:
           IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
           IOS_APPSTORE_PROVISIONING_PROFILE: ${{ secrets.IOS_APPSTORE_PROVISIONING_PROFILE }}
         run: bash scripts/build-ios-testflight.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: posnic-pos-ios
-          path: artifacts/ios-release/*.ipa
-          if-no-files-found: error
+      - name: Inspect signed pilot bundle
+        run: |
+          python3 - <<'PY'
+          import plistlib, re, zipfile
+          with zipfile.ZipFile("artifacts/ios-release/PosnicPOS.ipa") as ipa:
+              names = ipa.namelist()
+              info_path, = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+              info = plistlib.loads(ipa.read(info_path))
+              assert info["CFBundleIdentifier"] == "com.posnic.mobile"
+              assert info.get("NSMicrophoneUsageDescription")
+              assert any(n.endswith("/main.jsbundle") for n in names)
+              forbidden = re.compile(r"(?:^|/)(?:\.env(?:\.[^/]*)?|\.git|sync-agent|intranet|gateway)(?:/|$)|\.(?:p12|p8|log|sqlite|sqlite3|tgz|zip)$", re.I)
+              assert not any(forbidden.search(n) for n in names), "Unexpected private or unreviewed file in pilot bundle"
+              print("Inspected", len(names), "entries in iOS build", info["CFBundleVersion"])
+          PY
       - name: Upload to TestFlight
         env:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
@@ -53,3 +75,23 @@ jobs:
           printf '%s' "$ASC_API_KEY_P8" > "$KEY_FILE"
           chmod 600 "$KEY_FILE"
           xcrun altool --upload-app --type ios --file artifacts/ios-release/PosnicPOS.ipa --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER"
+
+  pilot:
+    needs: ios
+    if: always() && (needs.ios.result == 'success' || (needs.ios.result == 'skipped' && inputs.existing_build != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Assign the processed build to Posnic POS Pilot
+        env:
+          EXISTING_BUILD: ${{ inputs.existing_build }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER: ${{ secrets.ASC_API_ISSUER }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          export PILOT_BUILD="${EXISTING_BUILD:-$((100000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))}"
+          node scripts/assign-ios-pilot.mjs

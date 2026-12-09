@@ -21,7 +21,12 @@
     },
     "android": {
       "package": "com.posnic.mobile",
-      "permissions": ["CAMERA", "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE"],
+      "permissions": [
+        "CAMERA",
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_WIFI_STATE",
+        "RECORD_AUDIO"
+      ],
       "versionCode": 41,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -32,8 +37,7 @@
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -55,7 +59,7 @@
         {
           "photosPermission": "Choose a product label or paper order to read.",
           "cameraPermission": "Photograph product labels and paper orders.",
-          "microphonePermission": false
+          "microphonePermission": "Dictate a message in AI Assist."
         }
       ],
       "expo-localization",

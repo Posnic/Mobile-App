@@ -10,8 +10,23 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class PosnicRecognitionModule : Module() {
+  private val microphone = AndroidSpeechCapture()
   override fun definition() = ModuleDefinition {
     Name("PosnicRecognition")
+    AsyncFunction("captureSpeech") { session: String, promise: Promise ->
+      microphone.start(session, promise)
+    }
+    AsyncFunction("endSpeech") { session: String, discard: Boolean ->
+      microphone.end(session, discard)
+    }
+    OnActivityEntersBackground { microphone.cancel() }
+    OnDestroy { microphone.cancel() }
+    AsyncFunction("readPdfPages") { encoded: String ->
+      LocalPdfReader.readPages(encoded, requireNotNull(appContext.reactContext).cacheDir)
+    }
+    AsyncFunction("readPdf") { encoded: String ->
+      LocalPdfReader.read(encoded, requireNotNull(appContext.reactContext).cacheDir)
+    }
     AsyncFunction("readText") { base64: String, promise: Promise ->
       try {
         require(base64.length <= 7000000)

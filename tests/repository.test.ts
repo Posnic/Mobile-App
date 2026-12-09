@@ -530,7 +530,11 @@ test("online authorization refusal suspends new actions without discarding paid 
       ...trainingShop,
       mode: "live",
       baseUrl: "https://shop.example/api",
-      capabilities: { ...trainingShop.capabilities, saleSync: true },
+      capabilities: {
+        ...trainingShop.capabilities,
+        saleSync: true,
+        aiAssist: true,
+      },
     },
     trainingItems,
   );
@@ -552,6 +556,7 @@ test("online authorization refusal suspends new actions without discarding paid 
     },
   }));
   await assert.rejects(() => worker.run(), /permissionDenied/);
+  assert.equal((await repo.load()).shop?.capabilities.aiAssist, false);
   assert.equal(uploads, 0);
   assert.equal((await repo.load()).outbox.length, 1);
   assert.equal((await repo.load()).sales.length, 1);

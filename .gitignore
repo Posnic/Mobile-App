@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 dist/
+/public/assist-pdf/
 /android/
 /ios/
 modules/**/android/build/
