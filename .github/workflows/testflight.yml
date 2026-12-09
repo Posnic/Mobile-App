@@ -39,11 +39,21 @@ jobs:
           IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
           IOS_APPSTORE_PROVISIONING_PROFILE: ${{ secrets.IOS_APPSTORE_PROVISIONING_PROFILE }}
         run: bash scripts/build-ios-testflight.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: posnic-pos-ios
-          path: artifacts/ios-release/*.ipa
-          if-no-files-found: error
+      - name: Inspect signed pilot bundle
+        run: |
+          python3 - <<'PY'
+          import plistlib, re, zipfile
+          with zipfile.ZipFile("artifacts/ios-release/PosnicPOS.ipa") as ipa:
+              names = ipa.namelist()
+              info_path, = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+              info = plistlib.loads(ipa.read(info_path))
+              assert info["CFBundleIdentifier"] == "com.posnic.mobile"
+              assert info.get("NSMicrophoneUsageDescription")
+              assert any(n.endswith("/main.jsbundle") for n in names)
+              forbidden = re.compile(r"(?:^|/)(?:\.env(?:\.[^/]*)?|\.git|sync-agent|intranet|gateway)(?:/|$)|\.(?:p12|p8|log|sqlite|sqlite3|tgz|zip)$", re.I)
+              assert not any(forbidden.search(n) for n in names), "Unexpected private or unreviewed file in pilot bundle"
+              print("Inspected", len(names), "entries in iOS build", info["CFBundleVersion"])
+          PY
       - name: Upload to TestFlight
         env:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
