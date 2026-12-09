@@ -115,6 +115,7 @@ export function AssistChat({
   const [historyQuery, setHistoryQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [input, setInput] = useState("");
+  const [showStarter, setShowStarter] = useState(false);
   const [queue, setQueue] = useState<QueuedQuestion[]>([]);
   const nextQuestion = useRef(0);
   const attachmentId = useRef(0);
@@ -424,6 +425,7 @@ export function AssistChat({
   );
   const row = { flexDirection: "row", alignItems: "center" } as const;
   const displayChat = (id: string | undefined, messages: SavedMessage[]) => {
+    setShowStarter(false);
     setSupportOpen(false);
     setReference("");
     setIssue("");
@@ -911,6 +913,23 @@ export function AssistChat({
             >
               <Text style={{ padding: 12, color: p.accent }}>{t("more")}</Text>
             </Pressable>
+          )}
+        </View>
+      )}
+      {!history && !saved.length && !entries.length && !asking && !queue.length && !file && (
+        <View style={{ gap: 4 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showStarter }}
+            onPress={() => setShowStarter(open => !open)}
+            style={{ alignSelf: "flex-start", padding: 8 }}
+          >
+            <Text style={{ color: p.accent }}>{t("assistStarter")}</Text>
+          </Pressable>
+          {showStarter && (
+            <Text style={{ color: p.ink }}>
+              {t("assistStarterSteps").replace("{mode}", () => t("assistAsk"))}
+            </Text>
           )}
         </View>
       )}

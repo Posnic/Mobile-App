@@ -1,5 +1,7 @@
 {
   "ta": {
+    "assistStarter": "தொடங்குவது எப்படி",
+    "assistStarterSteps": "விற்பனையைப் பதிவு செய்வது அல்லது பொருட்களை இறக்குமதி செய்வது எப்படி என்று கேளுங்கள். Cloud இல் கோப்பைத் தேர்ந்தெடுக்க + ஐத் தட்டுங்கள். செயலை முன்கூட்டியே சரிபார்க்க, அணுகல் மெனுவில் «{mode}» என்பதைத் தேர்ந்தெடுங்கள்.",
     "assistFileRequiresCloud": "இந்தச் சாதனத்தில் கோப்புகளைப் படிக்க செயலில் உள்ள Cloud அணுகல் தேவை.",
     "assistDictate": "செய்தியைப் பேசவும்",
     "assistMicUnavailable": "மைக்ரோஃபோன் அனுமதியைச் சரிபார்த்து மீண்டும் முயலவும்.",
@@ -420,6 +422,8 @@
     "availableForSale": "விற்பனைக்கு கிடைக்கிறது"
   },
   "hi": {
+    "assistStarter": "शुरुआत कैसे करें",
+    "assistStarterSteps": "पूछें कि बिक्री कैसे दर्ज करें या आइटम कैसे आयात करें। Cloud में फ़ाइल चुनने के लिए + दबाएँ। कार्रवाई की पहले समीक्षा करने के लिए ऐक्सेस मेन्यू में «{mode}» चुनें।",
     "name": "नाम",
     "customer": "ग्राहक",
     "category": "श्रेणी",
@@ -838,6 +842,8 @@
     "assistRenew": "Cloud नवीनीकृत करें"
   },
   "ml": {
+    "assistStarter": "എങ്ങനെ തുടങ്ങാം",
+    "assistStarterSteps": "വിൽപ്പന രേഖപ്പെടുത്തുന്നതോ ഇനങ്ങൾ ഇറക്കുമതി ചെയ്യുന്നതോ എങ്ങനെയെന്ന് ചോദിക്കൂ. Cloud ഉപയോഗിക്കുമ്പോൾ ഫയൽ തിരഞ്ഞെടുക്കാൻ + അമർത്തുക. ഒരു നടപടി നടപ്പാക്കും മുമ്പ് പരിശോധിക്കാൻ ആക്‌സസ് മെനുവിൽ «{mode}» തിരഞ്ഞെടുക്കുക.",
     "name": "പേര്",
     "customer": "ഉപഭോക്താവ്",
     "category": "വിഭാഗം",
@@ -1256,6 +1262,8 @@
     "assistRenew": "Cloud പുതുക്കുക"
   },
   "kn": {
+    "assistStarter": "ಪ್ರಾರಂಭಿಸುವುದು ಹೇಗೆ",
+    "assistStarterSteps": "ಮಾರಾಟವನ್ನು ದಾಖಲಿಸುವುದು ಅಥವಾ ವಸ್ತುಗಳನ್ನು ಆಮದು ಮಾಡುವುದು ಹೇಗೆ ಎಂದು ಕೇಳಿ. Cloud ನಲ್ಲಿ ಫೈಲ್ ಆಯ್ಕೆ ಮಾಡಲು + ಒತ್ತಿ. ಕ್ರಿಯೆಯನ್ನು ನಡೆಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಲು ಪ್ರವೇಶ ಮೆನುವಿನಲ್ಲಿ «{mode}» ಆಯ್ಕೆ ಮಾಡಿ.",
     "name": "ಹೆಸರು",
     "customer": "ಗ್ರಾಹಕ",
     "category": "ವರ್ಗ",
@@ -1674,6 +1682,8 @@
     "assistRenew": "Cloud ನವೀಕರಿಸಿ"
   },
   "te": {
+    "assistStarter": "ఎలా ప్రారంభించాలి",
+    "assistStarterSteps": "అమ్మకాన్ని ఎలా నమోదు చేయాలో లేదా వస్తువులను ఎలా దిగుమతి చేయాలో అడగండి. Cloud లో ఫైల్‌ను ఎంచుకోవడానికి + నొక్కండి. చర్య అమలయ్యే ముందు సమీక్షించడానికి యాక్సెస్ మెనూలో «{mode}» ఎంచుకోండి.",
     "name": "పేరు",
     "customer": "వినియోగదారు",
     "category": "వర్గం",
@@ -2092,6 +2102,8 @@
     "assistRenew": "Cloud పునరుద్ధరించండి"
   },
   "si": {
+    "assistStarter": "ආරම්භ කරන ආකාරය",
+    "assistStarterSteps": "විකිණීමක් සටහන් කරන ආකාරය හෝ භාණ්ඩ ආයාත කරන ආකාරය අසන්න. Cloud හි ගොනුවක් තෝරා ගැනීමට + තට්ටු කරන්න. ක්‍රියාව සිදු කිරීමට පෙර එය පරීක්ෂා කිරීමට ප්‍රවේශ මෙනුවෙන් «{mode}» තෝරන්න.",
     "name": "නම",
     "customer": "පාරිභෝගිකයා",
     "category": "ප්‍රවර්ගය",
@@ -2510,6 +2522,8 @@
     "assistRenew": "Cloud අලුත් කරන්න"
   },
   "ne": {
+    "assistStarter": "सुरु गर्ने तरिका",
+    "assistStarterSteps": "बिक्री कसरी दर्ता गर्ने वा सामान कसरी आयात गर्ने भनेर सोध्नुहोस्। Cloud मा फाइल छान्न + थिच्नुहोस्। काम गर्नुअघि समीक्षा गर्न पहुँच मेनुमा «{mode}» छान्नुहोस्।",
     "name": "नाम",
     "customer": "ग्राहक",
     "category": "श्रेणी",
@@ -2928,6 +2942,8 @@
     "assistRenew": "Cloud नवीकरण गर्नुहोस्"
   },
   "ar": {
+    "assistStarter": "البدء",
+    "assistStarterSteps": "اسأل عن طريقة تسجيل عملية بيع أو استيراد الأصناف. في Cloud، اضغط على + لاختيار ملف. لمراجعة الإجراء قبل تنفيذه، اختر «{mode}» من قائمة الوصول.",
     "name": "الاسم",
     "customer": "العميل",
     "category": "الفئة",
@@ -3347,6 +3363,8 @@
     "assistRenew": "جدّد Cloud"
   },
   "fr": {
+    "assistStarter": "Premiers pas",
+    "assistStarterSteps": "Demandez comment enregistrer une vente ou importer des articles. Avec Cloud, touchez + pour choisir un fichier. Pour vérifier une action avant son exécution, choisissez « {mode} » dans le menu des accès.",
     "name": "Nom",
     "customer": "Client",
     "category": "Catégorie",
@@ -3765,6 +3783,8 @@
     "assistRenew": "Renouveler Cloud"
   },
   "es": {
+    "assistStarter": "Primeros pasos",
+    "assistStarterSteps": "Pregunta cómo registrar una venta o importar artículos. Con Cloud, toca + para elegir un archivo. Para revisar una acción antes de ejecutarla, selecciona «{mode}» en el menú de acceso.",
     "name": "Nombre",
     "customer": "Cliente",
     "category": "Categoría",
@@ -4183,6 +4203,8 @@
     "assistRenew": "Renovar Cloud"
   },
   "pt": {
+    "assistStarter": "Primeiros passos",
+    "assistStarterSteps": "Pergunte como registrar uma venda ou importar itens. Com o Cloud, toque em + para escolher um arquivo. Para revisar uma ação antes de executá-la, selecione «{mode}» no menu de acesso.",
     "name": "Nome",
     "customer": "Cliente",
     "category": "Categoria",
@@ -4601,6 +4623,8 @@
     "assistRenew": "Renovar Cloud"
   },
   "id": {
+    "assistStarter": "Panduan awal",
+    "assistStarterSteps": "Tanyakan cara mencatat penjualan atau mengimpor barang. Di Cloud, ketuk + untuk memilih file. Untuk meninjau tindakan sebelum dijalankan, pilih «{mode}» di menu akses.",
     "name": "Nama",
     "customer": "Pelanggan",
     "category": "Kategori",
@@ -5019,6 +5043,8 @@
     "assistRenew": "Perpanjang Cloud"
   },
   "th": {
+    "assistStarter": "เริ่มต้นใช้งาน",
+    "assistStarterSteps": "ถามวิธีบันทึกการขายหรือนำเข้าสินค้า หากใช้ Cloud ให้แตะ + เพื่อเลือกไฟล์ หากต้องการตรวจสอบก่อนดำเนินการ ให้เลือก «{mode}» ในเมนูสิทธิ์การเข้าถึง",
     "name": "ชื่อ",
     "customer": "ลูกค้า",
     "category": "หมวดหมู่",
@@ -5437,6 +5463,8 @@
     "assistRenew": "ต่ออายุ Cloud"
   },
   "de": {
+    "assistStarter": "Erste Schritte",
+    "assistStarterSteps": "Frage, wie du einen Verkauf erfasst oder Artikel importierst. Tippe in Cloud auf +, um eine Datei auszuwählen. Wähle im Zugriffsmenü „{mode}“, um eine Aktion vor der Ausführung zu prüfen.",
     "name": "Name",
     "customer": "Kunde",
     "category": "Kategorie",
@@ -5855,6 +5883,8 @@
     "assistRenew": "Cloud verlängern"
   },
   "sw": {
+    "assistStarter": "Jinsi ya kuanza",
+    "assistStarterSteps": "Uliza jinsi ya kurekodi mauzo au kuingiza bidhaa kutoka kwenye faili. Katika Cloud, gusa + ili uchague faili. Ili ukague hatua kabla haijatekelezwa, chagua «{mode}» kwenye menyu ya ufikiaji.",
     "name": "Jina",
     "customer": "Mteja",
     "category": "Kategoria",
@@ -6273,6 +6303,8 @@
     "assistRenew": "Sasisha usajili wa Cloud"
   },
   "nl": {
+    "assistStarter": "Aan de slag",
+    "assistStarterSteps": "Vraag hoe je een verkoop registreert of artikelen importeert. Tik in Cloud op + om een bestand te kiezen. Kies in het toegangsmenu ‘{mode}’ om een actie te controleren voordat die wordt uitgevoerd.",
     "name": "Naam",
     "customer": "Klant",
     "category": "Categorie",
@@ -6691,6 +6723,8 @@
     "assistRenew": "Cloud verlengen"
   },
   "it": {
+    "assistStarter": "Primi passi",
+    "assistStarterSteps": "Chiedi come registrare una vendita o importare articoli. Con Cloud, tocca + per scegliere un file. Per verificare un’azione prima di eseguirla, scegli «{mode}» nel menu di accesso.",
     "name": "Nome",
     "customer": "Cliente",
     "category": "Categoria",

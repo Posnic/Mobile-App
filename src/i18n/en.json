@@ -450,5 +450,7 @@
   "assistHelpful": "Helpful",
   "assistUnhelpful": "Unhelpful",
   "assistSignup": "Try Cloud",
-  "assistRenew": "Renew Cloud"
+  "assistRenew": "Renew Cloud",
+  "assistStarter": "Getting started",
+  "assistStarterSteps": "Ask how to record a sale or import items. With Cloud, tap + to choose a file. Choose {mode} in the access menu to review an action before it runs."
 }

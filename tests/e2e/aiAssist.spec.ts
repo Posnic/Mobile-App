@@ -499,6 +499,11 @@ for (const edition of [
       await page.getByLabel("Password", { exact: true }).fill("fixture");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await page.getByTestId("open-ai-assist").click();
+      const starter = page.getByRole("button", { name: "Getting started", exact: true });
+      await starter.click();
+      await expect(page.getByText(/Ask how to record a sale or import items/)).toBeVisible();
+      await starter.click();
+      await expect(page.getByText(/Ask how to record a sale or import items/)).toHaveCount(0);
       const attach = page.getByRole("button", { name: /Attach file/ });
       const microphone = page.getByRole("button", { name: /Dictate message/ });
       if (edition === "Cloud") {
