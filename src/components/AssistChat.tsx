@@ -36,6 +36,7 @@ import {
   namedDocumentPrompt,
   readOrderDocument,
 } from "../services/assistDocument";
+import { cashReply } from "../services/assistCashReply";
 import { readAssistCsv } from "../services/assistCsv";
 import { documentReadingPrompt } from "../services/assistDocumentPrompts";
 type ChatFile = {
@@ -305,15 +306,14 @@ export function AssistChat({
         }
         const pendingIndex = entries.length - 1;
         const pending = entries[pendingIndex];
-        const choice = question
-          .trim()
-          .toLowerCase()
-          .replace(/[.!?]+$/, "");
+        const choice = pending?.reply.cash_review
+          ? cashReply(question, t)
+          : undefined;
         if (
           pending?.reply.cash_review &&
           entry.cashReview === pending.reply.cash_review &&
           !pending.result &&
-          /^(yes|no|not yet|cancel)$/.test(choice)
+          choice
         ) {
           if (choice === "yes") {
             if (!canApplyChanges) throw new Error(t("assistRead"));

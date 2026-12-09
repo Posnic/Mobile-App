@@ -1005,7 +1005,7 @@ for (const edition of [
           ),
         ).toBeVisible();
         expect(confirms).toBe(0);
-        await page.getByTestId("assist-question").fill("yes");
+        await page.getByTestId("assist-question").fill("Cash received!");
         await page.getByRole("button", { name: "Send", exact: true }).click();
         await expect(page.getByText(/Sale saved · S-101/)).toBeVisible();
         expect(confirms).toBe(1);
