@@ -119,6 +119,13 @@ async function assigned() {
   }
   return false;
 }
+const initial = await request("builds/" + build + "/buildBetaDetail");
+console.log(
+  "Apple testing states for build",
+  number,
+  initial.data.attributes.internalBuildState,
+  initial.data.attributes.externalBuildState,
+);
 if (!(await assigned()))
   await request("betaGroups/" + group + "/relationships/builds", {
     data: [{ type: "builds", id: build }],
