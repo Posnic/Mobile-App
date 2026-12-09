@@ -120,12 +120,19 @@ async function assigned() {
   return false;
 }
 const initial = await request("builds/" + build + "/buildBetaDetail");
+const stateField = matches[0].attributes.isInternalGroup
+  ? "internalBuildState"
+  : "externalBuildState";
 console.log(
   "Apple testing states for build",
   number,
   initial.data.attributes.internalBuildState,
   initial.data.attributes.externalBuildState,
 );
+if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE")
+  throw Error(
+    `Build ${number} is waiting for an export compliance declaration in App Store Connect. After the account manager completes it, rerun with existing_build=${number}.`,
+  );
 if (!(await assigned()))
   await request("betaGroups/" + group + "/relationships/builds", {
     data: [{ type: "builds", id: build }],
@@ -139,7 +146,5 @@ console.log(
   "in",
   pilot,
   "with state",
-  matches[0].attributes.isInternalGroup
-    ? detail.data.attributes.internalBuildState
-    : detail.data.attributes.externalBuildState,
+  detail.data.attributes[stateField],
 );
