@@ -44,6 +44,7 @@ for (const edition of [
       const savedDrafts: string[] = [];
       let orderPreviews = 0,
         orderWrites = 0;
+      const tax = "fedcba012345678901234567";
       const item = "234567890abcdef123456789";
       let removed = 0,
         tickets = 0;
@@ -192,6 +193,7 @@ for (const edition of [
                       cash_review: sale,
                     },
                   },
+                  ...(cloud ? [{ role: "assistant", payload: { answer: "Pilot tax saved.", taxId: tax } }] : []),
                   ...(cloud
                     ? [
                         {
@@ -241,6 +243,13 @@ for (const edition of [
                 conversation_id: sale,
               },
             };
+          } else if (path.endsWith("/ask") && req.postDataJSON().question === "Add tax Pilot at 7.5%") {
+            data = {data: {answer: "Save Pilot tax at 7.5%?", proposal: tax, conversation_id: sale}};
+          } else if (path.endsWith("/reviews/" + tax + "/confirm")) {
+            data = {data: {answer: "Pilot tax saved.", taxId: tax}};
+          } else if (path.endsWith("/tax-rates/" + tax)) {
+            expect(req.method()).toBe("GET");
+            data = {data: {_id: tax, name: "Pilot", rate: 7.5, branch_name: "Test outlet"}};
           } else if (path.endsWith("/reviews/" + item + "/confirm")) {
             data = { data: { answer: "Diet Coke created.", itemId: item } };
           } else if (path.endsWith("/catalog/" + item)) {
@@ -460,6 +469,7 @@ for (const edition of [
                 [
                   "Operator: What did I ask?",
                   "AI Assist: Open Sales History.",
+                  "AI Assist: Pilot tax saved.",
                   "Operator: Sell one Tea for cash",
                   "AI Assist: Record cash from Walk-in?",
                   "Sale recorded · S-102",
@@ -1043,6 +1053,8 @@ for (const edition of [
         exact: true,
       });
       if (cloud) {
+        await page.getByRole("button", {name: "View tax rate"}).click();
+        await expect(page.getByText("Pilot · 7.5% · Test outlet", {exact: true})).toBeVisible();
         await savedItem.click();
         await expect(
           page.getByText("SKU · COKE-300", { exact: true }),
@@ -1093,6 +1105,11 @@ for (const edition of [
         page.getByText("Open Sales History.", { exact: true }),
       ).toHaveCount(0);
       if (cloud) {
+        await page.getByTestId("assist-question").fill("Add tax Pilot at 7.5%");
+        await page.getByRole("button", {name: "Send", exact: true}).click();
+        await page.getByRole("button", {name: "Save", exact: true}).click();
+        await page.getByRole("button", {name: "View tax rate"}).click();
+        await expect(page.getByText("Pilot · 7.5% · Test outlet", {exact: true})).toBeVisible();
         await page.getByTestId("assist-question").fill("Add Diet Coke Rs70");
         await page.getByRole("button", { name: "Send", exact: true }).click();
         await expect(

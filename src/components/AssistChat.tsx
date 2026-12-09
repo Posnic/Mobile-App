@@ -22,6 +22,7 @@ import {
   type KotLookup,
   type AssistTurn,
   type AssistItem,
+  type AssistTax,
   type HistoryPage,
   type SavedMessage,
 } from "../services/mobileAssist";
@@ -56,6 +57,7 @@ type Entry = {
   localDocument?: boolean;
   result?: string;
   savedItemId?: string;
+  savedTaxId?: string;
   item?: AssistItem;
 };
 type QueuedQuestion = {
@@ -110,6 +112,7 @@ export function AssistChat({
   const [savedItems, setSavedItems] = useState<
     Record<number, AssistItem | undefined>
   >({});
+  const [openTaxes, setOpenTaxes] = useState<Record<string, AssistTax | undefined>>({});
   const [saved, setSaved] = useState<SavedMessage[]>([]);
   const [history, setHistory] = useState<HistoryPage | null>(null);
   const [historyQuery, setHistoryQuery] = useState("");
@@ -366,6 +369,26 @@ export function AssistChat({
       <Feather name={name} color={p.accent} size={20} />
     </Pressable>
   );
+  const taxControl = (id?: string | null) => {
+    if (!access?.cloud || !id) return null;
+    const tax = openTaxes[id];
+    return (
+      <View>
+        <Pressable accessibilityRole="button" disabled={busy}
+          onPress={() => void run(async () => {
+            const value = tax ? undefined : await api.tax(id);
+            if (mounted.current) setOpenTaxes(previous => ({ ...previous, [id]: value }));
+          })}>
+          <Text style={{ color: p.accent, paddingVertical: 10 }}>
+            {tax ? t("close") + " · " + tax.name : t("assistViewTaxRate")}
+          </Text>
+        </Pressable>
+        {tax && <Text selectable style={{ color: p.ink }}>
+          {[tax.name, new Intl.NumberFormat(locale, {style: "percent", maximumFractionDigits: 2}).format(tax.rate / 100), tax.branch_name].filter(Boolean).join(" · ")}
+        </Text>}
+      </View>
+    );
+  };
   const itemControl = (
     id: string,
     item: AssistItem | undefined,
@@ -440,6 +463,7 @@ export function AssistChat({
     receiptContext.current = messages.at(-1)?.payload.receipt_context;
     setSaved(messages);
     setSavedItems({});
+    setOpenTaxes({});
     setQueue([]);
     setEditing(undefined);
     setPaused(false);
@@ -966,6 +990,7 @@ export function AssistChat({
                       [index]: value,
                     })),
                 )}
+              {!user && taxControl(message.payload.taxId)}
               {!user && cloudOffer(message.payload.cloud_offer)}
               {!user &&
                 message.payload.kot_lookup &&
@@ -982,7 +1007,7 @@ export function AssistChat({
       {!history &&
         entries.map(
           (
-            { question, reply, result, savedItemId, item, canRefreshPrint },
+            { question, reply, result, savedItemId, savedTaxId, item, canRefreshPrint },
             i,
           ) => (
             <View key={i} style={{ gap: 10 }}>
@@ -1046,6 +1071,7 @@ export function AssistChat({
                           receiptContext.current = saved.sales_id;
                         update(i, {
                           savedItemId: saved.itemId ?? undefined,
+                          savedTaxId: saved.taxId ?? undefined,
                           result:
                             saved.answer ||
                             (reply.cash_review
@@ -1075,6 +1101,7 @@ export function AssistChat({
                 itemControl((savedItemId || reply.itemId)!, item, (value) =>
                   update(i, { item: value }),
                 )}
+              {taxControl(savedTaxId || reply.taxId)}
               {cloudOffer(reply.cloud_offer)}
               {reply.exchange_id && ratingControls(reply.exchange_id)}
             </View>

@@ -35,6 +35,7 @@ const turn = z.object({
   kot_lookup: kotLookup.optional(),
   answer: z.string().min(1),
   itemId: id.nullish(),
+  taxId: id.nullish(),
   conversation_id: id.optional(),
   exchange_id: z.string().uuid().optional(),
   cash_review: id.optional(),
@@ -66,6 +67,13 @@ const decimal = z.union([
     .transform(Number),
 ]);
 const optionalItemNumber = decimal.nullish().catch(undefined);
+const taxDetails = z.object({
+  _id: id,
+  name: z.string(),
+  rate: decimal,
+  branch_name: z.string().nullish(),
+});
+export type AssistTax = z.infer<typeof taxDetails>;
 const itemDetails = z.object({
   _id: id,
   name: z.string(),
@@ -94,6 +102,7 @@ const savedMessage = z.object({
   role: z.enum(["user", "assistant"]),
   payload: z.object({
     itemId: id.nullish(),
+    taxId: id.nullish(),
     receipt_context: id.optional(),
     cloud_offer: z.enum(["signup", "renew"]).optional(),
     kot_lookup: kotLookup.optional(),
@@ -242,6 +251,7 @@ export class MobileAssist {
         data: z.object({
           answer: z.string().optional(),
           itemId: id.nullish(),
+          taxId: id.nullish(),
           sales_id: id.optional(),
           sale_number: z.union([z.string(), z.number()]).optional(),
           output: z
@@ -257,6 +267,12 @@ export class MobileAssist {
         }),
       })
       .parse(await this.request(path, body, method)).data;
+  }
+  async tax(idToRead: string) {
+    const tax = z.object({ data: taxDetails })
+      .parse(await this.request("/tax-rates/" + id.parse(idToRead))).data;
+    if (tax._id !== idToRead) throw new ApiError("invalidServer");
+    return tax;
   }
   async item(idToRead: string) {
     const item = z
