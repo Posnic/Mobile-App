@@ -327,6 +327,11 @@ export function AssistChat({
           if (!answered) {
             receiptContext.current = undefined;
             setQueue((current) => [entry, ...current]);
+            if (error instanceof ApiError && error.status === 400) {
+              setEditing(
+                (current) => current ?? { id: entry.id, text: entry.text },
+              );
+            }
           }
         }
         throw error;

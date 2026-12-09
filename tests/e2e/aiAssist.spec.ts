@@ -1242,6 +1242,11 @@ for (const edition of [
             expect(body.receipt_context).toBeUndefined();
           if (body.question === "Look up latest receipt")
             return route.abort("connectionreset");
+          if (body.question === "Send twelve missalid doses to table 21")
+            return route.fulfill({
+              status: 400,
+              json: { message: "Choose an exact menu item." },
+            });
           if (body.question === "Print that receipt")
             expect(body.receipt_context).toBeUndefined();
           await route.fulfill({
@@ -1317,6 +1322,26 @@ for (const edition of [
           "Look up latest receipt",
           "Print that receipt",
         ]);
+        const misheard = "Send twelve missalid doses to table 21";
+        const corrected = "Send twelve masala dosas to table 21";
+        await submit(misheard);
+        const correction = page.getByRole("textbox", {
+          name: "Change",
+          exact: true,
+        });
+        await expect(correction).toHaveValue(misheard);
+        await page.getByTestId("assist-question").fill("Separate draft");
+        await correction.fill(corrected);
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        expect(sent.at(-1)).toBe(misheard);
+        await retry.click();
+        await expect(
+          page.getByText("Received " + corrected, { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByTestId("assist-question")).toHaveValue(
+          "Separate draft",
+        );
+        expect(sent.slice(-2)).toEqual([misheard, corrected]);
       }
       await page.getByLabel("Close", { exact: true }).click();
       await page.getByRole("tab", { name: "More", exact: true }).click();
