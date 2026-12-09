@@ -459,13 +459,18 @@ for (const edition of [
               };
             } else {
               expect(Buffer.from(body.data, "base64").toString()).toBe(
-                'itemid,selling_price\r\n"0007","70"',
+                previews === 1
+                  ? 'itemid,selling_price\r\n"0007","70.50"'
+                  : 'itemid,selling_price\r\n"0007","70"',
               );
               data = {
                 data: {
                   kind: "prices",
                   review: item,
-                  answer: "0007 · Cola · 65 → 70",
+                  answer:
+                    previews === 1
+                      ? "0007 · Cola · 65 → 70.50"
+                      : "0007 · Cola · 65 → 70",
                 },
               };
             }
@@ -871,13 +876,13 @@ for (const edition of [
           name: "prices.csv",
           mimeType: "text/csv",
           buffer: Buffer.from(
-            "private,selling_price,itemid\ncustomer-note,70,0007",
+            "sep=;\r\nprivate;selling_price;itemid\r\ncustomer-note;70,50;0007",
           ),
         });
         await page
           .getByRole("button", { name: /Review SKU and selling price/ })
           .click();
-        await expect(page.getByText("0007 · Cola · 65 → 70")).toBeVisible();
+        await expect(page.getByText("0007 · Cola · 65 → 70.50")).toBeVisible();
         expect(priceWrites).toBe(0);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         const workbook = page.waitForEvent("filechooser");

@@ -26,6 +26,15 @@ export function readAssistCsv(text: string) {
     if (rows.length > 501) invalid();
   };
   text = text.replace(/^\uFEFF/, "");
+  const directive = text.match(/^sep=([,;])\r?\n/i);
+  if (directive) text = text.slice(directive[0].length);
+  const header = (text.split(/[\r\n]/, 1)[0] ?? "").replace(
+    /"(?:[^"]|"")*"/g,
+    "",
+  );
+  const delimiter =
+    directive?.[1] ??
+    (!header.includes(",") && header.includes(";") ? ";" : ",");
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
@@ -37,7 +46,7 @@ export function readAssistCsv(text: string) {
         quoted = false;
         closed = true;
       }
-    } else if (ch === ",") cell();
+    } else if (ch === delimiter) cell();
     else if (ch === "\r" || ch === "\n") {
       if (ch === "\r" && text[i + 1] === "\n") i++;
       end();
@@ -56,6 +65,15 @@ export function readAssistCsv(text: string) {
         headers.includes(f) && headers.indexOf(f) === headers.lastIndexOf(f),
     );
   if (!matches(priceFields)) invalid();
+  if (delimiter === ";") {
+    const column = headers.indexOf("selling_price");
+    for (const r of rows.slice(1)) {
+      const price = r[column]!.trim();
+      if (!price.includes(",")) continue;
+      if (!/^\d+,\d{1,2}$/.test(price)) invalid();
+      r[column] = price.replace(",", ".");
+    }
+  }
   const kinds: CsvKind[] = matches(itemFields)
     ? ["prices", "import"]
     : ["prices"];

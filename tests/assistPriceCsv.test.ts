@@ -13,6 +13,23 @@ test("price CSV keeps Unicode and leading zeros, and discards unrelated quoted c
   );
 });
 
+test("regional Excel prices stay exact and unrelated fields stay local", () => {
+  for (const prefix of ["", "\uFEFFsep=;\r\n"]) {
+    const sheet = readAssistCsv(
+      prefix +
+        'itemid;selling_price;"internal;note"\r\n0007;70,50;"omit, this"',
+    );
+    assert.equal(
+      Buffer.from(sheet.encode("prices"), "base64").toString(),
+      'itemid,selling_price\r\n"0007","70.50"',
+    );
+  }
+  assert.throws(
+    () => readAssistCsv("itemid;selling_price\n0007;1,234"),
+    /assistCsvInvalid/,
+  );
+});
+
 test("ambiguous columns, malformed CSV and oversized imports fail locally", () => {
   for (const csv of [
     "itemid,itemid,selling_price\n1,2,3",

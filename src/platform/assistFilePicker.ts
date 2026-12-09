@@ -1,6 +1,7 @@
 import { File } from "expo-file-system";
 import { requireOptionalNativeModule } from "expo";
 import { documentKind } from "../services/assistDocument";
+import { readAssistCsv } from "../services/assistCsv";
 
 const recognition = requireOptionalNativeModule<{
   readPdf?(base64: string): Promise<string>;
@@ -65,12 +66,12 @@ export async function pickAssistFile() {
     file.size <= 768 * 1024
   ) {
     const text = await file.text();
-    const header = (text.split(/[\r\n]/, 1)[0] || "")
-      .replace(/^\uFEFF/, "")
-      .split(",")
-      .map((cell) => cell.trim().replace(/^"|"$/g, "").toLowerCase());
-    if (header.includes("itemid") && header.includes("selling_price"))
+    try {
+      readAssistCsv(text);
       return { kind: "csv" as const, name: file.name, text };
+    } catch {
+      // Android document IDs can also point to ordinary plain-text notes.
+    }
     if (
       file.size <= 64 * 1024 &&
       /^(text\/plain|text\/markdown)$/.test(file.type)
