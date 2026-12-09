@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+const port = Number(process.env.POSNIC_PREVIEW_PORT || 8082);
 const root = path.resolve("dist");
 const types = {
   ".html": "text/html",
@@ -35,6 +36,6 @@ http
     res.setHeader("Cache-Control", "no-store");
     fs.createReadStream(requested).pipe(res);
   })
-  .listen(8082, "127.0.0.1", () =>
-    console.log("Posnic preview: http://127.0.0.1:8082"),
+  .listen(port, "127.0.0.1", () =>
+    console.log("Posnic preview: http://127.0.0.1:" + port),
   );

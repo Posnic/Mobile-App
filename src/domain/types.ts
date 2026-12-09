@@ -107,6 +107,7 @@ export interface Shop {
   defaultUpiAccountId?: string;
   capabilities: {
     inventory?: boolean;
+    aiAssist?: boolean;
     saleSync: boolean;
     devicePairing: boolean;
     tillPrint: boolean;

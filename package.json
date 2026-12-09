@@ -16,7 +16,10 @@
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm test && npm run check:attribution",
     "format": "prettier --write \"src/**/*.{ts,tsx,json}\" \"tests/**/*.ts\" \"scripts/*.mjs\" \"*.{json,ts}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,json}\" \"tests/**/*.ts\" \"scripts/*.mjs\" \"*.{json,ts}\""
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,json}\" \"tests/**/*.ts\" \"scripts/*.mjs\" \"*.{json,ts}\"",
+    "postinstall": "node scripts/prepare-web-pdf.mjs",
+    "preweb": "node scripts/prepare-web-pdf.mjs",
+    "prebuild:web": "node scripts/prepare-web-pdf.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -44,7 +47,10 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "pdfjs-dist": "5.4.296",
+    "fflate": "^0.8.2",
+    "@xmldom/xmldom": "^0.9.12"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

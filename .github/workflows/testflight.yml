@@ -22,6 +22,12 @@ jobs:
         run: |
           swiftc modules/posnic-security/apple/PosnicPinKey.swift tests/native/PinKeyTest.swift -o "$RUNNER_TEMP/pin-key-test"
           "$RUNNER_TEMP/pin-key-test"
+      - name: Verify dictation audio
+        run: |
+          swiftc modules/posnic-recognition/apple/SpeechClip.swift tests/native/SpeechClipTest.swift -o "$RUNNER_TEMP/speech-clip-test"
+          "$RUNNER_TEMP/speech-clip-test"
+      - name: Verify local PDF reading on an iPhone simulator
+        run: bash scripts/test-ios-pdf.sh
       - name: Generate iOS project
         run: |
           node -e 'const fs=require("fs"); const p="app.json"; const j=JSON.parse(fs.readFileSync(p)); j.expo.ios.buildNumber=String(100000+Number(process.env.GITHUB_RUN_NUMBER)*100+Number(process.env.GITHUB_RUN_ATTEMPT)); fs.writeFileSync(p,JSON.stringify(j,null,2));'

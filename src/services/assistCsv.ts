@@ -1,0 +1,81 @@
+export type CsvKind = "prices" | "import";
+const priceFields = ["itemid", "selling_price"];
+export const itemFields =
+  "name itemid barcode_id category_name supplier_name discount_amount discount_percentage hsncode hsndescription tax_name tax tax_type mrp_price company_price selling_price available_quantity unit sort_order".split(
+    " ",
+  );
+
+export function readAssistCsv(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [],
+    value = "",
+    quoted = false,
+    closed = false;
+  const invalid = () => {
+    throw new Error("assistCsvInvalid");
+  };
+  const cell = () => {
+    row.push(value);
+    value = "";
+    closed = false;
+  };
+  const end = () => {
+    cell();
+    rows.push(row);
+    row = [];
+    if (rows.length > 501) invalid();
+  };
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch !== '"') value += ch;
+      else if (text[i + 1] === '"') {
+        value += '"';
+        i++;
+      } else {
+        quoted = false;
+        closed = true;
+      }
+    } else if (ch === ",") cell();
+    else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      end();
+    } else if (!closed && !value && ch === '"') quoted = true;
+    else if (closed || ch === '"') invalid();
+    else value += ch;
+  }
+  if (quoted) invalid();
+  if (value || closed || row.length) end();
+  if (rows.length < 2) invalid();
+  const headers = rows[0]!.map((h) => h.trim().toLowerCase());
+  if (rows.slice(1).some((r) => r.length !== headers.length)) invalid();
+  const matches = (fields: string[]) =>
+    fields.every(
+      (f) =>
+        headers.includes(f) && headers.indexOf(f) === headers.lastIndexOf(f),
+    );
+  if (!matches(priceFields)) invalid();
+  const kinds: CsvKind[] = matches(itemFields)
+    ? ["prices", "import"]
+    : ["prices"];
+  function encode(kind: CsvKind) {
+    if (!kinds.includes(kind)) invalid();
+    const fields = kind === "prices" ? priceFields : itemFields;
+    const columns = fields.map((f) => headers.indexOf(f));
+    const lines = rows
+      .slice(1)
+      .map((r) =>
+        columns.map((c) => '"' + r[c]!.replace(/"/g, '""') + '"').join(","),
+      );
+    const bytes = new TextEncoder().encode(
+      [fields.join(","), ...lines].join("\r\n"),
+    );
+    if (bytes.length > 768 * 1024) invalid();
+    let raw = "";
+    for (let i = 0; i < bytes.length; i += 4096)
+      raw += String.fromCharCode(...bytes.subarray(i, i + 4096));
+    return btoa(raw);
+  }
+  return { count: rows.length - 1, kinds, encode };
+}
