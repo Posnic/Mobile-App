@@ -203,12 +203,15 @@ export function AssistChat({
         });
         if (!mounted.current || capture.current !== session) return;
         setRecording(false);
-        if (!pcm) return;
-        const text = await api.dictate(pcm);
-        if (mounted.current && capture.current === session && text.trim())
-          setInput((previous) =>
-            [previous.trimEnd(), text.trim()].filter(Boolean).join(" "),
-          );
+        const text = pcm ? (await api.dictate(pcm)).trim() : "";
+        if (!mounted.current || capture.current !== session) return;
+        if (!text) {
+          setError(t("assistNoSpeech"));
+          return;
+        }
+        setInput((previous) =>
+          [previous.trimEnd(), text].filter(Boolean).join(" "),
+        );
       } finally {
         if (capture.current === session) {
           capture.current = null;

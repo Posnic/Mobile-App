@@ -414,6 +414,7 @@
   "availableForSale": "Available for sale",
   "assistDictate": "Dictate message",
   "assistMicUnavailable": "Check microphone permission and try again.",
+  "assistNoSpeech": "No speech recognized. Try again or type your message.",
   "assistKitchenDestination": "Choose a table or takeaway",
   "assistTakeaway": "Takeaway",
   "assistQuoteReview": "Review quotation",

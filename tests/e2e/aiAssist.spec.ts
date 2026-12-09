@@ -54,6 +54,7 @@ for (const edition of [
       let confirms = 0,
         votes = 0;
       const questionsSent: string[] = [];
+      let dictations = 0;
       let assistEnabled = true;
       await page.route("https://assist.example/api/**", async (route) => {
         const req = route.request(),
@@ -105,7 +106,7 @@ for (const edition of [
             const bytes = Buffer.from(req.postDataJSON().pcm, "base64");
             expect(bytes.length).toBeGreaterThan(1000);
             expect(bytes.length).toBeLessThanOrEqual(640000);
-            data = { data: { text: "ஒரு Diet Coke" } };
+            data = { data: { text: dictations++ === 0 ? "ஒரு Diet Coke" : "" } };
           } else if (path.endsWith("/restaurant/review-lines")) {
             expect(restaurant).toBe(true);
             expect(req.postDataJSON()).toEqual({ lines_text: "2 x 0007" });
@@ -529,6 +530,9 @@ for (const edition of [
           page.getByRole("button", { name: "Send", exact: true }),
         ).toBeDisabled();
         await page.getByTestId("assist-question").fill("Review only");
+        await microphone.click();
+        await expect(page.getByText("No speech recognized. Try again or type your message.")).toBeVisible();
+        await expect(page.getByTestId("assist-question")).toHaveValue("Review only");
         await expect(
           page.getByRole("button", { name: "Send", exact: true }),
         ).toBeEnabled();
