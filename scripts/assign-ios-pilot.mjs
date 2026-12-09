@@ -103,13 +103,27 @@ for (let attempt = 0; attempt < 40; attempt++) {
   await delay(45000);
 }
 if (!build) throw Error("Apple processing is still pending");
-const assignment = await request("builds/" + build + "/betaGroups?limit=200");
-if (!assignment.data.some((g) => g.id === group))
+async function assigned() {
+  let path = "betaGroups/" + group + "/builds?limit=200&fields[builds]=version";
+  while (path) {
+    const page = await request(path);
+    if (page.data.some((row) => row.id === build)) return true;
+    if (!page.links?.next) return false;
+    const next = new URL(page.links.next);
+    if (
+      next.origin !== "https://api.appstoreconnect.apple.com" ||
+      next.pathname !== "/v1/betaGroups/" + group + "/builds"
+    )
+      throw Error("Unexpected Apple pagination URL");
+    path = next.pathname.slice(4) + next.search;
+  }
+  return false;
+}
+if (!(await assigned()))
   await request("betaGroups/" + group + "/relationships/builds", {
     data: [{ type: "builds", id: build }],
   });
-const verified = await request("builds/" + build + "/betaGroups?limit=200");
-if (!verified.data.some((g) => g.id === group))
+if (!(await assigned()))
   throw Error("Pilot group assignment could not be verified");
 const detail = await request("builds/" + build + "/buildBetaDetail");
 console.log(
