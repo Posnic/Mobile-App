@@ -482,3 +482,108 @@ test("Wi-Fi recovery exposes the till address and QR without a false empty resul
     panel.getByRole("textbox", { name: "Server address" }),
   ).toBeVisible();
 });
+
+test("switch branches on one cloud server with fresh approval and the same staff", async ({
+  page,
+}, info) => {
+  const branches = [
+    {
+      id: "a".repeat(24),
+      name: "Market Hardware",
+      location: "Central",
+    },
+    {
+      id: "b".repeat(24),
+      name: "Market Hardware East",
+      location: "East",
+    },
+    {
+      id: "c".repeat(24),
+      name: "Market Hardware West",
+      location: "West",
+    },
+  ];
+  let current = branches[0]!,
+    requested = "",
+    wrong = false;
+  await mock(page);
+  await page.route("https://www.posnic.com/api/mobile/**", async (route) => {
+    const path = route.request().url();
+    const body = route.request().postDataJSON();
+    if (path.endsWith("/requests")) {
+      requested = body.requestedBranch;
+      return route.fulfill({
+        json: {
+          request: "a".repeat(43),
+          expiresIn: 120,
+          authorizationUrl: "https://www.posnic.com/api/mobile/authorize",
+        },
+      });
+    }
+    if (path.endsWith("/connections"))
+      return route.fulfill({
+        json: {
+          branches,
+          branchId: current.id,
+          staffId: shop.staffId,
+          baseUrl: cloud,
+        },
+      });
+    if (requested && !wrong)
+      current = branches.find((b) => b.id === requested)!;
+    return route.fulfill({
+      json: {
+        branchId: current.id,
+        staffId: shop.staffId,
+        code: "ABCDEF123456",
+        baseUrl: cloud,
+        connectionToken: "v".repeat(43),
+      },
+    });
+  });
+  await page.route(cloud + "/**", async (route) => {
+    const path = route.request().url();
+    await route.fulfill({
+      json: path.includes("bootstrap")
+        ? {
+            shop: {
+              ...shop,
+              branchName: current.name,
+              name: current.name,
+              staffName: "Shop manager",
+              branchId: current.id,
+            },
+            items: [],
+          }
+        : path.includes("runtime-info")
+          ? { edition: "cloud", apiSchema: 1, features: { mobilePosV1: true } }
+          : { token: "token-" + current.id },
+    });
+  });
+  const picker = page.getByTestId("branch-picker");
+  await picker.click();
+  await page
+    .getByRole("button", { name: "Choose a branch", exact: true })
+    .click();
+  await expect(picker).toContainText(current.name);
+  await picker.click();
+  await page
+    .getByRole("radio", { name: "Market Hardware East, East", exact: true })
+    .click();
+  await page.screenshot({ path: info.outputPath("branch-picker.png") });
+  const confirm = page.getByRole("button", {
+    name: "Switch branch",
+    exact: true,
+  });
+  wrong = true;
+  await confirm.click();
+  await expect(page.getByText(/This connection belongs/)).toBeVisible();
+  wrong = false;
+  await confirm.click();
+  await expect(picker).toContainText(branches[1]!.name);
+  expect(requested).toBe(branches[1]!.id);
+  await picker.click();
+  await expect(
+    page.getByRole("radio", { name: "Market Hardware, Central", exact: true }),
+  ).toBeVisible();
+});

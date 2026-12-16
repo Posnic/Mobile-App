@@ -25,7 +25,11 @@ import { discoverServers, type DiscoveredServer } from "../services/discovery";
 import { isLocalServer, parseServerInput } from "../services/serverAddress";
 import { wifiAddress } from "../platform/wifi";
 import { vault } from "../platform/vault";
-import { authorizeAccount, base64url } from "../services/accountAuthorization";
+import {
+  authorizeAccount,
+  base64url,
+  listBranches,
+} from "../services/accountAuthorization";
 import { openAccountBrowser } from "../platform/authBrowser";
 type Data = Awaited<ReturnType<PosnicApi["connect"]>>;
 type Props = {
@@ -38,7 +42,9 @@ type Props = {
     username: string,
     signal: AbortSignal,
     authorization?: CloudAuthorization,
+    approvedBranch?: string,
   ) => Promise<void>;
+  branches?: boolean;
   internet?: boolean;
   wifi?: boolean;
   colors: {
@@ -58,10 +64,15 @@ export function Connections({
   apply,
   colors: c,
   internet,
+  branches,
   wifi,
 }: Props) {
+  const [choices, setChoices] = useState<
+    { id: string; name: string; location?: string }[]
+  >([]);
+  const [target, setTarget] = useState("");
   const [saved, setSaved] = useState<string[]>([]),
-    [view, setView] = useState("home"),
+    [view, setView] = useState(branches ? "branches" : "home"),
     [address, setAddress] = useState(""),
     [selected, setSelected] = useState(""),
     [username, setUsername] = useState(""),
@@ -94,6 +105,12 @@ export function Connections({
     void (async () => {
       const account = await vault.account();
       if (!alive.current) return;
+      if (ctrl.signal.aborted) return;
+      if (branches) {
+        setView("branches");
+        void run(loadBranches);
+        return;
+      }
       if (account?.cloudAuthorization) {
         setAuthorization(account.cloudAuthorization);
         try {
@@ -147,7 +164,7 @@ export function Connections({
       operation.current = null;
       autoStarted.current = false;
     };
-  }, [repo, shop.baseUrl, internet, wifi]);
+  }, [repo, shop.baseUrl, shop.branchId, branches, internet, wifi]);
   const text = { color: c.ink, fontSize: 17 };
   const button = (
     label: string,
@@ -321,7 +338,20 @@ export function Connections({
     setUsername(account?.username ?? "");
     setView("login");
   }
-  async function cloud(signal: AbortSignal) {
+  async function loadBranches(signal: AbortSignal) {
+    setTarget("");
+    setChoices([]);
+    const auth = (await vault.account())?.cloudAuthorization;
+    if (!auth?.connectionToken || signal.aborted) return;
+    setAuthorization(auth);
+    const rows = await listBranches(auth, shop, signal);
+    if (!signal.aborted) setChoices(rows);
+  }
+  async function cloud(signal: AbortSignal, switching = false) {
+    if (switching) await repo.checkBranchSwitch();
+    const requested = switching ? target : shop.branchId;
+    const planned =
+      requested && /^[a-f0-9]{24}$/.test(requested) ? requested : undefined;
     const grant = await authorizeAccount(
       "login",
       async (url, code) => {
@@ -329,19 +359,35 @@ export function Connections({
         await openAccountBrowser(url, signal);
       },
       signal,
+      planned,
+      switching ? shop.staffId : undefined,
     );
     if (signal.aborted) return;
-    await accept(
-      await new PosnicApi(grant.baseUrl).connect(
-        "",
-        "",
-        grant.code,
-        false,
-        grant.verifier,
-      ),
+    if (switching && authorization && grant.baseUrl !== authorization.baseUrl)
+      throw Error("connectionWrongShop");
+    const data = await new PosnicApi(grant.baseUrl).connect(
+      "",
+      "",
+      grant.code,
+      false,
+      grant.verifier,
+    );
+    if (signal.aborted || !alive.current) return;
+    if (!switching)
+      return accept(data, signal, undefined, cloudAuthorization(grant));
+    if (
+      data.shop.id !== shop.id ||
+      data.shop.staffId !== shop.staffId ||
+      !data.shop.branchId ||
+      (target && data.shop.branchId !== target)
+    )
+      throw Error("connectionWrongShop");
+    await apply(
+      data,
+      data.shop.staffName,
       signal,
-      undefined,
       cloudAuthorization(grant),
+      data.shop.branchId,
     );
   }
   async function search(signal: AbortSignal) {
@@ -389,14 +435,15 @@ export function Connections({
         accessibilityRole="header"
         style={{ ...text, fontSize: 28, fontWeight: "700" }}
       >
-        {t("connection")}
+        {t(view === "branches" ? "switchBranch" : "connection")}
       </Text>
       {error !== "" && (
         <Text accessibilityRole="alert" style={{ ...text, color: c.accent }}>
           {describeConnection(t, error, attempted.current)}
         </Text>
       )}
-      {error === "authorizationExpired" &&
+      {view !== "branches" &&
+        (error === "authorizationExpired" || error === "connectionWrongShop") &&
         button(
           t("cloudAccount") + " · " + t("signIn"),
           () => void run(cloud),
@@ -417,12 +464,149 @@ export function Connections({
           </Pressable>
         </View>
       )}
+      {view === "branches" && !busy && (
+        <>
+          <View
+            style={{
+              padding: 18,
+              borderRadius: 18,
+              backgroundColor: c.soft,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
+              <Feather name="check-circle" size={18} color={c.accent} />
+              <Text
+                style={{ color: c.accent, fontWeight: "700", fontSize: 14 }}
+              >
+                {t("currentBranch")}
+              </Text>
+            </View>
+            <Text style={{ ...text, fontWeight: "700", fontSize: 20 }}>
+              {shop.branchName || shop.name}
+            </Text>
+            {choices.find((b) => b.id === shop.branchId)?.location && (
+              <Text style={{ color: c.muted, fontSize: 15 }}>
+                {choices.find((b) => b.id === shop.branchId)?.location}
+              </Text>
+            )}
+            <Text style={{ color: c.muted, fontSize: 15 }}>
+              {shop.staffName} ·{" "}
+              {t(
+                isLocalServer(shop.baseUrl!)
+                  ? "connectionWifi"
+                  : "connectionInternet",
+              )}
+            </Text>
+          </View>
+          {choices.length > 1 && (
+            <>
+              <Text style={{ ...text, fontWeight: "600" }}>
+                {t("chooseBranch")}
+              </Text>
+              {choices
+                .filter((b) => b.id !== shop.branchId)
+                .map((b) => (
+                  <Pressable
+                    key={b.id}
+                    accessibilityLabel={[b.name, b.location]
+                      .filter(Boolean)
+                      .join(", ")}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: b.id === target }}
+                    onPress={() => {
+                      setTarget(b.id);
+                      setError("");
+                    }}
+                    style={{
+                      padding: 16,
+                      minHeight: 68,
+                      borderWidth: 1.5,
+                      borderColor: b.id === target ? c.accent : c.line,
+                      borderRadius: 16,
+                      backgroundColor: b.id === target ? c.soft : c.paper,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                    }}
+                  >
+                    <Feather
+                      name="map-pin"
+                      size={20}
+                      color={b.id === target ? c.accent : c.muted}
+                    />
+                    <View style={{ flex: 1, gap: 5 }}>
+                      <Text style={{ ...text, fontWeight: "600" }}>
+                        {b.name}
+                      </Text>
+                      {!!b.location && (
+                        <Text style={{ color: c.muted, fontSize: 14 }}>
+                          {b.location}
+                        </Text>
+                      )}
+                    </View>
+                    <Feather
+                      name={b.id === target ? "check-circle" : "circle"}
+                      size={21}
+                      color={b.id === target ? c.accent : c.muted}
+                    />
+                  </Pressable>
+                ))}
+            </>
+          )}
+          <Text style={{ color: c.muted, fontSize: 15, lineHeight: 22 }}>
+            {t(
+              choices.length === 1
+                ? "singleBranch"
+                : choices.length
+                  ? "branchHelp"
+                  : "branchCloud",
+            )}
+          </Text>
+          {choices.length !== 1 && (
+            <Pressable
+              accessibilityRole="button"
+              disabled={choices.length > 1 && !target}
+              onPress={() => void run((signal) => cloud(signal, true))}
+              style={{
+                backgroundColor: c.accent,
+                padding: 17,
+                borderRadius: 16,
+                opacity: choices.length > 1 && !target ? 0.45 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontWeight: "700",
+                  textAlign: "center",
+                  fontSize: 17,
+                  color: c.paper,
+                }}
+              >
+                {t(choices.length ? "switchBranch" : "chooseBranch")}
+              </Text>
+            </Pressable>
+          )}
+          {error !== "" &&
+            button(t("retry"), () => void run(loadBranches), "refresh-cw")}
+        </>
+      )}
       {view === "home" && (
         <>
           <Text style={{ ...text, color: c.muted }}>
             {shop.name}
             {shop.branchName !== shop.name ? " · " + shop.branchName : ""}
           </Text>
+          {button(
+            t("switchBranch"),
+            () => {
+              setView("branches");
+              void run(loadBranches);
+            },
+            "map-pin",
+          )}
           {button(
             t("connectionWifi"),
             () => {
@@ -667,6 +851,7 @@ export function Connections({
         </>
       )}
       {view !== "home" &&
+        view !== "branches" &&
         !busy &&
         button(
           t("connection"),

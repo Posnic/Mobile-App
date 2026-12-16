@@ -226,6 +226,7 @@ function Till() {
     };
   }, [scans]);
   const [wifiRequested, setWifiRequested] = useState(false);
+  const [branchRequested, setBranchRequested] = useState(false);
   const [internetRequested, setInternetRequested] = useState(false);
   const [internetOfferDismissed, setInternetOfferDismissed] = useState(false);
   const [hasCloudConnection, setHasCloudConnection] = useState(false);
@@ -583,6 +584,7 @@ function Till() {
   }, [connectionError]);
   useEffect(() => {
     if (screen !== "serverSettings") {
+      setBranchRequested(false);
       setInternetRequested(false);
       setWifiRequested(false);
     }
@@ -3135,6 +3137,7 @@ function Till() {
             shop={shop}
             repo={repo}
             t={t}
+            branches={branchRequested}
             internet={internetRequested}
             wifi={wifiRequested}
             colors={palette}
@@ -3142,7 +3145,13 @@ function Till() {
               setInternetRequested(false);
               go("sell");
             }}
-            apply={async (data, loginName, signal, authorization) => {
+            apply={async (
+              data,
+              loginName,
+              signal,
+              authorization,
+              approvedBranch,
+            ) => {
               if (actionLock.current) throw Error("signOutSyncing");
               actionLock.current = true;
               let ownsSync = false;
@@ -3159,7 +3168,16 @@ function Till() {
                 syncLock.current = true;
                 ownsSync = true;
                 const previous = await vault.account();
-                await vault.rememberConnection({
+                const branchChanged = shop.branchId !== data.shop.branchId;
+                if (
+                  branchChanged &&
+                  (!authorization || approvedBranch !== data.shop.branchId)
+                )
+                  throw Error("connectionWrongShop");
+                const saveAccount = branchChanged
+                  ? vault.remember.bind(vault)
+                  : vault.rememberConnection.bind(vault);
+                await saveAccount({
                   token: data.token,
                   username: loginName,
                   password: "",
@@ -3169,11 +3187,42 @@ function Till() {
                     : {}),
                 });
                 try {
-                  await repo.switchConnection(data.shop, data.items);
+                  await repo.switchConnection(
+                    data.shop,
+                    data.items,
+                    approvedBranch,
+                  );
                 } catch (error) {
                   if (previous) await vault.remember(previous);
                   else await vault.clear();
                   throw error;
+                }
+                if (branchChanged) {
+                  setLastSale(null);
+                  setServerReceipts([]);
+                  setServerReceipt(null);
+                  setServerCursor(null);
+                  setServerQuery("");
+                  setReceiptQuery("");
+                  setSearchedQuery("");
+                  setServerSearched(false);
+                  setAmount("");
+                  setNote("");
+                  setName("");
+                  setPhone("");
+                  setItemPrice("");
+                  setItemCode("");
+                  setCode("");
+                  setCash("");
+                  setAccountId(undefined);
+                  setReference("");
+                  setChecked(false);
+                  setCatalogueView(null);
+                  setFavouritesOnly(false);
+                  setItemPage(0);
+                  setQuantityItem(null);
+                  setQuantityLine(null);
+                  itemQueue.current = [];
                 }
                 setServer(data.shop.baseUrl!);
                 setUsername(loginName);
@@ -3778,14 +3827,56 @@ function Till() {
           <View style={styles.header}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Brand dark={dark} />
-              <Text style={styles.small} numberOfLines={1}>
-                {shop
-                  ? shop.name +
-                    (shop.branchName !== shop.name
-                      ? " · " + shop.branchName
-                      : "")
-                  : t("connect")}
-              </Text>
+              {shop?.mode === "live" &&
+              !locked &&
+              (screen === "sell" || screen === "quick") ? (
+                <Pressable
+                  testID="branch-picker"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    t("switchBranch") + " · " + shop.branchName
+                  }
+                  hitSlop={6}
+                  onPress={() => {
+                    setBranchRequested(true);
+                    go("serverSettings");
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    gap: 4,
+                    alignItems: "center",
+                    minHeight: 32,
+                  }}
+                >
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.small,
+                      {
+                        color: palette.accent,
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      },
+                    ]}
+                  >
+                    {shop.branchName || shop.name}
+                  </Text>
+                  <Feather
+                    name="chevron-down"
+                    size={16}
+                    color={palette.accent}
+                  />
+                </Pressable>
+              ) : (
+                <Text style={styles.small} numberOfLines={1}>
+                  {shop
+                    ? shop.name +
+                      (shop.branchName !== shop.name
+                        ? " · " + shop.branchName
+                        : "")
+                    : t("connect")}
+                </Text>
+              )}
             </View>
             {!shop && iconButton("globe", t("language"), () => go("language"))}
             {shop?.mode === "live" && !locked && (

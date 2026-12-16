@@ -19,7 +19,7 @@ test("Wi-Fi results require an explicit server choice before sign-in", async ({
   await page.route(/^http:\/\/192\.168\.50\./, async (route) => {
     const req = route.request();
     if (req.method() !== "GET") credentialRequests++;
-    expect(req.headers().authorization).toBeUndefined();
+    expect(req.headers().authorization, req.url()).toBeUndefined();
     const host = new URL(req.url()).host;
     const found = [
       "192.168.50.4:5555",
@@ -184,6 +184,12 @@ test("Wi-Fi results require an explicit server choice before sign-in", async ({
       .toBeVisible({ timeout: 1800 });
     await expect(page.getByText("private internal log")).toHaveCount(0);
   }
+  // The selected till can serve authenticated shop wording after login.
+  // Keep the no-credentials assertion on discovery and every other host.
+  await page.route(base + "/mobile/v1/wording?**", (r) => {
+    expect(r.request().headers().authorization).toBe("Bearer fixture-session");
+    return r.fulfill({ status: 404, json: {} });
+  });
   status = 200;
   await submit();
   await expect(

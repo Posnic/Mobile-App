@@ -470,5 +470,11 @@
   "pairInvalid": "The till rejected this pairing code. Generate a new code on the till.",
   "connectionTimeout": "The shop server did not respond in time.",
   "localAddressHelp": "Compare this address with Settings → Mobile POS on the till. If it differs, scan the new QR code.",
-  "serverResponded": "The server returned an error."
+  "serverResponded": "The server returned an error.",
+  "switchBranch": "Switch branch",
+  "currentBranch": "Current branch",
+  "chooseBranch": "Choose a branch",
+  "branchHelp": "Confirm the switch online. Each branch keeps its own stock, receipts and drafts.",
+  "branchCloud": "Sign in to Posnic Cloud to choose a branch.",
+  "singleBranch": "You only have access to this branch."
 }

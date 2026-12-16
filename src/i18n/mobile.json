@@ -435,7 +435,13 @@
     "pairInvalid": "புதிய இணைப்புக் குறியீட்டைப் பெறவும்.",
     "mobileAccessDenied": "Mobile POS · இந்தச் செயலைச் செய்ய உங்களுக்கு அனுமதி இல்லை.",
     "itemAccessDenied": "பொருளை உருவாக்கு · இந்தச் செயலைச் செய்ய உங்களுக்கு அனுமதி இல்லை.",
-    "localAddressHelp": "சேவையக முகவரி · அமைப்புகள் → Mobile POS → QR"
+    "localAddressHelp": "சேவையக முகவரி · அமைப்புகள் → Mobile POS → QR",
+    "switchBranch": "கிளையை மாற்று",
+    "currentBranch": "தற்போதைய கிளை",
+    "chooseBranch": "கிளையைத் தேர்ந்தெடு",
+    "branchHelp": "இணையத்தில் உறுதிப்படுத்தவும். இருப்பு, ரசீதுகள் மற்றும் வரைவுகள் ஒவ்வொரு கிளைக்கும் தனித்தனி.",
+    "branchCloud": "கிளையைத் தேர்ந்தெடுக்க Posnic Cloud இல் உள்நுழையவும்.",
+    "singleBranch": "இந்தக் கிளைக்கு மட்டுமே அணுகல் உள்ளது."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -871,7 +877,13 @@
     "pairInvalid": "नया पेयरिंग कोड लें।",
     "mobileAccessDenied": "Mobile POS · आपकी भूमिका इस कार्रवाई की अनुमति नहीं देती.",
     "itemAccessDenied": "वस्तु बनाएँ · आपकी भूमिका इस कार्रवाई की अनुमति नहीं देती.",
-    "localAddressHelp": "सर्वर पता · सेटिंग्स → Mobile POS → QR"
+    "localAddressHelp": "सर्वर पता · सेटिंग्स → Mobile POS → QR",
+    "switchBranch": "शाखा बदलें",
+    "currentBranch": "मौजूदा शाखा",
+    "chooseBranch": "शाखा चुनें",
+    "branchHelp": "ऑनलाइन पुष्टि करें। हर शाखा का स्टॉक, रसीदें और ड्राफ़्ट अलग हैं।",
+    "branchCloud": "शाखा चुनने के लिए Posnic Cloud में साइन इन करें।",
+    "singleBranch": "आपको केवल इस शाखा की अनुमति है।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1307,7 +1319,13 @@
     "pairInvalid": "പുതിയ പെയറിംഗ് കോഡ് എടുക്കുക.",
     "mobileAccessDenied": "Mobile POS · നിങ്ങളുടെ റോൾ ഈ പ്രവർത്തനത്തെ അനുവദിക്കുന്നില്ല.",
     "itemAccessDenied": "ഇനം സൃഷ്ടിക്കുക · നിങ്ങളുടെ റോൾ ഈ പ്രവർത്തനത്തെ അനുവദിക്കുന്നില്ല.",
-    "localAddressHelp": "സെർവർ വിലാസം · ക്രമീകരണങ്ങൾ → Mobile POS → QR"
+    "localAddressHelp": "സെർവർ വിലാസം · ക്രമീകരണങ്ങൾ → Mobile POS → QR",
+    "switchBranch": "ശാഖ മാറ്റുക",
+    "currentBranch": "നിലവിലെ ശാഖ",
+    "chooseBranch": "ശാഖ തിരഞ്ഞെടുക്കുക",
+    "branchHelp": "ഓൺലൈനിൽ സ്ഥിരീകരിക്കുക. ഓരോ ശാഖയ്ക്കും സ്റ്റോക്കും രസീതുകളും കരടുകളും വേറെയാണ്.",
+    "branchCloud": "ശാഖ തിരഞ്ഞെടുക്കാൻ Posnic Cloud ൽ പ്രവേശിക്കുക.",
+    "singleBranch": "ഈ ശാഖയിൽ മാത്രമേ പ്രവേശനമുള്ളൂ."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1743,7 +1761,13 @@
     "pairInvalid": "ಹೊಸ ಜೋಡಣೆ ಕೋಡ್ ಪಡೆಯಿರಿ.",
     "mobileAccessDenied": "Mobile POS · ನಿಮ್ಮ ಪಾತ್ರವು ಈ ಕ್ರಿಯೆಯನ್ನು ಅನುಮತಿಸುವುದಿಲ್ಲ.",
     "itemAccessDenied": "ವಸ್ತು ರಚಿಸಿ · ನಿಮ್ಮ ಪಾತ್ರವು ಈ ಕ್ರಿಯೆಯನ್ನು ಅನುಮತಿಸುವುದಿಲ್ಲ.",
-    "localAddressHelp": "ಸರ್ವರ್ ವಿಳಾಸ · ಸೆಟ್ಟಿಂಗ್‌ಗಳು → Mobile POS → QR"
+    "localAddressHelp": "ಸರ್ವರ್ ವಿಳಾಸ · ಸೆಟ್ಟಿಂಗ್‌ಗಳು → Mobile POS → QR",
+    "switchBranch": "ಶಾಖೆ ಬದಲಿಸಿ",
+    "currentBranch": "ಪ್ರಸ್ತುತ ಶಾಖೆ",
+    "chooseBranch": "ಶಾಖೆ ಆರಿಸಿ",
+    "branchHelp": "ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ದೃಢೀಕರಿಸಿ. ಪ್ರತಿ ಶಾಖೆಯ ದಾಸ್ತಾನು, ರಸೀದಿಗಳು ಮತ್ತು ಕರಡುಗಳು ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತವೆ.",
+    "branchCloud": "ಶಾಖೆ ಆರಿಸಲು Posnic Cloud ಗೆ ಲಾಗಿನ್ ಮಾಡಿ.",
+    "singleBranch": "ಈ ಶಾಖೆಗೆ ಮಾತ್ರ ಪ್ರವೇಶವಿದೆ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2179,7 +2203,13 @@
     "pairInvalid": "కొత్త జత కోడ్ పొందండి.",
     "mobileAccessDenied": "Mobile POS · మీ పాత్ర ఈ చర్యను అనుమతించదు.",
     "itemAccessDenied": "వస్తువును సృష్టించండి · మీ పాత్ర ఈ చర్యను అనుమతించదు.",
-    "localAddressHelp": "సర్వర్ చిరునామా · సెట్టింగ్‌లు → Mobile POS → QR"
+    "localAddressHelp": "సర్వర్ చిరునామా · సెట్టింగ్‌లు → Mobile POS → QR",
+    "switchBranch": "శాఖ మార్చండి",
+    "currentBranch": "ప్రస్తుత శాఖ",
+    "chooseBranch": "శాఖను ఎంచుకోండి",
+    "branchHelp": "ఆన్‌లైన్‌లో నిర్ధారించండి. ప్రతి శాఖకు స్టాక్, రసీదులు, చిత్తుప్రతులు వేరుగా ఉంటాయి.",
+    "branchCloud": "శాఖను ఎంచుకోవడానికి Posnic Cloud లో సైన్ ఇన్ చేయండి.",
+    "singleBranch": "ఈ శాఖకు మాత్రమే మీకు అనుమతి ఉంది."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2615,7 +2645,13 @@
     "pairInvalid": "නව යුගල කේතයක් ලබාගන්න.",
     "mobileAccessDenied": "Mobile POS · ඔබගේ භූමිකාව මෙම ක්‍රියාවට ඉඩ නොදේ.",
     "itemAccessDenied": "භාණ්ඩයක් සාදන්න · ඔබගේ භූමිකාව මෙම ක්‍රියාවට ඉඩ නොදේ.",
-    "localAddressHelp": "සේවාදායක ලිපිනය · සැකසීම් → Mobile POS → QR"
+    "localAddressHelp": "සේවාදායක ලිපිනය · සැකසීම් → Mobile POS → QR",
+    "switchBranch": "ශාඛාව මාරු කරන්න",
+    "currentBranch": "වත්මන් ශාඛාව",
+    "chooseBranch": "ශාඛාව තෝරන්න",
+    "branchHelp": "මාර්ගගතව තහවුරු කරන්න. තොග, රිසිට්පත් සහ කෙටුම්පත් ශාඛා අනුව වෙන්ව පවතී.",
+    "branchCloud": "ශාඛාව තේරීමට Posnic Cloud වෙත පිවිසෙන්න.",
+    "singleBranch": "ඔබට පිවිසිය හැක්කේ මෙම ශාඛාවට පමණි."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3051,7 +3087,13 @@
     "pairInvalid": "नयाँ जोडी कोड लिनुहोस्।",
     "mobileAccessDenied": "Mobile POS · तपाईंको भूमिकाले यो कार्यलाई अनुमति दिँदैन।",
     "itemAccessDenied": "वस्तु बनाउनुहोस् · तपाईंको भूमिकाले यो कार्यलाई अनुमति दिँदैन।",
-    "localAddressHelp": "सर्भर ठेगाना · सेटिङहरू → Mobile POS → QR"
+    "localAddressHelp": "सर्भर ठेगाना · सेटिङहरू → Mobile POS → QR",
+    "switchBranch": "शाखा बदल्नुहोस्",
+    "currentBranch": "हालको शाखा",
+    "chooseBranch": "शाखा छान्नुहोस्",
+    "branchHelp": "अनलाइन पुष्टि गर्नुहोस्। प्रत्येक शाखाका स्टक, रसिद र मस्यौदा अलग हुन्छन्।",
+    "branchCloud": "शाखा छान्न Posnic Cloud मा साइन इन गर्नुहोस्।",
+    "singleBranch": "तपाईंलाई यो शाखामा मात्र पहुँच छ।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3488,7 +3530,13 @@
     "pairInvalid": "أنشئ رمز اقتران جديدًا.",
     "mobileAccessDenied": "Mobile POS · دورك لا يسمح بهذا الإجراء.",
     "itemAccessDenied": "إنشاء صنف · دورك لا يسمح بهذا الإجراء.",
-    "localAddressHelp": "عنوان الخادم · الإعدادات → Mobile POS → QR"
+    "localAddressHelp": "عنوان الخادم · الإعدادات → Mobile POS → QR",
+    "switchBranch": "تبديل الفرع",
+    "currentBranch": "الفرع الحالي",
+    "chooseBranch": "اختر فرعًا",
+    "branchHelp": "أكّد التبديل عبر الإنترنت. لكل فرع مخزونه وإيصالاته ومسوداته.",
+    "branchCloud": "سجّل الدخول إلى Posnic Cloud لاختيار فرع.",
+    "singleBranch": "لديك صلاحية الوصول لهذا الفرع فقط."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -3924,7 +3972,13 @@
     "pairInvalid": "Générez un nouveau code de jumelage.",
     "mobileAccessDenied": "Mobile POS · Votre rôle ne permet pas cette action.",
     "itemAccessDenied": "Créer un article · Votre rôle ne permet pas cette action.",
-    "localAddressHelp": "Adresse du serveur · Paramètres → Mobile POS → QR"
+    "localAddressHelp": "Adresse du serveur · Paramètres → Mobile POS → QR",
+    "switchBranch": "Changer de magasin",
+    "currentBranch": "Magasin actuel",
+    "chooseBranch": "Choisir un magasin",
+    "branchHelp": "Confirmez en ligne. Chaque magasin conserve son stock, ses tickets et ses brouillons.",
+    "branchCloud": "Connectez-vous à Posnic Cloud pour choisir un magasin.",
+    "singleBranch": "Vous avez uniquement accès à ce magasin."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4360,7 +4414,13 @@
     "pairInvalid": "Genera un nuevo código de vinculación.",
     "mobileAccessDenied": "Mobile POS · Su rol no permite esta acción.",
     "itemAccessDenied": "Crear artículo · Su rol no permite esta acción.",
-    "localAddressHelp": "Dirección del servidor · Configuración → Mobile POS → QR"
+    "localAddressHelp": "Dirección del servidor · Configuración → Mobile POS → QR",
+    "switchBranch": "Cambiar de sucursal",
+    "currentBranch": "Sucursal actual",
+    "chooseBranch": "Elegir sucursal",
+    "branchHelp": "Confirma en línea. Cada sucursal conserva sus existencias, recibos y borradores.",
+    "branchCloud": "Inicia sesión en Posnic Cloud para elegir una sucursal.",
+    "singleBranch": "Solo tienes acceso a esta sucursal."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -4796,7 +4856,13 @@
     "pairInvalid": "Gere um novo código de emparelhamento.",
     "mobileAccessDenied": "Mobile POS · Sua função não permite esta ação.",
     "itemAccessDenied": "Criar item · Sua função não permite esta ação.",
-    "localAddressHelp": "Endereço do servidor · Configurações → Mobile POS → QR"
+    "localAddressHelp": "Endereço do servidor · Configurações → Mobile POS → QR",
+    "switchBranch": "Mudar de filial",
+    "currentBranch": "Filial atual",
+    "chooseBranch": "Escolher filial",
+    "branchHelp": "Confirme online. Cada filial mantém seu estoque, recibos e rascunhos.",
+    "branchCloud": "Entre no Posnic Cloud para escolher a filial.",
+    "singleBranch": "Você só tem acesso a esta filial."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5232,7 +5298,13 @@
     "pairInvalid": "Buat kode pemasangan baru.",
     "mobileAccessDenied": "Mobile POS · Peran Anda tidak mengizinkan tindakan ini.",
     "itemAccessDenied": "Buat barang · Peran Anda tidak mengizinkan tindakan ini.",
-    "localAddressHelp": "Alamat server · Pengaturan → Mobile POS → QR"
+    "localAddressHelp": "Alamat server · Pengaturan → Mobile POS → QR",
+    "switchBranch": "Ganti cabang",
+    "currentBranch": "Cabang saat ini",
+    "chooseBranch": "Pilih cabang",
+    "branchHelp": "Konfirmasi secara daring. Stok, struk, dan draf tiap cabang terpisah.",
+    "branchCloud": "Masuk ke Posnic Cloud untuk memilih cabang.",
+    "singleBranch": "Anda hanya memiliki akses ke cabang ini."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5668,7 +5740,13 @@
     "pairInvalid": "สร้างรหัสจับคู่ใหม่",
     "mobileAccessDenied": "Mobile POS · บทบาทของคุณไม่อนุญาตการดำเนินการนี้",
     "itemAccessDenied": "สร้างสินค้า · บทบาทของคุณไม่อนุญาตการดำเนินการนี้",
-    "localAddressHelp": "ที่อยู่เซิร์ฟเวอร์ · การตั้งค่า → Mobile POS → QR"
+    "localAddressHelp": "ที่อยู่เซิร์ฟเวอร์ · การตั้งค่า → Mobile POS → QR",
+    "switchBranch": "เปลี่ยนสาขา",
+    "currentBranch": "สาขาปัจจุบัน",
+    "chooseBranch": "เลือกสาขา",
+    "branchHelp": "ยืนยันออนไลน์ แต่ละสาขาแยกสต็อก ใบเสร็จ และฉบับร่าง",
+    "branchCloud": "เข้าสู่ระบบ Posnic Cloud เพื่อเลือกสาขา",
+    "singleBranch": "คุณเข้าถึงได้เฉพาะสาขานี้"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6104,7 +6182,13 @@
     "pairInvalid": "Neuen Kopplungscode erstellen.",
     "mobileAccessDenied": "Mobile POS · Ihre Rolle lässt diese Aktion nicht zu.",
     "itemAccessDenied": "Artikel anlegen · Ihre Rolle lässt diese Aktion nicht zu.",
-    "localAddressHelp": "Serveradresse · Einstellungen → Mobile POS → QR"
+    "localAddressHelp": "Serveradresse · Einstellungen → Mobile POS → QR",
+    "switchBranch": "Filiale wechseln",
+    "currentBranch": "Aktuelle Filiale",
+    "chooseBranch": "Filiale auswählen",
+    "branchHelp": "Online bestätigen. Jede Filiale behält ihre Bestände, Belege und Entwürfe.",
+    "branchCloud": "Zur Filialauswahl bei Posnic Cloud anmelden.",
+    "singleBranch": "Sie haben nur Zugriff auf diese Filiale."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6540,7 +6624,13 @@
     "pairInvalid": "Pata msimbo mpya wa kuunganisha.",
     "mobileAccessDenied": "Mobile POS · Jukumu lako haliruhusu kitendo hiki.",
     "itemAccessDenied": "Unda bidhaa · Jukumu lako haliruhusu kitendo hiki.",
-    "localAddressHelp": "Anwani ya seva · Mipangilio → Mobile POS → QR"
+    "localAddressHelp": "Anwani ya seva · Mipangilio → Mobile POS → QR",
+    "switchBranch": "Badili tawi",
+    "currentBranch": "Tawi la sasa",
+    "chooseBranch": "Chagua tawi",
+    "branchHelp": "Thibitisha mtandaoni. Kila tawi lina bidhaa, risiti na rasimu zake.",
+    "branchCloud": "Ingia Posnic Cloud kuchagua tawi.",
+    "singleBranch": "Una ruhusa ya kufikia tawi hili pekee."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -6976,7 +7066,13 @@
     "pairInvalid": "Maak een nieuwe koppelcode aan.",
     "mobileAccessDenied": "Mobile POS · Uw rol staat deze actie niet toe.",
     "itemAccessDenied": "Artikel aanmaken · Uw rol staat deze actie niet toe.",
-    "localAddressHelp": "Serveradres · Instellingen → Mobile POS → QR"
+    "localAddressHelp": "Serveradres · Instellingen → Mobile POS → QR",
+    "switchBranch": "Vestiging wisselen",
+    "currentBranch": "Huidige vestiging",
+    "chooseBranch": "Kies een vestiging",
+    "branchHelp": "Bevestig online. Elke vestiging behoudt haar voorraad, bonnen en concepten.",
+    "branchCloud": "Meld je aan bij Posnic Cloud om een vestiging te kiezen.",
+    "singleBranch": "Je hebt alleen toegang tot deze vestiging."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7412,6 +7508,12 @@
     "pairInvalid": "Genera un nuovo codice di abbinamento.",
     "mobileAccessDenied": "Mobile POS · Il tuo ruolo non consente questa azione.",
     "itemAccessDenied": "Crea articolo · Il tuo ruolo non consente questa azione.",
-    "localAddressHelp": "Indirizzo del server · Impostazioni → Mobile POS → QR"
+    "localAddressHelp": "Indirizzo del server · Impostazioni → Mobile POS → QR",
+    "switchBranch": "Cambia filiale",
+    "currentBranch": "Filiale attuale",
+    "chooseBranch": "Scegli filiale",
+    "branchHelp": "Conferma online. Ogni filiale mantiene scorte, ricevute e bozze separate.",
+    "branchCloud": "Accedi a Posnic Cloud per scegliere una filiale.",
+    "singleBranch": "Hai accesso solo a questa filiale."
   }
 }

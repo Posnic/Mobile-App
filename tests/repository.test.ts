@@ -919,3 +919,52 @@ test("a slow catalogue cannot undo a hide confirmed while it was downloading", a
   assert.equal((await storage.get<any>("item:" + item.id)).active, true);
   assert.deepEqual(await storage.get("cart"), basket);
 });
+
+test("same cloud branch switch keeps drafts and receipts scoped and rejects unsafe transitions", async () => {
+  const { repo } = setup();
+  const a = internetConnection,
+    b = { ...a, branchId: "other", branchName: "Other" };
+  await repo.pair(a, trainingItems);
+  const draft = {
+    id: "saved",
+    submitted: false,
+    form: { ...emptyProduct(), name: "Milk" },
+  };
+  await repo.saveProductDraft(draft);
+  for (const wrong of [
+    { ...b, staffId: "other" },
+    { ...b, id: "foreign" },
+    { ...b, baseUrl: localConnection.baseUrl },
+  ]) {
+    await assert.rejects(
+      repo.switchConnection(wrong, [], b.branchId),
+      /connectionWrongShop/,
+    );
+  }
+  await assert.rejects(repo.switchConnection(b, []), /connectionWrongShop/);
+  await assert.rejects(
+    repo.switchConnection(b, [], "unexpected"),
+    /connectionWrongShop/,
+  );
+  await repo.addItem(trainingItems[0]!);
+  await assert.rejects(repo.checkBranchSwitch(), /connectionCart/);
+  const sale = await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  await assert.rejects(repo.checkBranchSwitch(), /connectionPending/);
+  await assert.rejects(
+    repo.switchConnection(b, [], b.branchId),
+    /connectionPending/,
+  );
+  await repo.acknowledge(sale.id, "receipt-a");
+  await repo.checkBranchSwitch();
+  await repo.switchConnection(b, [], b.branchId);
+  assert.equal((await repo.load()).sales.length, 0);
+  assert.equal(await repo.productDraft(), null);
+  assert.deepEqual(await repo.connections(b), [b.baseUrl]);
+  await repo.switchConnection(a, trainingItems, a.branchId);
+  assert.equal((await repo.load()).sales[0]!.serverId, "receipt-a");
+  assert.deepEqual(await repo.productDraft(), draft);
+});

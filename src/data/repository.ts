@@ -78,7 +78,30 @@ export class Repository {
       ]),
     ].filter(Boolean);
   }
-  async switchConnection(shop: Shop, items: CatalogueInput) {
+  private async checkTransition() {
+    const sales = await this.store.list<Sale>("sale:");
+    const prints = await this.store.list<DirectPrintJob>("print:");
+    if (
+      (await this.store.list<Outbox>("outbox:")).length ||
+      sales.some((s) => s.sync !== "synced" || s.tillPrint === "pending") ||
+      prints.some(printNeedsAttention)
+    )
+      throw Error("connectionPending");
+    if (
+      (await this.store.get<Cart>("cart"))?.lines.length ||
+      (await this.store.list<Cart>("held:")).length
+    )
+      throw Error("connectionCart");
+    return { sales, prints };
+  }
+  async checkBranchSwitch() {
+    await this.serial(() => this.checkTransition());
+  }
+  async switchConnection(
+    shop: Shop,
+    items: CatalogueInput,
+    approvedBranch?: string,
+  ) {
     return this.serial(async () => {
       const current = await this.store.get<Shop>("shop");
       if (
@@ -86,13 +109,18 @@ export class Repository {
         current.mode !== "live" ||
         shop.mode !== "live" ||
         current.id !== shop.id ||
-        current.branchId !== shop.branchId ||
+        (approvedBranch === undefined
+          ? current.branchId !== shop.branchId
+          : !approvedBranch ||
+            approvedBranch !== shop.branchId ||
+            !shop.baseUrl?.startsWith("https://")) ||
         current.staffId !== shop.staffId ||
         !shop.baseUrl
       )
         throw Error("connectionWrongShop");
       // Reauthentication to the same endpoint must remain possible with an outbox.
-      if (current.baseUrl === shop.baseUrl) {
+      const branchChanged = current.branchId !== shop.branchId;
+      if (!branchChanged && current.baseUrl === shop.baseUrl) {
         await this.replaceCatalogue(items, [
           { key: "shop", value: shop },
           {
@@ -104,21 +132,14 @@ export class Repository {
         this.availabilityGeneration++;
         return;
       }
-      const sales = await this.store.list<Sale>("sale:");
-      const prints = await this.store.list<DirectPrintJob>("print:");
-      if (
-        (await this.store.list<Outbox>("outbox:")).length ||
-        sales.some((s) => s.sync !== "synced" || s.tillPrint === "pending") ||
-        prints.some(printNeedsAttention)
-      )
-        throw Error("connectionPending");
-      if (
-        (await this.store.get<Cart>("cart"))?.lines.length ||
-        (await this.store.list<Cart>("held:")).length
-      )
-        throw Error("connectionCart");
+      const { sales, prints } = await this.checkTransition();
       const changes: Change[] = [];
-      if (current.baseUrl !== shop.baseUrl) {
+      if (branchChanged)
+        changes.push(
+          { key: "cart", value: this.newCart() },
+          { key: "wording-cache", value: null },
+        );
+      if (branchChanged || current.baseUrl !== shop.baseUrl) {
         const prefix = (s: Shop) =>
           `connection-history:${encodeURIComponent(s.baseUrl!)}:${s.id}:${s.branchId}:${s.staffId}:`;
         for (const sale of sales) {
@@ -132,7 +153,7 @@ export class Repository {
         for (const job of prints)
           changes.push(
             {
-              key: `connection-print:${encodeURIComponent(current.baseUrl!)}:${job.id}`,
+              key: `connection-print:${encodeURIComponent(current.baseUrl!)}:${current.id}:${current.branchId}:${current.staffId}:${job.id}`,
               value: job,
             },
             { key: "print:" + job.id, value: null },
@@ -146,7 +167,10 @@ export class Repository {
         {
           key: this.connectionKey(shop),
           value: [
-            ...new Set([...(await this.connections(current)), shop.baseUrl]),
+            ...new Set([
+              ...(await this.connections(branchChanged ? shop : current)),
+              shop.baseUrl,
+            ]),
           ],
         },
         {
