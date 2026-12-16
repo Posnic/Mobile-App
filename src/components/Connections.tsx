@@ -70,6 +70,7 @@ export function Connections({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [found, setFound] = useState<DiscoveredServer[]>([]),
+    [searched, setSearched] = useState(false),
     [progress, setProgress] = useState(""),
     [match, setMatch] = useState("");
   const [setup, setSetup] = useState(false);
@@ -113,8 +114,10 @@ export function Connections({
         autoStarted.current = true;
         const known = await repo.connections(shop);
         const local = known.filter(isLocalServer);
-        if (local.length === 1) void run((signal) => choose(local[0]!, signal));
-        else {
+        if (local.length === 1) {
+          setView("wifi");
+          void run((signal) => choose(local[0]!, signal));
+        } else {
           setView("wifi");
           if (
             !local.length &&
@@ -340,6 +343,8 @@ export function Connections({
   async function search(signal: AbortSignal) {
     setView("wifi");
     setFound([]);
+    setProgress("");
+    setSearched(false);
     await discoverServers(
       await wifiAddress(),
       signal,
@@ -355,6 +360,7 @@ export function Connections({
         if (alive.current && !signal.aborted) setProgress(`${done}/${total}`);
       },
     );
+    if (alive.current && !signal.aborted) setSearched(true);
   }
   return (
     <View testID="connection-panel" style={{ gap: 16 }}>
@@ -441,26 +447,29 @@ export function Connections({
       )}
       {(view === "home" || view === "wifi") && (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("connectionOther")}
-            onPress={() => setSetup(!setup)}
-            style={{ paddingVertical: 12, flexDirection: "row", gap: 8 }}
-          >
-            <Text style={{ ...text, color: c.muted }}>
-              {t("connectionOther")}
-            </Text>
-            <Feather
-              name={setup ? "chevron-up" : "chevron-down"}
-              size={20}
-              color={c.muted}
-            />
-          </Pressable>
-          {setup && (
+          {view === "home" && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("connectionOther")}
+              onPress={() => setSetup(!setup)}
+              style={{ paddingVertical: 12, flexDirection: "row", gap: 8 }}
+            >
+              <Text style={{ ...text, color: c.muted }}>
+                {t("connectionOther")}
+              </Text>
+              <Feather
+                name={setup ? "chevron-up" : "chevron-down"}
+                size={20}
+                color={c.muted}
+              />
+            </Pressable>
+          )}
+          {(setup || view === "wifi") && (
             <>
               {button(
                 t("shopQr"),
                 () => {
+                  setError("");
                   scanLock.current = false;
                   setView("scan");
                 },
@@ -470,6 +479,7 @@ export function Connections({
                 t("pairCode"),
                 () => {
                   setUseCode(true);
+                  setError("");
                   setView("address");
                 },
                 "key",
@@ -478,6 +488,7 @@ export function Connections({
                 t("server"),
                 () => {
                   setUseCode(false);
+                  setError("");
                   setView("address");
                 },
                 "edit-3",
@@ -496,24 +507,25 @@ export function Connections({
               string,
               { address: string; name: string; compatible: boolean }
             >([
-              ...(authorization?.localServers ?? []).flatMap((row) =>
-                row.addresses.map(
-                  (address) =>
-                    [
-                      address,
-                      {
+              ...(searched ? [] : (authorization?.localServers ?? [])).flatMap(
+                (row) =>
+                  row.addresses.map(
+                    (address) =>
+                      [
                         address,
-                        name:
-                          shop.name +
-                          (shop.branchName !== shop.name
-                            ? " · " + shop.branchName
-                            : ""),
-                        compatible: true,
-                      },
-                    ] as const,
-                ),
+                        {
+                          address,
+                          name:
+                            shop.name +
+                            (shop.branchName !== shop.name
+                              ? " · " + shop.branchName
+                              : ""),
+                          compatible: true,
+                        },
+                      ] as const,
+                  ),
               ),
-              ...saved
+              ...(searched ? [] : saved)
                 .filter(isLocalServer)
                 .map(
                   (address) =>
@@ -540,7 +552,12 @@ export function Connections({
           ).map((hit) => (
             <View key={hit.address}>
               {button(
-                hit.name + " · " + t("useServer"),
+                hit.name +
+                  " · " +
+                  t("useServer") +
+                  (found.some((s) => s.address === hit.address)
+                    ? ""
+                    : " (" + t("savedLocally") + ")"),
                 () => {
                   operation.current?.abort();
                   setTimeout(
@@ -564,7 +581,7 @@ export function Connections({
               </Text>
             </View>
           ))}
-          {!busy && found.length === 0 && (
+          {searched && !busy && !error && found.length === 0 && (
             <Text style={text}>{t("wifiNotFound")}</Text>
           )}
           {button(t("searchWifi"), () => void run(search), "refresh-cw")}
@@ -651,6 +668,9 @@ export function Connections({
           t("connection"),
           () => {
             setError("");
+            setSearched(false);
+            setFound([]);
+            setProgress("");
             setView("home");
           },
           "globe",

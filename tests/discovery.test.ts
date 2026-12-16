@@ -110,3 +110,26 @@ test("discovery reads only public shop names and falls back for older tills", as
     assert.equal(found[0].name, "South Avenue");
   }
 });
+
+test("mobile-enabled tills without a desktop sync protocol remain discoverable", async () => {
+  const hits: string[] = [];
+  await discoverServers(
+    "192.168.1.10",
+    new AbortController().signal,
+    (server) => hits.push(server.address),
+    () => {},
+    async (url) =>
+      Response.json(
+        String(url).includes(".249:")
+          ? {
+              edition: "community",
+              apiSchema: 1,
+              features: { mobilePosV1: true },
+              shopName: "Test store",
+            }
+          : { edition: "community", apiSchema: 1 },
+      ),
+    [5555],
+  );
+  assert.deepEqual(hits, ["http://192.168.1.249:5555/api"]);
+});

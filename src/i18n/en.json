@@ -179,7 +179,7 @@
   "searchingWifi": "Looking for tills on this Wi-Fi…",
   "wifiRequired": "Connect to your shop Wi-Fi to find its server.",
   "wifiNativeOnly": "Wi-Fi search is available in the installed phone app. Enter an address in this browser preview.",
-  "wifiNotFound": "No till found. Check the shop Wi-Fi and that Posnic is running, or enter your shop domain.",
+  "wifiNotFound": "No till found. Check that Posnic is open on the same shop Wi-Fi. In Mobile POS on the till, scan the QR code or enter the displayed address on your phone.",
   "pairHelp": "Find or enter your shop server, then enter the pairing code issued by that shop.",
   "reconnecting": "Connecting in the background…",
   "keepSelling": "Keep taking sales. Saved sales send automatically when the server returns.",

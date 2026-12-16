@@ -463,3 +463,22 @@ test("header route switch interrupts a pending manual connection without leaving
     page.getByRole("textbox", { name: "Search items", exact: true }),
   ).toBeVisible();
 });
+
+test("Wi-Fi recovery exposes the till address and QR without a false empty result", async ({
+  page,
+}) => {
+  await mock(page);
+  await openConnections(page);
+  const panel = page.getByTestId("connection-panel");
+  await panel.getByRole("button", { name: "Shop Wi-Fi", exact: true }).click();
+  await expect(
+    panel.getByRole("button", { name: "Scan shop QR" }),
+  ).toBeVisible();
+  await expect(panel.getByText(/No till found/)).toHaveCount(0);
+  await panel
+    .getByRole("button", { name: "Server address", exact: true })
+    .click();
+  await expect(
+    panel.getByRole("textbox", { name: "Server address" }),
+  ).toBeVisible();
+});
