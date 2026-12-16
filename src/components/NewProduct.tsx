@@ -175,6 +175,9 @@ export function NewProduct({
     };
   }, [picker, query, shop]);
   const update = (key: keyof ProductForm, value: string | boolean) => {
+    setNotice((previous) =>
+      previous === t("productOfflineDraft") ? "" : previous,
+    );
     if (key === "barcode") {
       setMatches([]);
       retryBarcode.current = "";

@@ -262,14 +262,20 @@ test("offline barcode and expired draft access recover without losing stock or p
   await page.getByRole("switch", { name: "Track stock" }).click();
   await field("Opening stock (optional)").fill("12");
   offline = true;
+  await button("Save draft on phone").click();
+  await expect(page.getByText(/Draft saved on this phone only/)).toBeVisible();
+  await field("Name").fill("Test milk updated");
+  await expect(page.getByText(/Draft saved on this phone only/)).toHaveCount(0);
   await button("Check barcode").click();
   await expect
     .soft(page.getByRole("alert").first())
-    .toContainText("Reconnect to check this barcode", { timeout: 2000 });
+    .toContainText("Reconnect to your shop to check this barcode", {
+      timeout: 2000,
+    });
   await page.clock.setFixedTime(new Date(Date.now() + 86400000 * 6));
   await button("Save draft on phone").click();
   await expect(page.getByRole("alert").first()).toContainText(
-    "Reconnect to renew access to items",
+    "Reconnect to your shop to continue adding items",
     { timeout: 2000 },
   );
   expect(writes).toBe(0);
@@ -278,11 +284,13 @@ test("offline barcode and expired draft access recover without losing stock or p
   await button("Reconnect to shop").click();
   await expect(button("Reconnect to shop")).toBeEnabled();
   await expect(page.getByRole("alert").first()).toContainText(
-    "Reconnect to renew access to items",
+    "Reconnect to your shop to continue adding items",
   );
   await expect(page.getByText(/Draft saved on this phone/)).toHaveCount(0);
   await expect(
-    page.getByText(/Keep taking sales|permission to sell offline|networkError/),
+    page.getByText(
+      /Keep taking sales|sell (online|offline)|Pending sales sync|networkError/,
+    ),
   ).toHaveCount(0);
   expect(writes).toBe(0);
   days = 8;
@@ -295,7 +303,7 @@ test("offline barcode and expired draft access recover without losing stock or p
   await page.clock.setFixedTime(new Date(Date.now() + 86400000 * 9));
   await button("Create item").click();
   await expect(page.getByRole("alert").first()).toContainText(
-    "Reconnect to renew access to items",
+    "Reconnect to your shop to continue adding items",
   );
   await expect(field("Name")).toHaveCount(0);
   await button("Reconnect to shop").click();
@@ -303,7 +311,7 @@ test("offline barcode and expired draft access recover without losing stock or p
   offline = false;
   days = 12;
   await button("Reconnect to shop").click();
-  await expect(field("Name")).toHaveValue("Test milk");
+  await expect(field("Name")).toHaveValue("Test milk updated");
   await expect(field("Opening stock (optional)")).toHaveValue("12");
   await button("Review new product").click();
   await button("Save").click();

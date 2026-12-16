@@ -3888,9 +3888,12 @@ function Till() {
                   {screen === "item" || screen === "inventory" ? (
                     connectionError ? (
                       t(
-                        connectionError === "grantExpired"
+                        connectionError === "grantExpired" && screen === "item"
                           ? "itemAccessExpired"
-                          : connectionError,
+                          : connectionError === "networkError" &&
+                              screen === "inventory"
+                            ? "inventoryOnlineConfirm"
+                            : connectionError,
                       )
                     ) : (
                       ""
