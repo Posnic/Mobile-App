@@ -6,6 +6,10 @@ on:
         description: Existing uploaded build number to assign to the pilot (leave empty to build)
         required: false
         type: string
+      require_client:
+        description: Require verified external client availability (does not invite testers)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -96,6 +100,7 @@ jobs:
           node-version: 22
       - name: Assign the processed build to Posnic POS Pilot
         env:
+          REQUIRE_CLIENT: ${{ inputs.require_client }}
           EXISTING_BUILD: ${{ inputs.existing_build }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER: ${{ secrets.ASC_API_ISSUER }}
