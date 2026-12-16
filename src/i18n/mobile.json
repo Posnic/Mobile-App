@@ -441,7 +441,17 @@
     "chooseBranch": "கிளையைத் தேர்ந்தெடு",
     "branchHelp": "இணையத்தில் உறுதிப்படுத்தவும். இருப்பு, ரசீதுகள் மற்றும் வரைவுகள் ஒவ்வொரு கிளைக்கும் தனித்தனி.",
     "branchCloud": "கிளையைத் தேர்ந்தெடுக்க Posnic Cloud இல் உள்நுழையவும்.",
-    "singleBranch": "இந்தக் கிளைக்கு மட்டுமே அணுகல் உள்ளது."
+    "singleBranch": "இந்தக் கிளைக்கு மட்டுமே அணுகல் உள்ளது.",
+    "travelSettings": "கிளை மாற்றம்",
+    "travelHelp": "நம்பகமான கல்லா அருகில் இருந்தால்",
+    "travelask": "முதலில் கேள்",
+    "travelauto": "ஓய்வில் தானாக",
+    "travelmanual": "கைமுறை மட்டும்",
+    "trustedTill": "சரிபார்த்த கல்லா அருகில் உள்ளது",
+    "stayBranch": "இங்கே இரு",
+    "travelConnected": "கல்லா இணைக்கப்பட்டது",
+    "tillUnknown": "கல்லாவைச் சரிபார்த்து மீண்டும் இணைக்கவும்.",
+    "addTill": "வேறு கல்லாவை இணை"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -883,7 +893,17 @@
     "chooseBranch": "शाखा चुनें",
     "branchHelp": "ऑनलाइन पुष्टि करें। हर शाखा का स्टॉक, रसीदें और ड्राफ़्ट अलग हैं।",
     "branchCloud": "शाखा चुनने के लिए Posnic Cloud में साइन इन करें।",
-    "singleBranch": "आपको केवल इस शाखा की अनुमति है।"
+    "singleBranch": "आपको केवल इस शाखा की अनुमति है।",
+    "travelSettings": "शाखा बदलें",
+    "travelHelp": "विश्वसनीय काउंटर पास हो तो",
+    "travelask": "पहले पूछें",
+    "travelauto": "खाली होने पर स्वतः",
+    "travelmanual": "केवल मैनुअल",
+    "trustedTill": "सत्यापित काउंटर पास है",
+    "stayBranch": "यहीं रहें",
+    "travelConnected": "सत्यापित काउंटर जुड़ा",
+    "tillUnknown": "काउंटर पहचाना नहीं गया। जाँचकर फिर जोड़ें।",
+    "addTill": "दूसरा काउंटर जोड़ें"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1325,7 +1345,17 @@
     "chooseBranch": "ശാഖ തിരഞ്ഞെടുക്കുക",
     "branchHelp": "ഓൺലൈനിൽ സ്ഥിരീകരിക്കുക. ഓരോ ശാഖയ്ക്കും സ്റ്റോക്കും രസീതുകളും കരടുകളും വേറെയാണ്.",
     "branchCloud": "ശാഖ തിരഞ്ഞെടുക്കാൻ Posnic Cloud ൽ പ്രവേശിക്കുക.",
-    "singleBranch": "ഈ ശാഖയിൽ മാത്രമേ പ്രവേശനമുള്ളൂ."
+    "singleBranch": "ഈ ശാഖയിൽ മാത്രമേ പ്രവേശനമുള്ളൂ.",
+    "travelSettings": "ശാഖ മാറ്റം",
+    "travelHelp": "വിശ്വസനീയ കൗണ്ടർ അടുത്തുണ്ടെങ്കിൽ",
+    "travelask": "ആദ്യം ചോദിക്കുക",
+    "travelauto": "ഒഴിവിൽ സ്വയം",
+    "travelmanual": "മാനുവൽ മാത്രം",
+    "trustedTill": "പരിശോധിച്ച കൗണ്ടർ സമീപം",
+    "stayBranch": "ഇവിടെ തുടരുക",
+    "travelConnected": "കൗണ്ടർ ബന്ധിപ്പിച്ചു",
+    "tillUnknown": "കൗണ്ടർ പരിശോധിച്ച് വീണ്ടും ബന്ധിപ്പിക്കുക.",
+    "addTill": "മറ്റൊരു കൗണ്ടർ ചേർക്കുക"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1767,7 +1797,17 @@
     "chooseBranch": "ಶಾಖೆ ಆರಿಸಿ",
     "branchHelp": "ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ದೃಢೀಕರಿಸಿ. ಪ್ರತಿ ಶಾಖೆಯ ದಾಸ್ತಾನು, ರಸೀದಿಗಳು ಮತ್ತು ಕರಡುಗಳು ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತವೆ.",
     "branchCloud": "ಶಾಖೆ ಆರಿಸಲು Posnic Cloud ಗೆ ಲಾಗಿನ್ ಮಾಡಿ.",
-    "singleBranch": "ಈ ಶಾಖೆಗೆ ಮಾತ್ರ ಪ್ರವೇಶವಿದೆ."
+    "singleBranch": "ಈ ಶಾಖೆಗೆ ಮಾತ್ರ ಪ್ರವೇಶವಿದೆ.",
+    "travelSettings": "ಶಾಖೆ ಬದಲಾವಣೆ",
+    "travelHelp": "ವಿಶ್ವಾಸಾರ್ಹ ಕೌಂಟರ್ ಹತ್ತಿರವಿದ್ದಾಗ",
+    "travelask": "ಮೊದಲು ಕೇಳಿ",
+    "travelauto": "ಖಾಲಿಯಾದಾಗ ಸ್ವಯಂ",
+    "travelmanual": "ಕೈಯಾರೆ ಮಾತ್ರ",
+    "trustedTill": "ಪರಿಶೀಲಿಸಿದ ಕೌಂಟರ್ ಹತ್ತಿರದಲ್ಲಿದೆ",
+    "stayBranch": "ಇಲ್ಲೇ ಇರಿ",
+    "travelConnected": "ಕೌಂಟರ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ",
+    "tillUnknown": "ಕೌಂಟರ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಜೋಡಿಸಿ.",
+    "addTill": "ಇನ್ನೊಂದು ಕೌಂಟರ್ ಜೋಡಿಸಿ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2209,7 +2249,17 @@
     "chooseBranch": "శాఖను ఎంచుకోండి",
     "branchHelp": "ఆన్‌లైన్‌లో నిర్ధారించండి. ప్రతి శాఖకు స్టాక్, రసీదులు, చిత్తుప్రతులు వేరుగా ఉంటాయి.",
     "branchCloud": "శాఖను ఎంచుకోవడానికి Posnic Cloud లో సైన్ ఇన్ చేయండి.",
-    "singleBranch": "ఈ శాఖకు మాత్రమే మీకు అనుమతి ఉంది."
+    "singleBranch": "ఈ శాఖకు మాత్రమే మీకు అనుమతి ఉంది.",
+    "travelSettings": "శాఖ మార్పు",
+    "travelHelp": "నమ్మకమైన కౌంటర్ దగ్గర ఉంటే",
+    "travelask": "ముందు అడగండి",
+    "travelauto": "ఖాళీగా ఉంటే స్వయంగా",
+    "travelmanual": "మాన్యువల్ మాత్రమే",
+    "trustedTill": "ధృవీకరించిన కౌంటర్ దగ్గరలో ఉంది",
+    "stayBranch": "ఇక్కడే ఉండండి",
+    "travelConnected": "కౌంటర్ కనెక్ట్ అయింది",
+    "tillUnknown": "కౌంటర్ తనిఖీ చేసి మళ్లీ జత చేయండి.",
+    "addTill": "మరో కౌంటర్ జత చేయండి"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2651,7 +2701,17 @@
     "chooseBranch": "ශාඛාව තෝරන්න",
     "branchHelp": "මාර්ගගතව තහවුරු කරන්න. තොග, රිසිට්පත් සහ කෙටුම්පත් ශාඛා අනුව වෙන්ව පවතී.",
     "branchCloud": "ශාඛාව තේරීමට Posnic Cloud වෙත පිවිසෙන්න.",
-    "singleBranch": "ඔබට පිවිසිය හැක්කේ මෙම ශාඛාවට පමණි."
+    "singleBranch": "ඔබට පිවිසිය හැක්කේ මෙම ශාඛාවට පමණි.",
+    "travelSettings": "ශාඛාව මාරු කිරීම",
+    "travelHelp": "විශ්වාසදායී කවුන්ටරයක් අසල",
+    "travelask": "පළමුව අසන්න",
+    "travelauto": "නිදහස් විට ස්වයංක්‍රීයව",
+    "travelmanual": "අතින් පමණයි",
+    "trustedTill": "තහවුරු කළ කවුන්ටරයක් ළඟයි",
+    "stayBranch": "මෙහි රැඳෙන්න",
+    "travelConnected": "කවුන්ටරය සම්බන්ධයි",
+    "tillUnknown": "කවුන්ටරය පරීක්ෂා කර නැවත සම්බන්ධ කරන්න.",
+    "addTill": "වෙනත් කවුන්ටරයක් එක් කරන්න"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3093,7 +3153,17 @@
     "chooseBranch": "शाखा छान्नुहोस्",
     "branchHelp": "अनलाइन पुष्टि गर्नुहोस्। प्रत्येक शाखाका स्टक, रसिद र मस्यौदा अलग हुन्छन्।",
     "branchCloud": "शाखा छान्न Posnic Cloud मा साइन इन गर्नुहोस्।",
-    "singleBranch": "तपाईंलाई यो शाखामा मात्र पहुँच छ।"
+    "singleBranch": "तपाईंलाई यो शाखामा मात्र पहुँच छ।",
+    "travelSettings": "शाखा परिवर्तन",
+    "travelHelp": "विश्वसनीय काउन्टर नजिक हुँदा",
+    "travelask": "पहिले सोध्नुहोस्",
+    "travelauto": "खाली हुँदा स्वतः",
+    "travelmanual": "म्यानुअल मात्र",
+    "trustedTill": "प्रमाणित काउन्टर नजिक छ",
+    "stayBranch": "यहीँ रहनुहोस्",
+    "travelConnected": "काउन्टर जोडियो",
+    "tillUnknown": "काउन्टर जाँचेर फेरि जोड्नुहोस्।",
+    "addTill": "अर्को काउन्टर जोड्नुहोस्"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3536,7 +3606,17 @@
     "chooseBranch": "اختر فرعًا",
     "branchHelp": "أكّد التبديل عبر الإنترنت. لكل فرع مخزونه وإيصالاته ومسوداته.",
     "branchCloud": "سجّل الدخول إلى Posnic Cloud لاختيار فرع.",
-    "singleBranch": "لديك صلاحية الوصول لهذا الفرع فقط."
+    "singleBranch": "لديك صلاحية الوصول لهذا الفرع فقط.",
+    "travelSettings": "تبديل الفرع",
+    "travelHelp": "عند وجود صندوق موثوق قريب",
+    "travelask": "اسأل أولًا",
+    "travelauto": "تلقائي عند الخمول",
+    "travelmanual": "يدوي فقط",
+    "trustedTill": "صندوق موثوق قريب",
+    "stayBranch": "البقاء هنا",
+    "travelConnected": "تم الاتصال بالصندوق الموثوق",
+    "tillUnknown": "تعذر التعرف على الصندوق. تحقق منه وأعد الإقران.",
+    "addTill": "إقران صندوق آخر"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -3978,7 +4058,17 @@
     "chooseBranch": "Choisir un magasin",
     "branchHelp": "Confirmez en ligne. Chaque magasin conserve son stock, ses tickets et ses brouillons.",
     "branchCloud": "Connectez-vous à Posnic Cloud pour choisir un magasin.",
-    "singleBranch": "Vous avez uniquement accès à ce magasin."
+    "singleBranch": "Vous avez uniquement accès à ce magasin.",
+    "travelSettings": "Changement de magasin",
+    "travelHelp": "Si une caisse approuvée est proche",
+    "travelask": "Demander avant",
+    "travelauto": "Automatique au repos",
+    "travelmanual": "Manuel uniquement",
+    "trustedTill": "Caisse vérifiée à proximité",
+    "stayBranch": "Rester ici",
+    "travelConnected": "Caisse vérifiée connectée",
+    "tillUnknown": "Caisse inconnue. Vérifiez et associez à nouveau.",
+    "addTill": "Associer une autre caisse"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4420,7 +4510,17 @@
     "chooseBranch": "Elegir sucursal",
     "branchHelp": "Confirma en línea. Cada sucursal conserva sus existencias, recibos y borradores.",
     "branchCloud": "Inicia sesión en Posnic Cloud para elegir una sucursal.",
-    "singleBranch": "Solo tienes acceso a esta sucursal."
+    "singleBranch": "Solo tienes acceso a esta sucursal.",
+    "travelSettings": "Cambio de sucursal",
+    "travelHelp": "Si hay una caja de confianza cerca",
+    "travelask": "Preguntar primero",
+    "travelauto": "Automático al estar inactivo",
+    "travelmanual": "Solo manual",
+    "trustedTill": "Caja verificada cerca",
+    "stayBranch": "Quedarme aquí",
+    "travelConnected": "Caja verificada conectada",
+    "tillUnknown": "Caja desconocida. Revísala y vuelve a vincularla.",
+    "addTill": "Vincular otra caja"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -4862,7 +4962,17 @@
     "chooseBranch": "Escolher filial",
     "branchHelp": "Confirme online. Cada filial mantém seu estoque, recibos e rascunhos.",
     "branchCloud": "Entre no Posnic Cloud para escolher a filial.",
-    "singleBranch": "Você só tem acesso a esta filial."
+    "singleBranch": "Você só tem acesso a esta filial.",
+    "travelSettings": "Troca de filial",
+    "travelHelp": "Se houver um caixa confiável próximo",
+    "travelask": "Perguntar antes",
+    "travelauto": "Automático quando inativo",
+    "travelmanual": "Apenas manual",
+    "trustedTill": "Caixa verificado próximo",
+    "stayBranch": "Ficar aqui",
+    "travelConnected": "Caixa verificado conectado",
+    "tillUnknown": "Caixa desconhecido. Verifique e emparelhe novamente.",
+    "addTill": "Emparelhar outro caixa"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5304,7 +5414,17 @@
     "chooseBranch": "Pilih cabang",
     "branchHelp": "Konfirmasi secara daring. Stok, struk, dan draf tiap cabang terpisah.",
     "branchCloud": "Masuk ke Posnic Cloud untuk memilih cabang.",
-    "singleBranch": "Anda hanya memiliki akses ke cabang ini."
+    "singleBranch": "Anda hanya memiliki akses ke cabang ini.",
+    "travelSettings": "Pindah cabang",
+    "travelHelp": "Saat kasir tepercaya dekat",
+    "travelask": "Tanya dulu",
+    "travelauto": "Otomatis saat idle",
+    "travelmanual": "Manual saja",
+    "trustedTill": "Kasir terverifikasi di dekat sini",
+    "stayBranch": "Tetap di sini",
+    "travelConnected": "Kasir terverifikasi terhubung",
+    "tillUnknown": "Kasir tidak dikenal. Periksa dan pasangkan ulang.",
+    "addTill": "Pasangkan kasir lain"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5746,7 +5866,17 @@
     "chooseBranch": "เลือกสาขา",
     "branchHelp": "ยืนยันออนไลน์ แต่ละสาขาแยกสต็อก ใบเสร็จ และฉบับร่าง",
     "branchCloud": "เข้าสู่ระบบ Posnic Cloud เพื่อเลือกสาขา",
-    "singleBranch": "คุณเข้าถึงได้เฉพาะสาขานี้"
+    "singleBranch": "คุณเข้าถึงได้เฉพาะสาขานี้",
+    "travelSettings": "สลับสาขา",
+    "travelHelp": "เมื่อมีเครื่องที่เชื่อถือได้อยู่ใกล้",
+    "travelask": "ถามก่อน",
+    "travelauto": "อัตโนมัติเมื่อว่าง",
+    "travelmanual": "ด้วยตนเองเท่านั้น",
+    "trustedTill": "พบเครื่องที่ยืนยันแล้ว",
+    "stayBranch": "อยู่ที่นี่",
+    "travelConnected": "เชื่อมต่อเครื่องที่ยืนยันแล้ว",
+    "tillUnknown": "ไม่รู้จักเครื่อง โปรดตรวจสอบและจับคู่อีกครั้ง",
+    "addTill": "จับคู่เครื่องอื่น"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6188,7 +6318,17 @@
     "chooseBranch": "Filiale auswählen",
     "branchHelp": "Online bestätigen. Jede Filiale behält ihre Bestände, Belege und Entwürfe.",
     "branchCloud": "Zur Filialauswahl bei Posnic Cloud anmelden.",
-    "singleBranch": "Sie haben nur Zugriff auf diese Filiale."
+    "singleBranch": "Sie haben nur Zugriff auf diese Filiale.",
+    "travelSettings": "Filialwechsel",
+    "travelHelp": "Bei einer vertrauten Kasse in der Nähe",
+    "travelask": "Zuerst fragen",
+    "travelauto": "Automatisch im Leerlauf",
+    "travelmanual": "Nur manuell",
+    "trustedTill": "Bestätigte Kasse in der Nähe",
+    "stayBranch": "Hier bleiben",
+    "travelConnected": "Bestätigte Kasse verbunden",
+    "tillUnknown": "Kasse unbekannt. Bitte prüfen und erneut koppeln.",
+    "addTill": "Weitere Kasse koppeln"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6630,7 +6770,17 @@
     "chooseBranch": "Chagua tawi",
     "branchHelp": "Thibitisha mtandaoni. Kila tawi lina bidhaa, risiti na rasimu zake.",
     "branchCloud": "Ingia Posnic Cloud kuchagua tawi.",
-    "singleBranch": "Una ruhusa ya kufikia tawi hili pekee."
+    "singleBranch": "Una ruhusa ya kufikia tawi hili pekee.",
+    "travelSettings": "Kubadili tawi",
+    "travelHelp": "Kukiwa na mashine inayoaminika karibu",
+    "travelask": "Uliza kwanza",
+    "travelauto": "Kiotomatiki bila shughuli",
+    "travelmanual": "Kwa mkono tu",
+    "trustedTill": "Mashine iliyothibitishwa karibu",
+    "stayBranch": "Baki hapa",
+    "travelConnected": "Mashine iliyothibitishwa imeunganishwa",
+    "tillUnknown": "Mashine haijulikani. Hakiki na uunganishe tena.",
+    "addTill": "Unganisha mashine nyingine"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7072,7 +7222,17 @@
     "chooseBranch": "Kies een vestiging",
     "branchHelp": "Bevestig online. Elke vestiging behoudt haar voorraad, bonnen en concepten.",
     "branchCloud": "Meld je aan bij Posnic Cloud om een vestiging te kiezen.",
-    "singleBranch": "Je hebt alleen toegang tot deze vestiging."
+    "singleBranch": "Je hebt alleen toegang tot deze vestiging.",
+    "travelSettings": "Filiaal wisselen",
+    "travelHelp": "Bij een vertrouwde kassa in de buurt",
+    "travelask": "Eerst vragen",
+    "travelauto": "Automatisch bij inactiviteit",
+    "travelmanual": "Alleen handmatig",
+    "trustedTill": "Geverifieerde kassa dichtbij",
+    "stayBranch": "Hier blijven",
+    "travelConnected": "Geverifieerde kassa verbonden",
+    "tillUnknown": "Onbekende kassa. Controleer en koppel opnieuw.",
+    "addTill": "Andere kassa koppelen"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7514,6 +7674,16 @@
     "chooseBranch": "Scegli filiale",
     "branchHelp": "Conferma online. Ogni filiale mantiene scorte, ricevute e bozze separate.",
     "branchCloud": "Accedi a Posnic Cloud per scegliere una filiale.",
-    "singleBranch": "Hai accesso solo a questa filiale."
+    "singleBranch": "Hai accesso solo a questa filiale.",
+    "travelSettings": "Cambio filiale",
+    "travelHelp": "Con una cassa attendibile vicina",
+    "travelask": "Chiedi prima",
+    "travelauto": "Automatico in pausa",
+    "travelmanual": "Solo manuale",
+    "trustedTill": "Cassa verificata vicina",
+    "stayBranch": "Resta qui",
+    "travelConnected": "Cassa verificata connessa",
+    "tillUnknown": "Cassa sconosciuta. Controlla e associa di nuovo.",
+    "addTill": "Associa altra cassa"
   }
 }

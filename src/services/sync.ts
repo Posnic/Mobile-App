@@ -44,7 +44,10 @@ export class SyncWorker {
           generation,
         );
       } catch (error) {
-        if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        if (
+          (error instanceof ApiError && [401, 403].includes(error.status)) ||
+          (error instanceof Error && error.message === "mobileAccessDenied")
+        ) {
           await this.repository.suspendPermissions(state.shop);
           throw error;
         }

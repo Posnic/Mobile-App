@@ -101,6 +101,7 @@ export class Repository {
     shop: Shop,
     items: CatalogueInput,
     approvedBranch?: string,
+    verifiedTill?: string,
   ) {
     return this.serial(async () => {
       const current = await this.store.get<Shop>("shop");
@@ -113,7 +114,8 @@ export class Repository {
           ? current.branchId !== shop.branchId
           : !approvedBranch ||
             approvedBranch !== shop.branchId ||
-            !shop.baseUrl?.startsWith("https://")) ||
+            (!shop.baseUrl?.startsWith("https://") &&
+              verifiedTill !== shop.baseUrl)) ||
         current.staffId !== shop.staffId ||
         !shop.baseUrl
       )

@@ -3,7 +3,7 @@
     "name": "Posnic POS",
     "slug": "posnic-mobile",
     "scheme": "com.posnic.mobile",
-    "version": "0.3.0-beta.37",
+    "version": "0.3.0-beta.38",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -27,7 +27,7 @@
         "ACCESS_WIFI_STATE",
         "RECORD_AUDIO"
       ],
-      "versionCode": 47,
+      "versionCode": 48,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2969AD"

@@ -1,3 +1,10 @@
+import {
+  nearby,
+  sameOwner,
+  type Visit,
+  type Proof,
+  type Mode,
+} from "../services/travel";
 import { describeConnection } from "../services/connectionFailure";
 import * as Crypto from "expo-crypto";
 import {
@@ -43,8 +50,10 @@ type Props = {
     signal: AbortSignal,
     authorization?: CloudAuthorization,
     approvedBranch?: string,
+    proof?: Proof,
   ) => Promise<void>;
   branches?: boolean;
+  travelIntent?: Visit;
   internet?: boolean;
   wifi?: boolean;
   colors: {
@@ -65,11 +74,17 @@ export function Connections({
   colors: c,
   internet,
   branches,
+  travelIntent,
   wifi,
 }: Props) {
   const [choices, setChoices] = useState<
     { id: string; name: string; location?: string }[]
   >([]);
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [mode, setMode] = useState<Mode>("ask");
+  const [matches, setMatches] = useState<Visit[]>([]);
+  const [pairAnother, setPairAnother] = useState(false);
+  const [pending, setPending] = useState<Data>();
   const [target, setTarget] = useState("");
   const [saved, setSaved] = useState<string[]>([]),
     [view, setView] = useState(branches ? "branches" : "home"),
@@ -106,7 +121,16 @@ export function Connections({
       const account = await vault.account();
       if (!alive.current) return;
       if (ctrl.signal.aborted) return;
-      if (branches) {
+      setMode(account?.travel?.mode ?? "ask");
+      setVisits(
+        account?.travel?.visits.filter((v) => sameOwner(v, shop)) ?? [],
+      );
+      if (travelIntent && !internet && !wifi) {
+        setView("arrive");
+        void run((signal) => resume(travelIntent, signal));
+        return;
+      }
+      if (branches && !internet && !wifi) {
         setView("branches");
         void run(loadBranches);
         return;
@@ -149,6 +173,10 @@ export function Connections({
         autoStarted.current = true;
         const endpoint =
           account?.cloudAuthorization?.baseUrl ||
+          account?.travel?.visits.find(
+            (v) =>
+              sameOwner(v, shop) && v.branchId === shop.branchId && v.cloud,
+          )?.server ||
           (await repo.connections(shop)).find((url) => !isLocalServer(url));
         void run((signal) =>
           endpoint ? choose(endpoint, signal) : cloud(signal),
@@ -251,6 +279,18 @@ export function Connections({
       }
     }
   }
+  async function resume(v: Visit, signal: AbortSignal) {
+    if (!sameOwner(v, shop)) throw Error("connectionWrongShop");
+    await repo.checkBranchSwitch();
+    if (signal.aborted) return;
+    const data = await new PosnicApi(v.server).resume(v, signal);
+    if (signal.aborted || !alive.current) return;
+    await apply(data, v.username, signal, v.cloud, v.branchId, v.proof);
+  }
+  async function changeMode(next: Mode) {
+    await vault.setTravelMode(next);
+    if (alive.current) setMode(next);
+  }
   async function accept(
     data: Data,
     signal: AbortSignal,
@@ -258,6 +298,19 @@ export function Connections({
     authorization?: CloudAuthorization,
   ) {
     if (signal.aborted || !alive.current) return;
+    if (pairAnother && !data.shop.capabilities.tillProof)
+      throw Error("serverUpgrade");
+    if (
+      pairAnother &&
+      data.shop.id === shop.id &&
+      data.shop.staffId === shop.staffId &&
+      isLocalServer(data.shop.baseUrl!) &&
+      data.shop.capabilities.tillProof
+    ) {
+      setPending(data);
+      setView("approveTill");
+      return;
+    }
     if (
       data.shop.id !== shop.id ||
       data.shop.branchId !== shop.branchId ||
@@ -278,6 +331,43 @@ export function Connections({
     setPassword("");
     setCode(parsed.code ?? "");
     if (parsed.code) setUseCode(true);
+    if (pairAnother) {
+      if (!isLocalServer(parsed.address)) throw Error("invalidServer");
+      setUsername("");
+      setView("login");
+      return;
+    }
+    const registered = (await vault.account())?.travel?.visits ?? [];
+    if (
+      isLocalServer(parsed.address) &&
+      registered.some((v) => v.proof && sameOwner(v, shop))
+    ) {
+      const hits = await nearby(registered, shop, "127.0.0.1", signal, [
+        parsed.address,
+      ]);
+      if (signal.aborted) return;
+      if (hits.length === 1 && hits[0]!.branchId === shop.branchId)
+        return resume(hits[0]!, signal);
+      if (hits.length) {
+        setMatches(hits);
+        setView("arrive");
+        return;
+      }
+    }
+    const savedCloud = registered.find(
+      (v) =>
+        v.cloud &&
+        v.server === parsed.address &&
+        sameOwner(v, shop) &&
+        v.branchId === shop.branchId,
+    );
+    if (savedCloud) {
+      try {
+        return await resume(savedCloud, signal);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 401)) throw e;
+      }
+    }
     const account = await vault.accountFor(parsed.address);
     if (account) {
       try {
@@ -341,7 +431,12 @@ export function Connections({
   async function loadBranches(signal: AbortSignal) {
     setTarget("");
     setChoices([]);
-    const auth = (await vault.account())?.cloudAuthorization;
+    const account = await vault.account();
+    const auth =
+      account?.cloudAuthorization ??
+      account?.travel?.visits.find(
+        (v) => sameOwner(v, shop) && v.branchId === shop.branchId && v.cloud,
+      )?.cloud;
     if (!auth?.connectionToken || signal.aborted) return;
     setAuthorization(auth);
     const rows = await listBranches(auth, shop, signal);
@@ -349,6 +444,22 @@ export function Connections({
   }
   async function cloud(signal: AbortSignal, switching = false) {
     if (switching) await repo.checkBranchSwitch();
+    if (switching && target) {
+      const saved = visits.find(
+        (v) =>
+          v.cloud &&
+          v.branchId === target &&
+          v.server === authorization?.baseUrl,
+      );
+      if (saved) {
+        try {
+          return await resume(saved, signal);
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 401)) throw e;
+        }
+      }
+    }
+    if (signal.aborted) return;
     const requested = switching ? target : shop.branchId;
     const planned =
       requested && /^[a-f0-9]{24}$/.test(requested) ? requested : undefined;
@@ -412,6 +523,17 @@ export function Connections({
     );
     if (alive.current && !signal.aborted) setSearched(true);
   }
+  const addTill = () => {
+    setPairAnother(true);
+    setUseCode(true);
+    setError("");
+    setView("scan");
+    scanLock.current = false;
+  };
+  const localOptions = visits.filter(
+    (v) =>
+      v.proof && (v.branchId !== shop.branchId || v.server !== shop.baseUrl),
+  );
   return (
     <View testID="connection-panel" style={{ gap: 16 }}>
       <Pressable
@@ -435,7 +557,13 @@ export function Connections({
         accessibilityRole="header"
         style={{ ...text, fontSize: 28, fontWeight: "700" }}
       >
-        {t(view === "branches" ? "switchBranch" : "connection")}
+        {t(
+          view === "preferences"
+            ? "travelSettings"
+            : view === "branches" || view === "arrive" || view === "approveTill"
+              ? "switchBranch"
+              : "connection",
+        )}
       </Text>
       {error !== "" && (
         <Text accessibilityRole="alert" style={{ ...text, color: c.accent }}>
@@ -463,6 +591,74 @@ export function Connections({
             <Text style={text}>{t("cancel")}</Text>
           </Pressable>
         </View>
+      )}
+      {view === "preferences" && (
+        <>
+          <Text style={text}>{t("travelHelp")}</Text>
+          {(["ask", "auto", "manual"] as const).map((m) => (
+            <React.Fragment key={m}>
+              {button(
+                t("travel" + m),
+                () => void run(() => changeMode(m)),
+                mode === m ? "check-circle" : "circle",
+              )}
+            </React.Fragment>
+          ))}
+          <Text style={{ color: c.muted }}>{t("connectionPending")}</Text>
+        </>
+      )}
+      {view === "arrive" && !busy && (
+        <>
+          <Text style={text}>
+            {t("currentBranch")} · {shop.branchName}
+          </Text>
+          {matches.map((v) => (
+            <React.Fragment key={v.proof!.handle}>
+              {button(
+                t("trustedTill") +
+                  " · " +
+                  v.name +
+                  " · " +
+                  v.branchId.slice(-6).toUpperCase() +
+                  " · " +
+                  new URL(v.server).host,
+                () => void run((signal) => resume(v, signal)),
+                "shield",
+              )}
+            </React.Fragment>
+          ))}
+          {button(t("stayBranch"), back, "arrow-left")}
+        </>
+      )}
+      {view === "approveTill" && pending && (
+        <>
+          <Text style={text}>
+            {t("currentBranch")} · {shop.branchName}
+          </Text>
+          <Text style={text}>
+            {pending.shop.branchName} ·{" "}
+            {pending.shop.branchId.slice(-6).toUpperCase()} ·{" "}
+            {pending.shop.staffName}
+          </Text>
+          <Text style={{ color: c.muted }}>{pending.shop.baseUrl}</Text>
+          {button(
+            t("switchBranch"),
+            () =>
+              void run(async (signal) => {
+                await repo.checkBranchSwitch();
+                if (!signal.aborted)
+                  await apply(
+                    pending,
+                    pending.shop.staffName,
+                    signal,
+                    undefined,
+                    pending.shop.branchId,
+                  );
+              }),
+            "check",
+          )}
+          {button(t("cancel"), back, "x")}
+        </>
       )}
       {view === "branches" && !busy && (
         <>
@@ -493,7 +689,7 @@ export function Connections({
               </Text>
             )}
             <Text style={{ color: c.muted, fontSize: 15 }}>
-              {shop.staffName} ·{" "}
+              {shop.branchId.slice(-6).toUpperCase()} · {shop.staffName} ·{" "}
               {t(
                 isLocalServer(shop.baseUrl!)
                   ? "connectionWifi"
@@ -539,7 +735,7 @@ export function Connections({
                     />
                     <View style={{ flex: 1, gap: 5 }}>
                       <Text style={{ ...text, fontWeight: "600" }}>
-                        {b.name}
+                        {b.name} · {b.id.slice(-6).toUpperCase()}
                       </Text>
                       {!!b.location && (
                         <Text style={{ color: c.muted, fontSize: 14 }}>
@@ -589,6 +785,30 @@ export function Connections({
               </Text>
             </Pressable>
           )}
+          {localOptions.map((v) => (
+            <React.Fragment key={v.proof!.handle}>
+              {button(
+                t("connectionWifi") +
+                  " · " +
+                  v.name +
+                  " · " +
+                  v.branchId.slice(-6).toUpperCase() +
+                  " · " +
+                  new URL(v.server).host,
+                () => void run((signal) => resume(v, signal)),
+                "wifi",
+              )}
+            </React.Fragment>
+          ))}
+          {button(
+            t("travelSettings"),
+            () => {
+              setView("preferences");
+              setError("");
+            },
+            "sliders",
+          )}
+          {button(t("addTill"), addTill, "maximize")}
           {error !== "" &&
             button(t("retry"), () => void run(loadBranches), "refresh-cw")}
         </>
@@ -685,8 +905,11 @@ export function Connections({
           )}
         </>
       )}
+      {view === "home" &&
+        button(t("travelSettings"), () => setView("preferences"), "sliders")}
       {view === "wifi" && (
         <>
+          {button(t("addTill"), addTill, "maximize")}
           <Text style={{ color: c.muted }}>
             {t("chooseServer")} · {progress}
           </Text>
@@ -860,6 +1083,8 @@ export function Connections({
             setSearched(false);
             setFound([]);
             setProgress("");
+            setPairAnother(false);
+            setPending(undefined);
             setView("home");
           },
           "globe",

@@ -30,11 +30,15 @@ const shop = {
 };
 const local = "http://192.168.50.4:5555/api";
 const cloud = "https://same-shop.posnic.io/api";
-async function mock(page: Page, itemWrite = false) {
+async function mock(page: Page, itemWrite = false, trust = false) {
   const logins: string[] = [];
   for (const base of [local, cloud])
     await page.route(base + "/**", async (route) => {
       const path = route.request().url().slice(base.length);
+      if (trust && path.endsWith("/till-trust"))
+        return route.fulfill({ json: trustRecord("main") });
+      if (trust && path.includes("/till-proof?"))
+        return signProof(route, "main");
       const token = base === local ? "local-token" : "cloud-token";
       if (path.includes("bootstrap"))
         expect(route.request().headers().authorization).toBe("Bearer " + token);
@@ -50,6 +54,7 @@ async function mock(page: Page, itemWrite = false) {
             ? {
                 shop: {
                   ...shop,
+                  capabilities: { ...shop.capabilities, tillProof: trust },
                   permissions: { ...shop.permissions, itemWrite },
                 },
                 items: [],
@@ -503,6 +508,7 @@ test("switch branches on one cloud server with fresh approval and the same staff
       location: "West",
     },
   ];
+  let approvals = 0;
   let current = branches[0]!,
     requested = "",
     wrong = false;
@@ -511,6 +517,7 @@ test("switch branches on one cloud server with fresh approval and the same staff
     const path = route.request().url();
     const body = route.request().postDataJSON();
     if (path.endsWith("/requests")) {
+      approvals++;
       requested = body.requestedBranch;
       return route.fulfill({
         json: {
@@ -543,15 +550,18 @@ test("switch branches on one cloud server with fresh approval and the same staff
   });
   await page.route(cloud + "/**", async (route) => {
     const path = route.request().url();
+    const bearer = route.request().headers().authorization;
+    const active =
+      branches.find((b) => bearer === "Bearer token-" + b.id) ?? current;
     await route.fulfill({
       json: path.includes("bootstrap")
         ? {
             shop: {
               ...shop,
-              branchName: current.name,
-              name: current.name,
+              branchName: active.name,
+              name: active.name,
               staffName: "Shop manager",
-              branchId: current.id,
+              branchId: active.id,
             },
             items: [],
           }
@@ -586,4 +596,104 @@ test("switch branches on one cloud server with fresh approval and the same staff
   await expect(
     page.getByRole("radio", { name: "Market Hardware, Central", exact: true }),
   ).toBeVisible();
+  const before = approvals;
+  await page
+    .getByRole("radio", { name: "Market Hardware, Central", exact: true })
+    .click();
+  await confirm.click();
+  await expect(picker).toContainText(/^.*Market Hardware(?! East)/);
+  expect(approvals).toBe(before);
+});
+
+function trustRecord(branchId: string) {
+  return {
+    shopId: shop.id,
+    branchId,
+    staffId: shop.staffId,
+    handle: (branchId === "main" ? "a" : "b").repeat(32),
+    secret: "e".repeat(64),
+    expires: new Date(Date.now() + 86400000).toISOString(),
+  };
+}
+function signProof(route: import("@playwright/test").Route, branch: string) {
+  const params = new URL(route.request().url()).searchParams;
+  const record = trustRecord(branch);
+  expect(route.request().headers().authorization).toBeUndefined();
+  if (record.handle !== params.get("handle"))
+    return route.fulfill({ status: 404, json: {} });
+  return route.fulfill({
+    json: {
+      status: "active",
+      proof: createHmac("sha256", Buffer.from(record.secret, "hex"))
+        .update(
+          [
+            "posnic-till-v1",
+            record.handle,
+            params.get("nonce"),
+            shop.id,
+            branch,
+            shop.staffId,
+            "active",
+          ].join(":"),
+        )
+        .digest("hex"),
+    },
+  });
+}
+test("same address at two tills requires proof before returning to the first branch", async ({
+  page,
+}) => {
+  const logins = await mock(page, false, true);
+  let branch = "second";
+  let pairs = 0;
+  const picker = page.getByTestId("branch-picker");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await picker.click();
+  await click("Pair another till");
+  await click("Server address");
+  await page.route(local + "/**", async (route) => {
+    const path = route.request().url();
+    if (path.includes("/till-proof?")) return signProof(route, branch);
+    if (path.endsWith("/till-trust"))
+      return route.fulfill({ json: trustRecord(branch) });
+    if (path.endsWith("/pair")) {
+      pairs++;
+      return route.fulfill({ json: { token: "second-token" } });
+    }
+    if (path.includes("bootstrap")) {
+      expect(route.request().headers().authorization).toBe(
+        branch === "main" ? "Bearer local-token" : "Bearer second-token",
+      );
+      return route.fulfill({
+        json: {
+          shop: {
+            ...shop,
+            branchId: branch,
+            branchName: branch === "main" ? "Main" : "South",
+            capabilities: { ...shop.capabilities, tillProof: true },
+          },
+          items: [],
+        },
+      });
+    }
+    return route.fallback();
+  });
+  await page.getByRole("textbox", { name: "Server address" }).fill(local);
+  await click("Next");
+  await page
+    .getByRole("textbox", { name: "Pairing code" })
+    .fill("ABCDEF123456");
+  await click("Pair device");
+  await click("Switch branch");
+  await expect(picker).toContainText("South");
+  await picker.click();
+  const restore = page.getByRole("button", { name: /Main.*192.168/ });
+  await restore.click();
+  await expect(page.getByText(/Till not recognised/)).toBeVisible();
+  branch = "main";
+  await restore.click();
+  await expect(picker).toContainText("Main");
+  expect(pairs).toBe(1);
+  expect(logins).toHaveLength(1);
 });

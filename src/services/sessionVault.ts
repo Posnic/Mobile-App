@@ -12,6 +12,8 @@ export interface RememberedAccount {
   username: string;
   password: string;
   server: string;
+  travel?: import("./travel").Travel;
+  proof?: import("./travel").Proof;
   cloudAuthorization?: CloudAuthorization;
   connections?: Record<string, { token: string; username: string }>;
 }
@@ -109,7 +111,29 @@ export class SessionVault {
     const account = await this.account();
     if (account?.server === server) return account;
     const saved = account?.connections?.[server];
-    return saved ? { ...saved, server, password: "" } : null;
+    const visit = account?.travel?.visits.find(
+      (v) => v.server === server && v.token === saved?.token,
+    );
+    return saved
+      ? {
+          ...saved,
+          server,
+          password: "",
+          ...(visit?.proof
+            ? { proof: visit.proof, travel: account?.travel }
+            : {}),
+        }
+      : null;
+  }
+  setTravelMode(mode: import("./travel").Mode) {
+    return this.serial(async () => {
+      const a = await this.account();
+      if (!a) throw Error("pinLocked");
+      await this.writeAccount({
+        ...a,
+        travel: { mode, visits: a.travel?.visits ?? [] },
+      });
+    });
   }
   rememberConnection(account: RememberedAccount) {
     return this.serial(async () => {

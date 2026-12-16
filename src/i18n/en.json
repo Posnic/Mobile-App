@@ -476,5 +476,15 @@
   "chooseBranch": "Choose a branch",
   "branchHelp": "Confirm the switch online. Each branch keeps its own stock, receipts and drafts.",
   "branchCloud": "Sign in to Posnic Cloud to choose a branch.",
-  "singleBranch": "You only have access to this branch."
+  "singleBranch": "You only have access to this branch.",
+  "travelSettings": "Branch switching",
+  "travelHelp": "When a trusted till is nearby",
+  "travelask": "Ask first",
+  "travelauto": "Automatic when idle",
+  "travelmanual": "Manual only",
+  "trustedTill": "Verified till nearby",
+  "stayBranch": "Stay here",
+  "travelConnected": "Connected to verified till",
+  "tillUnknown": "Till not recognised. Check the till and pair again.",
+  "addTill": "Pair another till"
 }

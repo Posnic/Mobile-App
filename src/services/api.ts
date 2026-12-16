@@ -196,6 +196,46 @@ export class PosnicApi {
       throw new ApiError("invalidServer", 409);
     return response;
   }
+  async registerTill(shop: Shop, token: string) {
+    if (
+      !shop.capabilities.tillProof ||
+      !(await import("./serverAddress")).isLocalServer(this.base)
+    )
+      return;
+    const { validProof } = await import("./travel");
+    const proof = validProof(
+      await this.request("/mobile/v1/till-trust", {}, token),
+      shop,
+    );
+    if (!proof) throw Error("tillUnknown");
+    return proof;
+  }
+  async resume(v: import("./travel").Visit, signal: AbortSignal) {
+    if (v.server !== this.base) throw Error("invalidServer");
+    if (v.proof)
+      await (await import("./travel")).freshProof(v, this.base, signal);
+    else if (
+      !v.cloud ||
+      v.cloud.baseUrl !== this.base ||
+      !this.base.startsWith("https://")
+    )
+      throw Error("invalidServer");
+    if (signal.aborted) throw Error("authorizationCancelled");
+    const data = await this.readCatalogue(v.token);
+    if (
+      data.shop.id !== v.shopId ||
+      data.shop.staffId !== v.staffId ||
+      data.shop.branchId !== v.branchId ||
+      !data.shop.capabilities.saleSync ||
+      !(Date.parse(data.shop.offlineUntil) > Date.now())
+    )
+      throw Error("connectionWrongShop");
+    return {
+      shop: { ...data.shop, mode: "live" as const, baseUrl: this.base },
+      items: data.items,
+      token: v.token,
+    };
+  }
   async catalogue(): Promise<{ shop: Shop; items: CatalogueInput }> {
     const data = await this.readCatalogue(await credentials.get(this.base));
     return {
@@ -426,6 +466,7 @@ export const bootstrap = z.object({
       inventory: z.boolean().optional(),
       aiAssist: z.boolean().optional(),
       saleSync: z.boolean(),
+      tillProof: z.boolean().optional(),
       devicePairing: z.boolean(),
       tillPrint: z.boolean(),
       printStatus: z.boolean().default(false),
