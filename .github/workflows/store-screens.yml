@@ -1,0 +1,83 @@
+name: Capture Posnic store screens
+on:
+  push:
+    branches: [codex/posnic-store-screens-1216]
+    paths: [.github/workflows/store-screens.yml]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: Mobile-App
+            revision: e7790bedbe6c52311496ab4732ec80c9fa558a08
+            scheme: PosnicPOS
+            bundle: com.posnic.mobile
+          - repo: posnic-business
+            revision: ed1e42563a60ea190d51c02160f4f02e8b0962c9
+            scheme: PosnicBusiness
+            bundle: com.posnic.business
+          - repo: captain
+            revision: 11d9cd1bcf16ec4925049cf5c17899f51f8fcb30
+            scheme: App
+            bundle: com.posnic.captain
+    env:
+      SCHEME: ${{ matrix.scheme }}
+      BUNDLE: ${{ matrix.bundle }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Posnic/${{ matrix.repo }}
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build for iOS Simulator
+        run: |
+          set -eo pipefail
+          if [[ "$SCHEME" == App ]]; then
+            npm run build
+            npx cap add ios
+            npx cap sync ios
+            node scripts/install-native-branding.js ios
+            target=(-project ios/App/App.xcodeproj)
+            if [[ -d ios/App/App.xcworkspace ]]; then target=(-workspace ios/App/App.xcworkspace); fi
+          else
+            npx expo prebuild --platform ios --no-install
+            pod install --project-directory=ios
+            target=(-workspace "ios/$SCHEME.xcworkspace")
+          fi
+          xcodebuild "${target[@]}" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" build > "$RUNNER_TEMP/build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Capture clean installs
+        run: |
+          set -eo pipefail
+          mkdir -p screens
+          app=$(find "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' | head -1)
+          xcrun simctl list devices available
+          for family in iPhone iPad; do
+            if [[ "$family" == iPhone ]]; then pattern='iPhone [0-9]+ Pro Max'; else pattern='iPad Pro 13-inch'; fi
+            udid=$(xcrun simctl list devices available -j | jq -r --arg re "$pattern" '[.devices | to_entries[] | select(.key|contains("iOS")) | .value[] | select(.name | test($re)) | .udid] | last')
+            test "$udid" != null
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl install "$udid" "$app"
+            xcrun simctl status_bar "$udid" override --time 09:41 --batteryState charged --batteryLevel 100 || true
+            xcrun simctl launch "$udid" "$BUNDLE"
+            sleep 15
+            xcrun simctl io "$udid" screenshot "screens/$family.png"
+            xcrun simctl shutdown "$udid"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-${{ matrix.repo }}
+          path: screens/*.png
+          retention-days: 3
+          if-no-files-found: error
+
