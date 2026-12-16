@@ -1,4 +1,4 @@
-name: Capture Posnic store screens
+name: Capture Posnic Business store screens
 on:
   push:
     branches: [codex/posnic-store-screens-1216]
@@ -13,18 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - repo: Mobile-App
-            revision: e7790bedbe6c52311496ab4732ec80c9fa558a08
-            scheme: PosnicPOS
-            bundle: com.posnic.mobile
           - repo: posnic-business
             revision: ed1e42563a60ea190d51c02160f4f02e8b0962c9
             scheme: PosnicBusiness
             bundle: com.posnic.business
-          - repo: captain
-            revision: 11d9cd1bcf16ec4925049cf5c17899f51f8fcb30
-            scheme: App
-            bundle: com.posnic.captain
     env:
       SCHEME: ${{ matrix.scheme }}
       BUNDLE: ${{ matrix.bundle }}
