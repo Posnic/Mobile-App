@@ -427,7 +427,15 @@
     "assistNotYet": "இன்னும் இல்லை",
     "itemAccessExpired": "பொருட்களுக்கான அணுகலைப் புதுப்பிக்க மீண்டும் இணைக்கவும்.",
     "itemBarcodeOffline": "பார்கோடைச் சரிபார்க்க மீண்டும் இணைக்கவும்.",
-    "itemReconnect": "கடையுடன் மீண்டும் இணைக்கவும்"
+    "itemReconnect": "கடையுடன் மீண்டும் இணைக்கவும்",
+    "phoneDisabled": "இந்த ஃபோன் முடக்கப்பட்டுள்ளது.",
+    "connectionTimeout": "சேவையகம் பதிலளிக்க நேரம் முடிந்தது.",
+    "serverResponded": "சேவையகப் பிழை",
+    "pairDenied": "இணைப்பு மறுக்கப்பட்டது.",
+    "pairInvalid": "புதிய இணைப்புக் குறியீட்டைப் பெறவும்.",
+    "mobileAccessDenied": "Mobile POS · இந்தச் செயலைச் செய்ய உங்களுக்கு அனுமதி இல்லை.",
+    "itemAccessDenied": "பொருளை உருவாக்கு · இந்தச் செயலைச் செய்ய உங்களுக்கு அனுமதி இல்லை.",
+    "localAddressHelp": "சேவையக முகவரி · அமைப்புகள் → Mobile POS → QR"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -855,7 +863,15 @@
     "assistNotYet": "अभी नहीं",
     "itemAccessExpired": "आइटम का एक्सेस फिर पाने के लिए दोबारा कनेक्ट करें।",
     "itemBarcodeOffline": "बारकोड जाँचने के लिए दोबारा कनेक्ट करें।",
-    "itemReconnect": "दुकान से दोबारा जुड़ें"
+    "itemReconnect": "दुकान से दोबारा जुड़ें",
+    "phoneDisabled": "यह फ़ोन अक्षम है।",
+    "connectionTimeout": "सर्वर ने समय पर जवाब नहीं दिया।",
+    "serverResponded": "सर्वर त्रुटि",
+    "pairDenied": "पेयरिंग अस्वीकार हुई।",
+    "pairInvalid": "नया पेयरिंग कोड लें।",
+    "mobileAccessDenied": "Mobile POS · आपकी भूमिका इस कार्रवाई की अनुमति नहीं देती.",
+    "itemAccessDenied": "वस्तु बनाएँ · आपकी भूमिका इस कार्रवाई की अनुमति नहीं देती.",
+    "localAddressHelp": "सर्वर पता · सेटिंग्स → Mobile POS → QR"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1283,7 +1299,15 @@
     "assistNotYet": "ഇതുവരെ ഇല്ല",
     "itemAccessExpired": "ഇനങ്ങളിലേക്കുള്ള പ്രവേശനം പുതുക്കാൻ വീണ്ടും ബന്ധിപ്പിക്കുക.",
     "itemBarcodeOffline": "ബാർകോഡ് പരിശോധിക്കാൻ വീണ്ടും ബന്ധിപ്പിക്കുക.",
-    "itemReconnect": "കടയുമായി വീണ്ടും ബന്ധിപ്പിക്കുക"
+    "itemReconnect": "കടയുമായി വീണ്ടും ബന്ധിപ്പിക്കുക",
+    "phoneDisabled": "ഈ ഫോൺ പ്രവർത്തനരഹിതമാക്കി.",
+    "connectionTimeout": "സെർവർ സമയത്ത് പ്രതികരിച്ചില്ല.",
+    "serverResponded": "സെർവർ പിശക്",
+    "pairDenied": "പെയറിംഗ് നിരസിച്ചു.",
+    "pairInvalid": "പുതിയ പെയറിംഗ് കോഡ് എടുക്കുക.",
+    "mobileAccessDenied": "Mobile POS · നിങ്ങളുടെ റോൾ ഈ പ്രവർത്തനത്തെ അനുവദിക്കുന്നില്ല.",
+    "itemAccessDenied": "ഇനം സൃഷ്ടിക്കുക · നിങ്ങളുടെ റോൾ ഈ പ്രവർത്തനത്തെ അനുവദിക്കുന്നില്ല.",
+    "localAddressHelp": "സെർവർ വിലാസം · ക്രമീകരണങ്ങൾ → Mobile POS → QR"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1711,7 +1735,15 @@
     "assistNotYet": "ಇನ್ನೂ ಇಲ್ಲ",
     "itemAccessExpired": "ವಸ್ತುಗಳ ಪ್ರವೇಶವನ್ನು ನವೀಕರಿಸಲು ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ.",
     "itemBarcodeOffline": "ಬಾರ್‌ಕೋಡ್ ಪರಿಶೀಲಿಸಲು ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ.",
-    "itemReconnect": "ಅಂಗಡಿಗೆ ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ"
+    "itemReconnect": "ಅಂಗಡಿಗೆ ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ",
+    "phoneDisabled": "ಈ ಫೋನ್ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ.",
+    "connectionTimeout": "ಸರ್ವರ್ ಸಮಯಕ್ಕೆ ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ.",
+    "serverResponded": "ಸರ್ವರ್ ದೋಷ",
+    "pairDenied": "ಜೋಡಣೆ ನಿರಾಕರಿಸಲಾಗಿದೆ.",
+    "pairInvalid": "ಹೊಸ ಜೋಡಣೆ ಕೋಡ್ ಪಡೆಯಿರಿ.",
+    "mobileAccessDenied": "Mobile POS · ನಿಮ್ಮ ಪಾತ್ರವು ಈ ಕ್ರಿಯೆಯನ್ನು ಅನುಮತಿಸುವುದಿಲ್ಲ.",
+    "itemAccessDenied": "ವಸ್ತು ರಚಿಸಿ · ನಿಮ್ಮ ಪಾತ್ರವು ಈ ಕ್ರಿಯೆಯನ್ನು ಅನುಮತಿಸುವುದಿಲ್ಲ.",
+    "localAddressHelp": "ಸರ್ವರ್ ವಿಳಾಸ · ಸೆಟ್ಟಿಂಗ್‌ಗಳು → Mobile POS → QR"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2139,7 +2171,15 @@
     "assistNotYet": "ఇంకా లేదు",
     "itemAccessExpired": "వస్తువుల యాక్సెస్ పునరుద్ధరించడానికి మళ్లీ కనెక్ట్ చేయండి.",
     "itemBarcodeOffline": "బార్‌కోడ్ తనిఖీ చేయడానికి మళ్లీ కనెక్ట్ చేయండి.",
-    "itemReconnect": "దుకాణానికి మళ్లీ కనెక్ట్ చేయండి"
+    "itemReconnect": "దుకాణానికి మళ్లీ కనెక్ట్ చేయండి",
+    "phoneDisabled": "ఈ ఫోన్ నిలిపివేయబడింది.",
+    "connectionTimeout": "సర్వర్ సకాలంలో స్పందించలేదు.",
+    "serverResponded": "సర్వర్ లోపం",
+    "pairDenied": "జత చేయడం తిరస్కరించబడింది.",
+    "pairInvalid": "కొత్త జత కోడ్ పొందండి.",
+    "mobileAccessDenied": "Mobile POS · మీ పాత్ర ఈ చర్యను అనుమతించదు.",
+    "itemAccessDenied": "వస్తువును సృష్టించండి · మీ పాత్ర ఈ చర్యను అనుమతించదు.",
+    "localAddressHelp": "సర్వర్ చిరునామా · సెట్టింగ్‌లు → Mobile POS → QR"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2567,7 +2607,15 @@
     "assistNotYet": "තවම නැත",
     "itemAccessExpired": "භාණ්ඩ වෙත ප්‍රවේශය අලුත් කිරීමට නැවත සම්බන්ධ වන්න.",
     "itemBarcodeOffline": "තීරු කේතය පරීක්ෂා කිරීමට නැවත සම්බන්ධ වන්න.",
-    "itemReconnect": "වෙළඳසැලට නැවත සම්බන්ධ වන්න"
+    "itemReconnect": "වෙළඳසැලට නැවත සම්බන්ධ වන්න",
+    "phoneDisabled": "මෙම දුරකථනය අක්‍රිය කර ඇත.",
+    "connectionTimeout": "සේවාදායකය නියමිත වේලාවට ප්‍රතිචාර දැක්වූයේ නැත.",
+    "serverResponded": "සේවාදායක දෝෂයකි",
+    "pairDenied": "යුගල කිරීම ප්‍රතික්ෂේප විය.",
+    "pairInvalid": "නව යුගල කේතයක් ලබාගන්න.",
+    "mobileAccessDenied": "Mobile POS · ඔබගේ භූමිකාව මෙම ක්‍රියාවට ඉඩ නොදේ.",
+    "itemAccessDenied": "භාණ්ඩයක් සාදන්න · ඔබගේ භූමිකාව මෙම ක්‍රියාවට ඉඩ නොදේ.",
+    "localAddressHelp": "සේවාදායක ලිපිනය · සැකසීම් → Mobile POS → QR"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -2995,7 +3043,15 @@
     "assistNotYet": "अहिलेसम्म छैन",
     "itemAccessExpired": "सामानको पहुँच नवीकरण गर्न पुनः जडान गर्नुहोस्।",
     "itemBarcodeOffline": "बारकोड जाँच्न पुनः जडान गर्नुहोस्।",
-    "itemReconnect": "पसलमा पुनः जडान गर्नुहोस्"
+    "itemReconnect": "पसलमा पुनः जडान गर्नुहोस्",
+    "phoneDisabled": "यो फोन निष्क्रिय छ।",
+    "connectionTimeout": "सर्भरले समयमा जवाफ दिएन।",
+    "serverResponded": "सर्भर त्रुटि",
+    "pairDenied": "जोड्ने अनुरोध अस्वीकृत भयो।",
+    "pairInvalid": "नयाँ जोडी कोड लिनुहोस्।",
+    "mobileAccessDenied": "Mobile POS · तपाईंको भूमिकाले यो कार्यलाई अनुमति दिँदैन।",
+    "itemAccessDenied": "वस्तु बनाउनुहोस् · तपाईंको भूमिकाले यो कार्यलाई अनुमति दिँदैन।",
+    "localAddressHelp": "सर्भर ठेगाना · सेटिङहरू → Mobile POS → QR"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3424,7 +3480,15 @@
     "assistNotYet": "ليس بعد",
     "itemAccessExpired": "أعد الاتصال لتجديد صلاحية الوصول إلى الأصناف.",
     "itemBarcodeOffline": "أعد الاتصال للتحقق من الباركود.",
-    "itemReconnect": "إعادة الاتصال بالمتجر"
+    "itemReconnect": "إعادة الاتصال بالمتجر",
+    "phoneDisabled": "تم تعطيل هذا الهاتف.",
+    "connectionTimeout": "لم يستجب الخادم في الوقت المحدد.",
+    "serverResponded": "خطأ في الخادم",
+    "pairDenied": "رُفض الاقتران.",
+    "pairInvalid": "أنشئ رمز اقتران جديدًا.",
+    "mobileAccessDenied": "Mobile POS · دورك لا يسمح بهذا الإجراء.",
+    "itemAccessDenied": "إنشاء صنف · دورك لا يسمح بهذا الإجراء.",
+    "localAddressHelp": "عنوان الخادم · الإعدادات → Mobile POS → QR"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -3852,7 +3916,15 @@
     "assistNotYet": "Pas encore",
     "itemAccessExpired": "Reconnectez-vous pour renouveler votre accès aux articles.",
     "itemBarcodeOffline": "Reconnectez-vous pour vérifier ce code-barres.",
-    "itemReconnect": "Se reconnecter au magasin"
+    "itemReconnect": "Se reconnecter au magasin",
+    "phoneDisabled": "Ce téléphone est désactivé.",
+    "connectionTimeout": "Le serveur n’a pas répondu à temps.",
+    "serverResponded": "Erreur du serveur",
+    "pairDenied": "Jumelage refusé.",
+    "pairInvalid": "Générez un nouveau code de jumelage.",
+    "mobileAccessDenied": "Mobile POS · Votre rôle ne permet pas cette action.",
+    "itemAccessDenied": "Créer un article · Votre rôle ne permet pas cette action.",
+    "localAddressHelp": "Adresse du serveur · Paramètres → Mobile POS → QR"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4280,7 +4352,15 @@
     "assistNotYet": "Todavía no",
     "itemAccessExpired": "Vuelve a conectarte para renovar el acceso a los artículos.",
     "itemBarcodeOffline": "Vuelve a conectarte para comprobar este código de barras.",
-    "itemReconnect": "Reconectar con la tienda"
+    "itemReconnect": "Reconectar con la tienda",
+    "phoneDisabled": "Este teléfono está desactivado.",
+    "connectionTimeout": "El servidor no respondió a tiempo.",
+    "serverResponded": "Error del servidor",
+    "pairDenied": "Vinculación rechazada.",
+    "pairInvalid": "Genera un nuevo código de vinculación.",
+    "mobileAccessDenied": "Mobile POS · Su rol no permite esta acción.",
+    "itemAccessDenied": "Crear artículo · Su rol no permite esta acción.",
+    "localAddressHelp": "Dirección del servidor · Configuración → Mobile POS → QR"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -4708,7 +4788,15 @@
     "assistNotYet": "Ainda não",
     "itemAccessExpired": "Reconecte-se para renovar o acesso aos itens.",
     "itemBarcodeOffline": "Reconecte-se para verificar este código de barras.",
-    "itemReconnect": "Reconectar à loja"
+    "itemReconnect": "Reconectar à loja",
+    "phoneDisabled": "Este telefone foi desativado.",
+    "connectionTimeout": "O servidor não respondeu a tempo.",
+    "serverResponded": "Erro do servidor",
+    "pairDenied": "Emparelhamento recusado.",
+    "pairInvalid": "Gere um novo código de emparelhamento.",
+    "mobileAccessDenied": "Mobile POS · Sua função não permite esta ação.",
+    "itemAccessDenied": "Criar item · Sua função não permite esta ação.",
+    "localAddressHelp": "Endereço do servidor · Configurações → Mobile POS → QR"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5136,7 +5224,15 @@
     "assistNotYet": "Belum",
     "itemAccessExpired": "Hubungkan kembali untuk memperbarui akses ke produk.",
     "itemBarcodeOffline": "Hubungkan kembali untuk memeriksa kode batang ini.",
-    "itemReconnect": "Hubungkan kembali ke toko"
+    "itemReconnect": "Hubungkan kembali ke toko",
+    "phoneDisabled": "Ponsel ini dinonaktifkan.",
+    "connectionTimeout": "Server tidak merespons tepat waktu.",
+    "serverResponded": "Kesalahan server",
+    "pairDenied": "Pemasangan ditolak.",
+    "pairInvalid": "Buat kode pemasangan baru.",
+    "mobileAccessDenied": "Mobile POS · Peran Anda tidak mengizinkan tindakan ini.",
+    "itemAccessDenied": "Buat barang · Peran Anda tidak mengizinkan tindakan ini.",
+    "localAddressHelp": "Alamat server · Pengaturan → Mobile POS → QR"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5564,7 +5660,15 @@
     "assistNotYet": "ยังไม่ได้รับ",
     "itemAccessExpired": "เชื่อมต่ออีกครั้งเพื่อต่ออายุสิทธิ์เข้าถึงสินค้า",
     "itemBarcodeOffline": "เชื่อมต่ออีกครั้งเพื่อตรวจสอบบาร์โค้ดนี้",
-    "itemReconnect": "เชื่อมต่อร้านค้าอีกครั้ง"
+    "itemReconnect": "เชื่อมต่อร้านค้าอีกครั้ง",
+    "phoneDisabled": "โทรศัพท์นี้ถูกปิดใช้งาน",
+    "connectionTimeout": "เซิร์ฟเวอร์ไม่ตอบสนองภายในเวลาที่กำหนด",
+    "serverResponded": "ข้อผิดพลาดของเซิร์ฟเวอร์",
+    "pairDenied": "การจับคู่ถูกปฏิเสธ",
+    "pairInvalid": "สร้างรหัสจับคู่ใหม่",
+    "mobileAccessDenied": "Mobile POS · บทบาทของคุณไม่อนุญาตการดำเนินการนี้",
+    "itemAccessDenied": "สร้างสินค้า · บทบาทของคุณไม่อนุญาตการดำเนินการนี้",
+    "localAddressHelp": "ที่อยู่เซิร์ฟเวอร์ · การตั้งค่า → Mobile POS → QR"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -5992,7 +6096,15 @@
     "assistNotYet": "Noch nicht",
     "itemAccessExpired": "Erneut verbinden, um den Artikelzugriff zu erneuern.",
     "itemBarcodeOffline": "Erneut verbinden, um den Barcode zu prüfen.",
-    "itemReconnect": "Erneut mit dem Geschäft verbinden"
+    "itemReconnect": "Erneut mit dem Geschäft verbinden",
+    "phoneDisabled": "Dieses Telefon wurde deaktiviert.",
+    "connectionTimeout": "Der Server hat nicht rechtzeitig geantwortet.",
+    "serverResponded": "Serverfehler",
+    "pairDenied": "Kopplung abgelehnt.",
+    "pairInvalid": "Neuen Kopplungscode erstellen.",
+    "mobileAccessDenied": "Mobile POS · Ihre Rolle lässt diese Aktion nicht zu.",
+    "itemAccessDenied": "Artikel anlegen · Ihre Rolle lässt diese Aktion nicht zu.",
+    "localAddressHelp": "Serveradresse · Einstellungen → Mobile POS → QR"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6420,7 +6532,15 @@
     "assistNotYet": "Bado",
     "itemAccessExpired": "Unganisha tena ili kurejesha ufikiaji wa bidhaa.",
     "itemBarcodeOffline": "Unganisha tena ili kuhakiki msimbopau huu.",
-    "itemReconnect": "Unganisha tena na duka"
+    "itemReconnect": "Unganisha tena na duka",
+    "phoneDisabled": "Simu hii imezimwa na duka.",
+    "connectionTimeout": "Seva haikujibu kwa wakati.",
+    "serverResponded": "Hitilafu ya seva",
+    "pairDenied": "Uunganishaji umekataliwa.",
+    "pairInvalid": "Pata msimbo mpya wa kuunganisha.",
+    "mobileAccessDenied": "Mobile POS · Jukumu lako haliruhusu kitendo hiki.",
+    "itemAccessDenied": "Unda bidhaa · Jukumu lako haliruhusu kitendo hiki.",
+    "localAddressHelp": "Anwani ya seva · Mipangilio → Mobile POS → QR"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -6848,7 +6968,15 @@
     "assistNotYet": "Nog niet",
     "itemAccessExpired": "Maak opnieuw verbinding om toegang tot artikelen te vernieuwen.",
     "itemBarcodeOffline": "Maak opnieuw verbinding om deze barcode te controleren.",
-    "itemReconnect": "Opnieuw verbinden met de winkel"
+    "itemReconnect": "Opnieuw verbinden met de winkel",
+    "phoneDisabled": "Deze telefoon is uitgeschakeld.",
+    "connectionTimeout": "De server reageerde niet op tijd.",
+    "serverResponded": "Serverfout",
+    "pairDenied": "Koppeling geweigerd.",
+    "pairInvalid": "Maak een nieuwe koppelcode aan.",
+    "mobileAccessDenied": "Mobile POS · Uw rol staat deze actie niet toe.",
+    "itemAccessDenied": "Artikel aanmaken · Uw rol staat deze actie niet toe.",
+    "localAddressHelp": "Serveradres · Instellingen → Mobile POS → QR"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7276,6 +7404,14 @@
     "assistNotYet": "Non ancora",
     "itemAccessExpired": "Riconnettiti per rinnovare l’accesso agli articoli.",
     "itemBarcodeOffline": "Riconnettiti per verificare questo codice a barre.",
-    "itemReconnect": "Riconnetti al negozio"
+    "itemReconnect": "Riconnetti al negozio",
+    "phoneDisabled": "Questo telefono è stato disabilitato.",
+    "connectionTimeout": "Il server non ha risposto in tempo.",
+    "serverResponded": "Errore del server",
+    "pairDenied": "Abbinamento rifiutato.",
+    "pairInvalid": "Genera un nuovo codice di abbinamento.",
+    "mobileAccessDenied": "Mobile POS · Il tuo ruolo non consente questa azione.",
+    "itemAccessDenied": "Crea articolo · Il tuo ruolo non consente questa azione.",
+    "localAddressHelp": "Indirizzo del server · Impostazioni → Mobile POS → QR"
   }
 }

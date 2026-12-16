@@ -1,3 +1,4 @@
+import { describeConnection } from "../services/connectionFailure";
 import * as Crypto from "expo-crypto";
 import {
   cloudAuthorization,
@@ -75,6 +76,7 @@ export function Connections({
     [match, setMatch] = useState("");
   const [setup, setSetup] = useState(false);
   const [authorization, setAuthorization] = useState<CloudAuthorization>();
+  const attempted = useRef("");
   const autoStarted = useRef(false);
   const [permission, requestPermission] = useCameraPermissions();
   const operation = useRef<AbortController | null>(null),
@@ -207,6 +209,7 @@ export function Connections({
     if (operation.current) return;
     const ctrl = new AbortController();
     operation.current = ctrl;
+    attempted.current = "";
     setBusy(true);
     setError("");
     try {
@@ -248,6 +251,7 @@ export function Connections({
   }
   async function choose(raw: string, signal: AbortSignal) {
     const parsed = parseServerInput(raw);
+    attempted.current = parsed.address;
     const api = new PosnicApi(parsed.address);
     const runtime = await api.probe();
     if (runtime.features?.mobilePosV1 !== true) throw Error("serverUpgrade");
@@ -269,7 +273,7 @@ export function Connections({
         return;
       } catch (e) {
         if (
-          !["signInFailed", "permissionDenied"].includes(
+          !["signInFailed", "serverSignIn"].includes(
             e instanceof Error ? e.message : "",
           )
         )
@@ -389,7 +393,7 @@ export function Connections({
       </Text>
       {error !== "" && (
         <Text accessibilityRole="alert" style={{ ...text, color: c.accent }}>
-          {t(error)}
+          {describeConnection(t, error, attempted.current)}
         </Text>
       )}
       {error === "authorizationExpired" &&

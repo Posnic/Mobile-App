@@ -104,4 +104,89 @@ test("Wi-Fi results require an explicit server choice before sign-in", async ({
   await expect(
     page.getByRole("textbox", { name: "Password", exact: true }),
   ).toHaveValue("");
+
+  // The same discovered till may still refuse a branch after login.
+  const base = "http://192.168.50.4:5555/api";
+  await page.route(base + "/users/kioskMobileLogin", (r) =>
+    r.fulfill({ json: { token: "fixture-session" } }),
+  );
+  let status = 403,
+    message = "Enable Mobile POS in Settings → Features on the desktop.",
+    code = "";
+  await page.route(base + "/mobile/v1/bootstrap**", (r) => {
+    expect(r.request().headers().authorization).toBe("Bearer fixture-session");
+    if (status === 0) return r.abort();
+    return r.fulfill({
+      status,
+      json:
+        status === 200
+          ? {
+              shop: {
+                id: "optional-pin-shop",
+                branchId: "main",
+                name: "PIN test shop",
+                branchName: "Main",
+                currency: "INR",
+                staffId: "cashier",
+                staffName: "Cashier",
+                snapshotVersion: "1",
+                offlineUntil: new Date(Date.now() + 86400000).toISOString(),
+                quickTaxBps: 0,
+                quickTaxInclusive: true,
+                permissions: {
+                  sell: true,
+                  quickSale: true,
+                  customerWrite: false,
+                  itemWrite: false,
+                  priceOverride: false,
+                  manualUpi: false,
+                },
+                upiAccounts: [],
+                capabilities: {
+                  saleSync: true,
+                  devicePairing: true,
+                  tillPrint: false,
+                  terminal: false,
+                },
+              },
+              items: [],
+            }
+          : { error: { message, code } },
+    });
+  });
+  await page
+    .getByRole("textbox", { name: "Username", exact: true })
+    .fill("cashier");
+  const submit = async () => {
+    await page
+      .getByRole("textbox", { name: "Password", exact: true })
+      .fill("fixture");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  for (const [http, reason, kind, expected] of [
+    [403, message, "", /Mobile POS is off for this branch/],
+    [
+      403,
+      "This account cannot use Mobile POS.",
+      "",
+      /account does not have Mobile POS access/,
+    ],
+    [403, "", "DEVICE_REVOKED", /shop has disabled this phone/],
+    [503, "private internal log", "", /HTTP 503/],
+    [0, "", "", /Cannot reach the shop server/],
+  ] as const) {
+    status = http;
+    message = reason;
+    code = kind;
+    await submit();
+    await expect
+      .soft(page.getByText(expected).first())
+      .toBeVisible({ timeout: 1800 });
+    await expect(page.getByText("private internal log")).toHaveCount(0);
+  }
+  status = 200;
+  await submit();
+  await expect(
+    page.getByRole("textbox", { name: "Search items", exact: true }),
+  ).toBeVisible();
 });

@@ -1,3 +1,7 @@
+import {
+  describeConnection,
+  isUnreachable,
+} from "../services/connectionFailure";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -72,20 +76,34 @@ export function NewProduct({
   function failure(e: unknown, fallback = "unknownError") {
     const reason = e instanceof Error ? e.message : "";
     if (
+      reason.startsWith("httpError:") ||
+      reason === "mobileDisabled" ||
+      reason === "serverSignIn" ||
+      reason === "mobileAccessDenied" ||
+      reason === "itemAccessDenied" ||
+      reason === "phoneDisabled"
+    ) {
+      setRecover(true);
+      setNotice("");
+      return t(reason);
+    }
+    if (
       reason === "grantExpired" ||
-      reason === "networkError" ||
+      isUnreachable(reason) ||
       reason === "reconnecting"
     ) {
       setRecover(true);
       setNotice("");
-      return t(
+      return describeConnection(
+        t,
         reason === "grantExpired"
           ? "itemAccessExpired"
           : reason === "reconnecting"
             ? "reconnecting"
             : retryBarcode.current
               ? "itemBarcodeOffline"
-              : "networkError",
+              : reason,
+        shop.baseUrl,
       );
     }
     return t(
@@ -134,8 +152,11 @@ export function NewProduct({
       .then((value) => {
         if (alive.current) setOptions(value);
       })
-      .catch(() => {
-        if (alive.current) setRecover(true);
+      .catch((e) => {
+        if (alive.current) {
+          setRecover(true);
+          if (e instanceof ApiError && e.status > 0) setError(t(e.message));
+        }
       });
     return () => {
       alive.current = false;

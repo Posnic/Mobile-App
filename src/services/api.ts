@@ -1,3 +1,4 @@
+import { responseReason } from "./connectionFailure";
 import type { CatalogueInput } from "../data/storage";
 import { z } from "zod";
 import type { Sale, Shop, Item } from "../domain/types";
@@ -58,24 +59,13 @@ export class PosnicApi {
         const details = await response.json().catch(() => null);
         const serverMessage = details?.error?.message ?? details?.message;
         throw new ApiError(
-          path.startsWith("/mobile/v1/inventory/") && response.status === 409
-            ? "inventoryConflict"
-            : path.startsWith("/mobile/v1/inventory/") &&
-                response.status === 400
-              ? "inventoryInvalid"
-              : typeof serverMessage === "string" &&
-                  serverMessage.startsWith("Your session security token")
-                ? "signInFailed"
-                : typeof serverMessage === "string" &&
-                    serverMessage.startsWith("Enable Mobile POS")
-                  ? "mobileDisabled"
-                  : response.status === 401
-                    ? "signInFailed"
-                    : response.status === 403
-                      ? "permissionDenied"
-                      : response.status === 404
-                        ? "serverUpgrade"
-                        : "networkError",
+          responseReason(
+            path,
+            response.status,
+            details?.error?.code ?? details?.code,
+            serverMessage,
+            !!token,
+          ),
           response.status,
           path.startsWith("/ask-posnic/") &&
             response.status >= 400 &&
@@ -89,10 +79,17 @@ export class PosnicApi {
           details?.code === "stale_price_review" ? details.code : undefined,
         );
       }
-      return await response.json();
+      return await response.json().catch(() => {
+        throw new ApiError(
+          controller.signal.aborted ? "connectionTimeout" : "invalidServer",
+          response.status,
+        );
+      });
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new ApiError("networkError");
+      throw new ApiError(
+        controller.signal.aborted ? "connectionTimeout" : "networkError",
+      );
     } finally {
       clearTimeout(timeout);
     }
@@ -104,8 +101,9 @@ export class PosnicApi {
         apiSchema: z.number(),
         features: z.record(z.string(), z.unknown()).optional(),
       })
-      .parse(await this.request("/runtime-info"));
-    return runtime;
+      .safeParse(await this.request("/runtime-info"));
+    if (!runtime.success) throw new ApiError("invalidServer", 200);
+    return runtime.data;
   }
   async wording(shop: Shop, locale: string) {
     const token = await credentials.get(this.base);
@@ -251,7 +249,11 @@ export class PosnicApi {
       token,
     );
     const manifest = pagedBootstrap.safeParse(raw);
-    if (!manifest.success) return bootstrap.parse(raw);
+    if (!manifest.success) {
+      const parsed = bootstrap.safeParse(raw);
+      if (!parsed.success) throw new ApiError("invalidServer", 200);
+      return parsed.data;
+    }
     const { shop, catalogue } = manifest.data;
     if (catalogue.version !== shop.snapshotVersion)
       throw new ApiError("invalidServer", 409);

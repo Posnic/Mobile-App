@@ -15,6 +15,13 @@ export function translator(
           ...(mobile as Record<string, Record<string, string>>)[locale],
         };
   return (key: TextKey | string): string => {
+    if (/^httpError:[45]\d\d$/.test(key))
+      return (
+        (pack["serverResponded"] ?? en.serverResponded) +
+        " (HTTP " +
+        key.slice(-3) +
+        ")"
+      );
     const source = (en as Record<string, string>)[key];
     const custom =
       source &&

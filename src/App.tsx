@@ -1,3 +1,7 @@
+import {
+  describeConnection,
+  isUnreachable,
+} from "./services/connectionFailure";
 import { cloudAuthorization } from "./services/cloudGrant";
 import type { CatalogueResult } from "./data/catalogueQuery";
 import React, {
@@ -1951,7 +1955,7 @@ function Till() {
             {shop.mode === "live" &&
               shop.baseUrl &&
               isLocalServer(shop.baseUrl) &&
-              connectionError === "networkError" &&
+              isUnreachable(connectionError) &&
               hasCloudConnection &&
               !internetOfferDismissed && (
                 <View style={styles.setupCard}>
@@ -3242,7 +3246,8 @@ function Till() {
             )}
             {help(t("offlineReady"))}
             {help(t("wifiFirst"))}
-            {connectionError && message(t(connectionError))}
+            {connectionError &&
+              message(describeConnection(t, connectionError, shop.baseUrl))}
             {button(
               t(syncing ? "reconnecting" : "syncNow"),
               () => void syncNow(true),
@@ -3867,7 +3872,7 @@ function Till() {
                     shop.mode === "training"
                       ? "training"
                       : connectionError
-                        ? connectionError === "networkError"
+                        ? isUnreachable(connectionError)
                           ? "offlineWorking"
                           : "review"
                         : state?.outbox.length
@@ -3885,35 +3890,35 @@ function Till() {
                 screen !== "inventory")) && (
               <View style={styles.message} accessibilityLiveRegion="polite">
                 <Text style={styles.small}>
-                  {screen === "item" || screen === "inventory" ? (
-                    connectionError ? (
-                      t(
+                  {connectionError
+                    ? describeConnection(
+                        t,
                         connectionError === "grantExpired" && screen === "item"
                           ? "itemAccessExpired"
-                          : connectionError === "networkError" &&
-                              screen === "inventory"
-                            ? "inventoryOnlineConfirm"
-                            : connectionError,
+                          : connectionError,
+                        shop.baseUrl,
                       )
-                    ) : (
-                      ""
-                    )
-                  ) : (
-                    <>
-                      {connectionError ? t(connectionError) + " · " : ""}
-                      {connectionError === "networkError" &&
-                      shop.baseUrl &&
-                      isLocalServer(shop.baseUrl) &&
-                      !shop.connection?.remote
-                        ? t("wifiRequired") + " · "
-                        : ""}
-                      {
-                        state?.outbox.filter((e) => e.state === "pending")
-                          .length
-                      }{" "}
-                      {t("waitingToSend")} · {t("keepSelling")}
-                    </>
-                  )}
+                    : ""}
+                  {isUnreachable(connectionError) &&
+                  shop.baseUrl &&
+                  isLocalServer(shop.baseUrl)
+                    ? " · " + t("localAddressHelp")
+                    : ""}
+                  {screen === "inventory" && isUnreachable(connectionError)
+                    ? " · " + t("inventoryOnlineConfirm")
+                    : ""}
+                  {screen !== "item" &&
+                    screen !== "inventory" &&
+                    !!state?.outbox.length && (
+                      <>
+                        {connectionError ? " · " : ""}
+                        {
+                          state.outbox.filter((e) => e.state === "pending")
+                            .length
+                        }{" "}
+                        {t("waitingToSend")} · {t("keepSelling")}
+                      </>
+                    )}
                 </Text>
               </View>
             )}
