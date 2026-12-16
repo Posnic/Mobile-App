@@ -765,6 +765,10 @@ function Till() {
     !code &&
     !note &&
     !focusedField;
+  // The old address is now answering for a different, verified till.
+  // Keep the original branch offline until a switch actually completes.
+  const verifiedArrival =
+    idleTravel && arrival.length > 0 && connectionError === "tillUnknown";
   const travelIdle = useRef(false);
   travelIdle.current = idleTravel;
   const dismissed = useRef("");
@@ -4202,7 +4206,7 @@ function Till() {
                     shop.mode === "training"
                       ? "training"
                       : connectionError
-                        ? isUnreachable(connectionError)
+                        ? verifiedArrival || isUnreachable(connectionError)
                           ? "offlineWorking"
                           : "review"
                         : state?.outbox.length
@@ -4220,15 +4224,22 @@ function Till() {
                 screen !== "inventory")) && (
               <View style={styles.message} accessibilityLiveRegion="polite">
                 <Text style={styles.small}>
-                  {connectionError
-                    ? describeConnection(
-                        t,
-                        connectionError === "grantExpired" && screen === "item"
-                          ? "itemAccessExpired"
-                          : connectionError,
-                        shop.baseUrl,
-                      )
-                    : ""}
+                  {verifiedArrival
+                    ? t("currentBranch") +
+                      " · " +
+                      shop.branchName +
+                      " · " +
+                      t("offlineWorking")
+                    : connectionError
+                      ? describeConnection(
+                          t,
+                          connectionError === "grantExpired" &&
+                            screen === "item"
+                            ? "itemAccessExpired"
+                            : connectionError,
+                          shop.baseUrl,
+                        )
+                      : ""}
                   {isUnreachable(connectionError) &&
                   shop.baseUrl &&
                   isLocalServer(shop.baseUrl)

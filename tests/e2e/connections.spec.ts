@@ -640,60 +640,100 @@ function signProof(route: import("@playwright/test").Route, branch: string) {
     },
   });
 }
-test("same address at two tills requires proof before returning to the first branch", async ({
-  page,
-}) => {
-  const logins = await mock(page, false, true);
-  let branch = "second";
-  let pairs = 0;
-  const picker = page.getByTestId("branch-picker");
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click();
-  await picker.click();
-  await click("Pair another till");
-  await click("Server address");
-  await page.route(local + "/**", async (route) => {
-    const path = route.request().url();
-    if (path.includes("/till-proof?")) return signProof(route, branch);
-    if (path.endsWith("/till-trust"))
-      return route.fulfill({ json: trustRecord(branch) });
-    if (path.endsWith("/pair")) {
-      pairs++;
-      return route.fulfill({ json: { token: "second-token" } });
-    }
-    if (path.includes("bootstrap")) {
-      expect(route.request().headers().authorization).toBe(
-        branch === "main" ? "Bearer local-token" : "Bearer second-token",
-      );
-      return route.fulfill({
-        json: {
-          shop: {
-            ...shop,
-            branchId: branch,
-            branchName: branch === "main" ? "Main" : "South",
-            capabilities: { ...shop.capabilities, tillProof: true },
-          },
-          items: [],
-        },
+for (const travel of [false, true])
+  test(
+    travel
+      ? "a verified arrival asks first and auto-switches only after opting in"
+      : "same address at two tills requires proof before returning to the first branch",
+    async ({ page }, info) => {
+      if (travel) {
+        await page.route("**/_expo/static/js/web/*.js", async (route) => {
+          const response = await route.fetch();
+          const source = await response.text();
+          const adapter = 'throw new Error("wifiNativeOnly")';
+          expect(source.split(adapter)).toHaveLength(2);
+          await route.fulfill({
+            response,
+            body: source.replace(adapter, 'return "192.168.50.9"'),
+          });
+        });
+      }
+      const logins = await mock(page, false, true);
+      let branch = "second";
+      let pairs = 0;
+      const picker = page.getByTestId("branch-picker");
+      const click = (name: string) =>
+        page.getByRole("button", { name, exact: true }).click();
+      await picker.click();
+      await click("Pair another till");
+      await click("Server address");
+      await page.route(local + "/**", async (route) => {
+        const path = route.request().url();
+        if (path.includes("/till-proof?")) return signProof(route, branch);
+        if (path.endsWith("/till-trust"))
+          return route.fulfill({ json: trustRecord(branch) });
+        if (path.endsWith("/pair")) {
+          pairs++;
+          return route.fulfill({ json: { token: "second-token" } });
+        }
+        if (path.includes("bootstrap")) {
+          expect(route.request().headers().authorization).toBe(
+            branch === "main" ? "Bearer local-token" : "Bearer second-token",
+          );
+          return route.fulfill({
+            json: {
+              shop: {
+                ...shop,
+                branchId: branch,
+                branchName: branch === "main" ? "Main" : "South",
+                capabilities: { ...shop.capabilities, tillProof: true },
+              },
+              items: [],
+            },
+          });
+        }
+        return route.fallback();
       });
-    }
-    return route.fallback();
-  });
-  await page.getByRole("textbox", { name: "Server address" }).fill(local);
-  await click("Next");
-  await page
-    .getByRole("textbox", { name: "Pairing code" })
-    .fill("ABCDEF123456");
-  await click("Pair device");
-  await click("Switch branch");
-  await expect(picker).toContainText("South");
-  await picker.click();
-  const restore = page.getByRole("button", { name: /Main.*192.168/ });
-  await restore.click();
-  await expect(page.getByText(/Till not recognised/)).toBeVisible();
-  branch = "main";
-  await restore.click();
-  await expect(picker).toContainText("Main");
-  expect(pairs).toBe(1);
-  expect(logins).toHaveLength(1);
-});
+      await page.getByRole("textbox", { name: "Server address" }).fill(local);
+      await click("Next");
+      await page
+        .getByRole("textbox", { name: "Pairing code" })
+        .fill("ABCDEF123456");
+      await click("Pair device");
+      await click("Switch branch");
+      await expect(picker).toContainText("South");
+      if (travel) {
+        async function foreground() {
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event("visibilitychange")),
+          );
+        }
+        branch = "main";
+        await foreground();
+        await expect(page.getByText("Verified till nearby")).toBeVisible();
+        await expect(page.getByText(/Till not recognised/)).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath("arrival.png") });
+        await page.getByRole("button", { name: /Switch branch.*Main/ }).click();
+        await expect(picker).toContainText("Main");
+        await picker.click();
+        await click("Branch switching");
+        await click("Automatic when idle");
+        await page.screenshot({ path: info.outputPath("preferences.png") });
+        await click("Back");
+        await expect(picker).toContainText("Main");
+        branch = "second";
+        await foreground();
+        await expect(picker).toContainText("South");
+      } else {
+        await picker.click();
+        const restore = page.getByRole("button", { name: /Main.*192.168/ });
+        await restore.click();
+        await expect(page.getByText(/Till not recognised/)).toBeVisible();
+        branch = "main";
+        await restore.click();
+        await expect(picker).toContainText("Main");
+      }
+      expect(pairs).toBe(1);
+      expect(logins).toHaveLength(1);
+    },
+  );
