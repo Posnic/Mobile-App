@@ -274,6 +274,17 @@ test("offline barcode and expired draft access recover without losing stock or p
   );
   expect(writes).toBe(0);
   offline = false;
+  // A reachable server with an expired grant must not unlock a write.
+  await button("Reconnect to shop").click();
+  await expect(button("Reconnect to shop")).toBeEnabled();
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Reconnect to renew access to items",
+  );
+  await expect(page.getByText(/Draft saved on this phone/)).toHaveCount(0);
+  await expect(
+    page.getByText(/Keep taking sales|permission to sell offline|networkError/),
+  ).toHaveCount(0);
+  expect(writes).toBe(0);
   days = 8;
   await button("Reconnect to shop").click();
   await expect(page.getByText(/New barcode/)).toBeVisible();
@@ -296,5 +307,8 @@ test("offline barcode and expired draft access recover without losing stock or p
   await expect(field("Opening stock (optional)")).toHaveValue("12");
   await button("Review new product").click();
   await button("Save").click();
-  await expect.poll(() => writes).toBe(1);
+  await expect(
+    page.getByRole("tab", { name: "Items", exact: true }),
+  ).toBeVisible();
+  expect(writes).toBe(1);
 });

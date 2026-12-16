@@ -24,6 +24,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Verify offline inventory and connection recovery before packaging
+        env:
+          POSNIC_PREVIEW_PORT: "18293"
+        run: |
+          set -euo pipefail
+          npm run build:web
+          npx playwright install chromium
+          npm run test:e2e -- --workers=2 --forbid-only productCreation.spec.ts connections.spec.ts offlineScreens.spec.ts
       - name: Verify native PIN derivation
         run: |
           swiftc modules/posnic-security/apple/PosnicPinKey.swift tests/native/PinKeyTest.swift -o "$RUNNER_TEMP/pin-key-test"
