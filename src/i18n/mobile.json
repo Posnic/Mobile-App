@@ -424,7 +424,10 @@
     "availableForSale": "விற்பனைக்கு கிடைக்கிறது",
     "assistCheckoutCancelled": "விற்பனை ரத்து செய்யப்பட்டது.",
     "assistWaitingCash": "பணம் கிடைத்ததும் உறுதிப்படுத்தவும்.",
-    "assistNotYet": "இன்னும் இல்லை"
+    "assistNotYet": "இன்னும் இல்லை",
+    "itemAccessExpired": "பொருட்களுக்கான அணுகலைப் புதுப்பிக்க மீண்டும் இணைக்கவும்.",
+    "itemBarcodeOffline": "பார்கோடைச் சரிபார்க்க மீண்டும் இணைக்கவும்.",
+    "itemReconnect": "கடையுடன் மீண்டும் இணைக்கவும்"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -849,7 +852,10 @@
     "assistRenew": "Cloud नवीनीकृत करें",
     "assistCheckoutCancelled": "बिक्री रद्द कर दी गई।",
     "assistWaitingCash": "नकद मिलने पर पुष्टि करें।",
-    "assistNotYet": "अभी नहीं"
+    "assistNotYet": "अभी नहीं",
+    "itemAccessExpired": "आइटम का एक्सेस फिर पाने के लिए दोबारा कनेक्ट करें।",
+    "itemBarcodeOffline": "बारकोड जाँचने के लिए दोबारा कनेक्ट करें।",
+    "itemReconnect": "दुकान से दोबारा जुड़ें"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1274,7 +1280,10 @@
     "assistRenew": "Cloud പുതുക്കുക",
     "assistCheckoutCancelled": "വിൽപ്പന റദ്ദാക്കി.",
     "assistWaitingCash": "പണം ലഭിച്ചാൽ സ്ഥിരീകരിക്കുക.",
-    "assistNotYet": "ഇതുവരെ ഇല്ല"
+    "assistNotYet": "ഇതുവരെ ഇല്ല",
+    "itemAccessExpired": "ഇനങ്ങളിലേക്കുള്ള പ്രവേശനം പുതുക്കാൻ വീണ്ടും ബന്ധിപ്പിക്കുക.",
+    "itemBarcodeOffline": "ബാർകോഡ് പരിശോധിക്കാൻ വീണ്ടും ബന്ധിപ്പിക്കുക.",
+    "itemReconnect": "കടയുമായി വീണ്ടും ബന്ധിപ്പിക്കുക"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1699,7 +1708,10 @@
     "assistRenew": "Cloud ನವೀಕರಿಸಿ",
     "assistCheckoutCancelled": "ಮಾರಾಟವನ್ನು ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.",
     "assistWaitingCash": "ನಗದು ಸ್ವೀಕರಿಸಿದಾಗ ದೃಢೀಕರಿಸಿ.",
-    "assistNotYet": "ಇನ್ನೂ ಇಲ್ಲ"
+    "assistNotYet": "ಇನ್ನೂ ಇಲ್ಲ",
+    "itemAccessExpired": "ವಸ್ತುಗಳ ಪ್ರವೇಶವನ್ನು ನವೀಕರಿಸಲು ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ.",
+    "itemBarcodeOffline": "ಬಾರ್‌ಕೋಡ್ ಪರಿಶೀಲಿಸಲು ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ.",
+    "itemReconnect": "ಅಂಗಡಿಗೆ ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2124,7 +2136,10 @@
     "assistRenew": "Cloud పునరుద్ధరించండి",
     "assistCheckoutCancelled": "విక్రయం రద్దయింది.",
     "assistWaitingCash": "నగదు అందిన తర్వాత నిర్ధారించండి.",
-    "assistNotYet": "ఇంకా లేదు"
+    "assistNotYet": "ఇంకా లేదు",
+    "itemAccessExpired": "వస్తువుల యాక్సెస్ పునరుద్ధరించడానికి మళ్లీ కనెక్ట్ చేయండి.",
+    "itemBarcodeOffline": "బార్‌కోడ్ తనిఖీ చేయడానికి మళ్లీ కనెక్ట్ చేయండి.",
+    "itemReconnect": "దుకాణానికి మళ్లీ కనెక్ట్ చేయండి"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2549,7 +2564,10 @@
     "assistRenew": "Cloud අලුත් කරන්න",
     "assistCheckoutCancelled": "විකිණීම අවලංගු කළා.",
     "assistWaitingCash": "මුදල් ලැබුණු විට තහවුරු කරන්න.",
-    "assistNotYet": "තවම නැත"
+    "assistNotYet": "තවම නැත",
+    "itemAccessExpired": "භාණ්ඩ වෙත ප්‍රවේශය අලුත් කිරීමට නැවත සම්බන්ධ වන්න.",
+    "itemBarcodeOffline": "තීරු කේතය පරීක්ෂා කිරීමට නැවත සම්බන්ධ වන්න.",
+    "itemReconnect": "වෙළඳසැලට නැවත සම්බන්ධ වන්න"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -2974,7 +2992,10 @@
     "assistRenew": "Cloud नवीकरण गर्नुहोस्",
     "assistCheckoutCancelled": "बिक्री रद्द भयो।",
     "assistWaitingCash": "नगद प्राप्त भएपछि पुष्टि गर्नुहोस्।",
-    "assistNotYet": "अहिलेसम्म छैन"
+    "assistNotYet": "अहिलेसम्म छैन",
+    "itemAccessExpired": "सामानको पहुँच नवीकरण गर्न पुनः जडान गर्नुहोस्।",
+    "itemBarcodeOffline": "बारकोड जाँच्न पुनः जडान गर्नुहोस्।",
+    "itemReconnect": "पसलमा पुनः जडान गर्नुहोस्"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3400,7 +3421,10 @@
     "assistRenew": "جدّد Cloud",
     "assistCheckoutCancelled": "أُلغيت عملية البيع.",
     "assistWaitingCash": "أكّد عند استلام المبلغ نقدًا.",
-    "assistNotYet": "ليس بعد"
+    "assistNotYet": "ليس بعد",
+    "itemAccessExpired": "أعد الاتصال لتجديد صلاحية الوصول إلى الأصناف.",
+    "itemBarcodeOffline": "أعد الاتصال للتحقق من الباركود.",
+    "itemReconnect": "إعادة الاتصال بالمتجر"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -3825,7 +3849,10 @@
     "assistRenew": "Renouveler Cloud",
     "assistCheckoutCancelled": "Vente annulée.",
     "assistWaitingCash": "Confirmez une fois les espèces reçues.",
-    "assistNotYet": "Pas encore"
+    "assistNotYet": "Pas encore",
+    "itemAccessExpired": "Reconnectez-vous pour renouveler votre accès aux articles.",
+    "itemBarcodeOffline": "Reconnectez-vous pour vérifier ce code-barres.",
+    "itemReconnect": "Se reconnecter au magasin"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4250,7 +4277,10 @@
     "assistRenew": "Renovar Cloud",
     "assistCheckoutCancelled": "Venta cancelada.",
     "assistWaitingCash": "Confirma cuando recibas el efectivo.",
-    "assistNotYet": "Todavía no"
+    "assistNotYet": "Todavía no",
+    "itemAccessExpired": "Vuelve a conectarte para renovar el acceso a los artículos.",
+    "itemBarcodeOffline": "Vuelve a conectarte para comprobar este código de barras.",
+    "itemReconnect": "Reconectar con la tienda"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -4675,7 +4705,10 @@
     "assistRenew": "Renovar Cloud",
     "assistCheckoutCancelled": "Venda cancelada.",
     "assistWaitingCash": "Confirme quando receber o dinheiro.",
-    "assistNotYet": "Ainda não"
+    "assistNotYet": "Ainda não",
+    "itemAccessExpired": "Reconecte-se para renovar o acesso aos itens.",
+    "itemBarcodeOffline": "Reconecte-se para verificar este código de barras.",
+    "itemReconnect": "Reconectar à loja"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5100,7 +5133,10 @@
     "assistRenew": "Perpanjang Cloud",
     "assistCheckoutCancelled": "Penjualan dibatalkan.",
     "assistWaitingCash": "Konfirmasikan setelah menerima uang tunai.",
-    "assistNotYet": "Belum"
+    "assistNotYet": "Belum",
+    "itemAccessExpired": "Hubungkan kembali untuk memperbarui akses ke produk.",
+    "itemBarcodeOffline": "Hubungkan kembali untuk memeriksa kode batang ini.",
+    "itemReconnect": "Hubungkan kembali ke toko"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5525,7 +5561,10 @@
     "assistRenew": "ต่ออายุ Cloud",
     "assistCheckoutCancelled": "ยกเลิกการขายแล้ว",
     "assistWaitingCash": "ยืนยันเมื่อได้รับเงินสด",
-    "assistNotYet": "ยังไม่ได้รับ"
+    "assistNotYet": "ยังไม่ได้รับ",
+    "itemAccessExpired": "เชื่อมต่ออีกครั้งเพื่อต่ออายุสิทธิ์เข้าถึงสินค้า",
+    "itemBarcodeOffline": "เชื่อมต่ออีกครั้งเพื่อตรวจสอบบาร์โค้ดนี้",
+    "itemReconnect": "เชื่อมต่อร้านค้าอีกครั้ง"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -5950,7 +5989,10 @@
     "assistRenew": "Cloud verlängern",
     "assistCheckoutCancelled": "Verkauf abgebrochen.",
     "assistWaitingCash": "Bestätigen Sie den Erhalt des Bargelds.",
-    "assistNotYet": "Noch nicht"
+    "assistNotYet": "Noch nicht",
+    "itemAccessExpired": "Erneut verbinden, um den Artikelzugriff zu erneuern.",
+    "itemBarcodeOffline": "Erneut verbinden, um den Barcode zu prüfen.",
+    "itemReconnect": "Erneut mit dem Geschäft verbinden"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6375,7 +6417,10 @@
     "assistRenew": "Sasisha usajili wa Cloud",
     "assistCheckoutCancelled": "Mauzo yameghairiwa.",
     "assistWaitingCash": "Thibitisha ukipokea pesa taslimu.",
-    "assistNotYet": "Bado"
+    "assistNotYet": "Bado",
+    "itemAccessExpired": "Unganisha tena ili kurejesha ufikiaji wa bidhaa.",
+    "itemBarcodeOffline": "Unganisha tena ili kuhakiki msimbopau huu.",
+    "itemReconnect": "Unganisha tena na duka"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -6800,7 +6845,10 @@
     "assistRenew": "Cloud verlengen",
     "assistCheckoutCancelled": "Verkoop geannuleerd.",
     "assistWaitingCash": "Bevestig zodra u het contante geld hebt ontvangen.",
-    "assistNotYet": "Nog niet"
+    "assistNotYet": "Nog niet",
+    "itemAccessExpired": "Maak opnieuw verbinding om toegang tot artikelen te vernieuwen.",
+    "itemBarcodeOffline": "Maak opnieuw verbinding om deze barcode te controleren.",
+    "itemReconnect": "Opnieuw verbinden met de winkel"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7225,6 +7273,9 @@
     "assistRenew": "Rinnova Cloud",
     "assistCheckoutCancelled": "Vendita annullata.",
     "assistWaitingCash": "Conferma quando ricevi i contanti.",
-    "assistNotYet": "Non ancora"
+    "assistNotYet": "Non ancora",
+    "itemAccessExpired": "Riconnettiti per rinnovare l’accesso agli articoli.",
+    "itemBarcodeOffline": "Riconnettiti per verificare questo codice a barre.",
+    "itemReconnect": "Riconnetti al negozio"
   }
 }

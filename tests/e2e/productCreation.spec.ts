@@ -198,3 +198,103 @@ for (const retry of [false, true])
       page.getByRole("tab", { name: "Items", exact: true }),
     ).toBeVisible();
   });
+
+test("offline barcode and expired draft access recover without losing stock or posting twice", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date());
+  let days = 5;
+  let offline = false,
+    writes = 0;
+  const scope = {
+    shopId: shop.id,
+    branchId: shop.branchId,
+    staffId: shop.staffId,
+  };
+  await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+    const url = route.request().url();
+    if (offline) return route.abort();
+    let json: any = { token: "test-token" };
+    if (url.includes("runtime-info"))
+      json = {
+        edition: "community",
+        apiSchema: 1,
+        features: { mobilePosV1: true },
+      };
+    else if (url.includes("bootstrap"))
+      json = {
+        shop: {
+          ...shop,
+          offlineUntil: new Date(Date.now() + 86400000 * days).toISOString(),
+        },
+        items: [product],
+      };
+    else if (url.includes("products/options"))
+      json = {
+        ...scope,
+        categories: [],
+        suppliers: [],
+        taxes: [],
+        units: [],
+        trackStock: false,
+        truncated: false,
+      };
+    else if (url.includes("products/lookup"))
+      json = { ...scope, rows: [], truncated: false };
+    else if (url.endsWith("/products")) {
+      writes++;
+      json = {
+        ...scope,
+        confirmedAt: new Date().toISOString(),
+        item: { ...product, id: "added" },
+      };
+    }
+    await route.fulfill({ json });
+  });
+  await login(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const field = (name: string) =>
+    page.getByRole("textbox", { name, exact: true });
+  await field("Barcode").fill("8901234567890");
+  await field("Name").fill("Test milk");
+  await field("Selling price").fill("3");
+  await page.getByRole("switch", { name: "Track stock" }).click();
+  await field("Opening stock (optional)").fill("12");
+  offline = true;
+  await button("Check barcode").click();
+  await expect
+    .soft(page.getByRole("alert").first())
+    .toContainText("Reconnect to check this barcode", { timeout: 2000 });
+  await page.clock.setFixedTime(new Date(Date.now() + 86400000 * 6));
+  await button("Save draft on phone").click();
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Reconnect to renew access to items",
+    { timeout: 2000 },
+  );
+  expect(writes).toBe(0);
+  offline = false;
+  days = 8;
+  await button("Reconnect to shop").click();
+  await expect(page.getByText(/New barcode/)).toBeVisible();
+  await expect(field("Opening stock (optional)")).toHaveValue("12");
+  await button("Back").click();
+  await expect(button("Create item")).toBeVisible();
+  offline = true;
+  await page.clock.setFixedTime(new Date(Date.now() + 86400000 * 9));
+  await button("Create item").click();
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Reconnect to renew access to items",
+  );
+  await expect(field("Name")).toHaveCount(0);
+  await button("Reconnect to shop").click();
+  await expect(page.getByRole("alert").first()).toContainText("Cannot reach");
+  offline = false;
+  days = 12;
+  await button("Reconnect to shop").click();
+  await expect(field("Name")).toHaveValue("Test milk");
+  await expect(field("Opening stock (optional)")).toHaveValue("12");
+  await button("Review new product").click();
+  await button("Save").click();
+  await expect.poll(() => writes).toBe(1);
+});

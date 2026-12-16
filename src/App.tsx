@@ -594,14 +594,17 @@ function Till() {
         choosingConnection ||
         syncLock.current
       )
-        return;
+        return "reconnecting";
       syncLock.current = true;
       setSyncing(true);
       try {
         await worker.run(force);
         setConnectionError(worker.lastError || "");
+        return worker.lastError || "";
       } catch (e) {
-        setConnectionError(e instanceof Error ? e.message : "networkError");
+        const reason = e instanceof Error ? e.message : "networkError";
+        setConnectionError(reason);
+        return reason;
       } finally {
         // A failed catalogue refresh must not hide orders already acknowledged.
         try {
@@ -1894,6 +1897,16 @@ function Till() {
     if (screen === "item" && shop.mode === "live")
       return (
         <NewProduct
+          key={JSON.stringify([
+            shop.baseUrl,
+            shop.id,
+            shop.branchId,
+            shop.staffId,
+          ])}
+          reconnect={async () => {
+            const reason = await syncNow();
+            if (reason) throw Error(reason);
+          }}
           repo={repo}
           shop={shop}
           t={t}
@@ -3866,18 +3879,38 @@ function Till() {
             )}
           </View>
           {shop?.mode === "live" &&
-            (connectionError || !!state?.outbox.length) && (
+            (connectionError ||
+              (!!state?.outbox.length &&
+                screen !== "item" &&
+                screen !== "inventory")) && (
               <View style={styles.message} accessibilityLiveRegion="polite">
                 <Text style={styles.small}>
-                  {connectionError ? t(connectionError) + " · " : ""}
-                  {connectionError === "networkError" &&
-                  shop.baseUrl &&
-                  isLocalServer(shop.baseUrl) &&
-                  !shop.connection?.remote
-                    ? t("wifiRequired") + " · "
-                    : ""}
-                  {state?.outbox.filter((e) => e.state === "pending").length}{" "}
-                  {t("waitingToSend")} · {t("keepSelling")}
+                  {screen === "item" || screen === "inventory" ? (
+                    connectionError ? (
+                      t(
+                        connectionError === "grantExpired"
+                          ? "itemAccessExpired"
+                          : connectionError,
+                      )
+                    ) : (
+                      ""
+                    )
+                  ) : (
+                    <>
+                      {connectionError ? t(connectionError) + " · " : ""}
+                      {connectionError === "networkError" &&
+                      shop.baseUrl &&
+                      isLocalServer(shop.baseUrl) &&
+                      !shop.connection?.remote
+                        ? t("wifiRequired") + " · "
+                        : ""}
+                      {
+                        state?.outbox.filter((e) => e.state === "pending")
+                          .length
+                      }{" "}
+                      {t("waitingToSend")} · {t("keepSelling")}
+                    </>
+                  )}
                 </Text>
               </View>
             )}
