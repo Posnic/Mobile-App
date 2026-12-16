@@ -700,14 +700,26 @@ for (const travel of [false, true])
         .getByRole("textbox", { name: "Pairing code" })
         .fill("ABCDEF123456");
       await click("Pair device");
+      const waitForSync = () =>
+        page.waitForResponse(
+          (r) => r.url().startsWith(local + "/mobile/v1/bootstrap") && r.ok(),
+          { timeout: 5000 },
+        );
+      await expect(
+        page.getByRole("button", { name: "Switch branch", exact: true }),
+      ).toBeVisible();
+      const firstSync = waitForSync();
       await click("Switch branch");
       await expect(picker).toContainText("South");
+      await firstSync;
       if (travel) {
         async function foreground() {
           await page.evaluate(() =>
             document.dispatchEvent(new Event("visibilitychange")),
           );
         }
+        // Simulate travel after sync has settled. The mock replaces the server
+        // behind the same URL, including for requests already in flight.
         branch = "main";
         await foreground();
         await expect(page.getByText("Verified till nearby")).toBeVisible();
@@ -719,8 +731,10 @@ for (const travel of [false, true])
         await click("Branch switching");
         await click("Automatic when idle");
         await page.screenshot({ path: info.outputPath("preferences.png") });
+        const nextSync = waitForSync();
         await click("Back");
         await expect(picker).toContainText("Main");
+        await nextSync;
         branch = "second";
         await foreground();
         await expect(picker).toContainText("South");
