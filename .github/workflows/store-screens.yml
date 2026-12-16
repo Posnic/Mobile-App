@@ -1,4 +1,4 @@
-name: Capture signed POS simulator screens
+name: Capture signed Business simulator screens
 on:
   push:
     branches: [codex/posnic-store-screens-1216]
@@ -13,10 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - repo: Mobile-App
-            revision: e7790bedbe6c52311496ab4732ec80c9fa558a08
-            scheme: PosnicPOS
-            bundle: com.posnic.mobile
+          - repo: posnic-business
+            revision: ed1e42563a60ea190d51c02160f4f02e8b0962c9
+            scheme: PosnicBusiness
+            bundle: com.posnic.business
     env:
       SCHEME: ${{ matrix.scheme }}
       BUNDLE: ${{ matrix.bundle }}
@@ -62,7 +62,7 @@ jobs:
             xcrun simctl status_bar "$udid" override --time 09:41 --batteryState charged --batteryLevel 100 || true
             xcrun simctl launch "$udid" "$BUNDLE"
             sleep 22
-            xcrun simctl spawn "$udid" log show --last 35s --predicate 'process == "PosnicPOS" AND (eventMessage CONTAINS[c] "keychain" OR eventMessage CONTAINS[c] "entitlement")' | tail -12 || true
+            xcrun simctl spawn "$udid" log show --last 35s --predicate 'process == "PosnicBusiness" AND (eventMessage CONTAINS[c] "keychain" OR eventMessage CONTAINS[c] "entitlement")' | tail -12 || true
             xcrun simctl io "$udid" screenshot "screens/$family.png"
             xcrun simctl shutdown "$udid"
           done
