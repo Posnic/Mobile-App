@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { emptyProduct } from "../src/domain/product";
 import { Repository } from "../src/data/repository";
 import type { Storage, Change } from "../src/data/storage";
 import { trainingItems, trainingShop } from "../src/data/training";
@@ -750,6 +751,30 @@ const internetConnection = {
   ...localConnection,
   baseUrl: "https://same-shop.posnic.io/api",
 };
+test("switching from the till to the internet keeps saved item drafts on their original server", async () => {
+  const { repo } = setup();
+  await repo.pair(localConnection, trainingItems);
+  const draft = {
+    id: "draft-on-till",
+    submitted: false,
+    form: {
+      ...emptyProduct(),
+      name: "Milk",
+      barcode: "0123456789012",
+      tracked: true,
+      opening: "12",
+    },
+  };
+  await repo.saveProductDraft(draft);
+  await repo.switchConnection(internetConnection, trainingItems);
+  assert.equal(await repo.productDraft(), null);
+  const other = { ...draft, id: "pending-on-cloud", submitted: true };
+  await repo.saveProductDraft(other);
+  await repo.switchConnection(localConnection, trainingItems);
+  assert.deepEqual(await repo.productDraft(), draft);
+  await repo.switchConnection(internetConnection, trainingItems);
+  assert.deepEqual(await repo.productDraft(), other);
+});
 test("connection switching isolates receipt history and restores it when returning", async () => {
   const { repo } = setup();
   await repo.pair(localConnection, trainingItems);
