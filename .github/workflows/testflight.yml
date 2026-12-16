@@ -2,6 +2,10 @@ name: iOS TestFlight
 on:
   workflow_dispatch:
     inputs:
+      intel_runner:
+        description: Use a standard Intel Mac when hosted Apple silicon capacity is unavailable
+        type: boolean
+        default: false
       existing_build:
         description: Existing uploaded build number to assign to the pilot (leave empty to build)
         required: false
@@ -18,7 +22,7 @@ concurrency:
 jobs:
   ios:
     if: inputs.existing_build == ''
-    runs-on: macos-26
+    runs-on: ${{ inputs.intel_runner && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
