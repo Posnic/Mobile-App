@@ -1,6 +1,6 @@
 import type { CloudAuthorization } from "./cloudGrant";
 import { scryptAsync } from "@noble/hashes/scrypt.js";
-import { gcm } from "@noble/ciphers/aes.js";
+import { openAccount, sealAccount } from "../platform/accountCipher";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 export interface SecretStore {
   get(key: string): Promise<string | null>;
@@ -179,11 +179,13 @@ export class SessionVault {
     return this.serial(() => this.writeAccount(account));
   }
   private async writeAccount(account: RememberedAccount) {
+    const generation = this.generation;
     const record = await this.record();
     if (record) {
       if (!this.key) throw new Error("pinLocked");
       await this.seal(record, this.key, account);
     } else await this.store.set("posnic.account", JSON.stringify(account));
+    if (generation !== this.generation) throw Error("pinLocked");
     this.active = account;
     await this.store.set(
       "posnic.profile",
@@ -236,7 +238,9 @@ export class SessionVault {
     account: RememberedAccount,
   ) {
     const nonce = this.random(12);
-    const data = gcm(key, nonce).encrypt(encode(JSON.stringify(account)));
+    const generation = this.generation;
+    const data = await sealAccount(key, nonce, encode(JSON.stringify(account)));
+    if (generation !== this.generation) throw Error("pinLocked");
     await this.store.set(
       "posnic.pin",
       JSON.stringify({
@@ -272,6 +276,10 @@ export class SessionVault {
         key,
         account,
       );
+      if (generation !== this.generation) {
+        key.fill(0);
+        throw Error("pinLocked");
+      }
       this.key?.fill(0);
       this.key = key;
       this.active = account;
@@ -313,7 +321,11 @@ export class SessionVault {
       try {
         account = JSON.parse(
           decode(
-            gcm(key, hexToBytes(record.nonce)).decrypt(hexToBytes(record.data)),
+            await openAccount(
+              key,
+              hexToBytes(record.nonce),
+              hexToBytes(record.data),
+            ),
           ),
         );
       } catch {

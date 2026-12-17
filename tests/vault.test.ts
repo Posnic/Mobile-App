@@ -175,3 +175,19 @@ test("each remembered connection uses only its own token, including after PIN un
   await restarted.clear();
   assert.equal(await restarted.accountFor(local.server), null);
 });
+
+test("account cipher keeps the pre-CryptoKit ciphertext and rejects tampering", async () => {
+  const { sealAccount, openAccount } =
+    await import("../src/platform/accountCipher");
+  const key = new Uint8Array(32).fill(7);
+  const nonce = new Uint8Array(12).fill(3);
+  const data = Buffer.from("legacy account £");
+  const legacy = Buffer.from(
+    "SZvEYjlRfiMZIywphSPfzk4zRTHbQq5vn9/LitZ2/86K",
+    "base64",
+  );
+  assert.deepEqual(Buffer.from(await sealAccount(key, nonce, data)), legacy);
+  assert.deepEqual(Buffer.from(await openAccount(key, nonce, legacy)), data);
+  legacy[0] = legacy.readUInt8(0) ^ 1;
+  await assert.rejects(openAccount(key, nonce, legacy));
+});
