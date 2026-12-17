@@ -109,6 +109,7 @@ export interface Shop {
     inventory?: boolean;
     aiAssist?: boolean;
     saleSync: boolean;
+    tillProof?: boolean;
     devicePairing: boolean;
     tillPrint: boolean;
     printStatus?: boolean;

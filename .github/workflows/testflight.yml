@@ -2,10 +2,18 @@ name: iOS TestFlight
 on:
   workflow_dispatch:
     inputs:
+      intel_runner:
+        description: Use a standard Intel Mac when hosted Apple silicon capacity is unavailable
+        type: boolean
+        default: false
       existing_build:
         description: Existing uploaded build number to assign to the pilot (leave empty to build)
         required: false
         type: string
+      require_client:
+        description: Require verified external client availability (does not invite testers)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -14,7 +22,7 @@ concurrency:
 jobs:
   ios:
     if: inputs.existing_build == ''
-    runs-on: macos-26
+    runs-on: ${{ inputs.intel_runner && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +32,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Verify offline inventory and connection recovery before packaging
+        env:
+          POSNIC_PREVIEW_PORT: "18293"
+        run: |
+          set -euo pipefail
+          npm run build:web
+          npx playwright install chromium
+          npm run test:e2e -- --workers=2 --forbid-only productCreation.spec.ts connections.spec.ts offlineScreens.spec.ts serverSelection.spec.ts
       - name: Verify native PIN derivation
         run: |
           swiftc modules/posnic-security/apple/PosnicPinKey.swift tests/native/PinKeyTest.swift -o "$RUNNER_TEMP/pin-key-test"
@@ -88,6 +104,7 @@ jobs:
           node-version: 22
       - name: Assign the processed build to Posnic POS Pilot
         env:
+          REQUIRE_CLIENT: ${{ inputs.require_client }}
           EXISTING_BUILD: ${{ inputs.existing_build }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER: ${{ secrets.ASC_API_ISSUER }}

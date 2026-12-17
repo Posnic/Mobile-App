@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { vault } from "../platform/vault";
+import { credentials } from "../platform/credentials";
 import { PosnicApi } from "./api";
 import type { Shop } from "../domain/types";
 import type {
@@ -52,15 +52,16 @@ const inventoryItem = row.extend({
 });
 export class InventoryApi {
   private api: PosnicApi;
+  private reader: PosnicApi;
   constructor(private shop: Shop) {
     if (!shop.baseUrl || shop.mode !== "live") throw Error("serverUpgrade");
     this.api = new PosnicApi(shop.baseUrl);
+    this.reader = new PosnicApi(shop.baseUrl, fetch, 4500);
   }
   private async request(path: string, body?: unknown) {
-    const account = await vault.accountFor(this.shop.baseUrl!);
-    if (!account || account.server !== this.shop.baseUrl)
-      throw Error("signInFailed");
-    return this.api.request(
+    const token = await credentials.get(this.shop.baseUrl!);
+    if (!token) throw Error("signInFailed");
+    return (path.startsWith("catalogue?") ? this.reader : this.api).request(
       "/mobile/v1/inventory/" + path,
       body === undefined
         ? undefined
@@ -72,7 +73,7 @@ export class InventoryApi {
               staffId: this.shop.staffId,
             },
           },
-      account.token,
+      token,
     );
   }
   async catalogue(kind = "items", q = "", after = "", barcode = "") {

@@ -1,3 +1,7 @@
+import {
+  describeConnection,
+  isUnreachable,
+} from "../services/connectionFailure";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -34,6 +38,7 @@ type Props = {
   repo: Repository;
   shop: Shop;
   t: (k: string) => string;
+  reconnect: () => Promise<void>;
   back: () => void;
   saved: (item: Item, add: boolean) => Promise<void>;
   openInventory: () => void;
@@ -50,6 +55,7 @@ export function NewProduct({
   repo,
   shop,
   t,
+  reconnect,
   back,
   saved,
   openInventory,
@@ -63,6 +69,49 @@ export function NewProduct({
   const [draft, setDraft] = useState<ProductDraft>(fresh),
     [options, setOptions] = useState<ProductOptions | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [recover, setRecover] = useState(false);
+  const [draftError, setDraftError] = useState("");
+  const retryBarcode = useRef("");
+  function failure(e: unknown, fallback = "unknownError") {
+    const reason = e instanceof Error ? e.message : "";
+    if (
+      reason.startsWith("httpError:") ||
+      reason === "mobileDisabled" ||
+      reason === "serverSignIn" ||
+      reason === "mobileAccessDenied" ||
+      reason === "itemAccessDenied" ||
+      reason === "phoneDisabled"
+    ) {
+      setRecover(true);
+      setNotice("");
+      return t(reason);
+    }
+    if (
+      reason === "grantExpired" ||
+      isUnreachable(reason) ||
+      reason === "reconnecting"
+    ) {
+      setRecover(true);
+      setNotice("");
+      return describeConnection(
+        t,
+        reason === "grantExpired"
+          ? "itemAccessExpired"
+          : reason === "reconnecting"
+            ? "reconnecting"
+            : retryBarcode.current
+              ? "itemBarcodeOffline"
+              : reason,
+        shop.baseUrl,
+      );
+    }
+    return t(
+      e instanceof ApiError || fallback === "unknownError"
+        ? reason || fallback
+        : fallback,
+    );
+  }
   const [textTarget, setTextTarget] = useState<"name" | "brand" | "sku">(
     "name",
   );
@@ -85,24 +134,29 @@ export function NewProduct({
     void repo
       .productDraft()
       .then((value) => {
-        if (value && alive.current) {
+        if (!alive.current) return;
+        if (value) {
           setDraft(value);
           setReview(value.submitted);
         }
+        setLoaded(true);
       })
-      .catch(() => {
-        if (alive.current) setError(t("unknownError"));
-      })
-      .finally(() => {
-        if (alive.current) setLoaded(true);
+      .catch((e) => {
+        if (alive.current) {
+          setError(failure(e));
+          setLoadFailed(true);
+        }
       });
     void new ProductApi(shop)
       .options()
       .then((value) => {
         if (alive.current) setOptions(value);
       })
-      .catch(() => {
-        if (alive.current) setNotice(t("productOfflineDraft"));
+      .catch((e) => {
+        if (alive.current) {
+          setRecover(true);
+          if (e instanceof ApiError && e.status > 0) setError(t(e.message));
+        }
       });
     return () => {
       alive.current = false;
@@ -110,9 +164,18 @@ export function NewProduct({
   }, [repo, shop.baseUrl, shop.id, shop.branchId, shop.staffId]);
   useEffect(() => {
     if (!loaded || draft.submitted) return;
-    void repo.saveProductDraft(draft).catch(() => {
-      if (alive.current) setError(t("unknownError"));
-    });
+    let active = true;
+    void repo
+      .saveProductDraft(draft)
+      .then(() => {
+        if (active) setDraftError("");
+      })
+      .catch((e) => {
+        if (active) setDraftError(failure(e, "storageUnavailable"));
+      });
+    return () => {
+      active = false;
+    };
   }, [draft, loaded, repo]);
   useEffect(() => {
     if (!picker) return;
@@ -124,7 +187,7 @@ export function NewProduct({
           if (!cancelled) setOptions(value);
         })
         .catch(() => {
-          if (!cancelled) setNotice(t("productOfflineDraft"));
+          if (!cancelled) setRecover(true);
         });
     }, 300);
     return () => {
@@ -133,7 +196,15 @@ export function NewProduct({
     };
   }, [picker, query, shop]);
   const update = (key: keyof ProductForm, value: string | boolean) => {
-    if (key === "barcode") setMatches([]);
+    setNotice((previous) =>
+      previous === t("productOfflineDraft") ? "" : previous,
+    );
+    if (key === "barcode") {
+      setMatches([]);
+      retryBarcode.current = "";
+      setError("");
+      setNotice("");
+    }
     setDraft((d) => ({ ...d, form: { ...d.form, [key]: value } }));
   };
   const run = async (fn: () => Promise<void>) => {
@@ -144,11 +215,7 @@ export function NewProduct({
     try {
       await fn();
     } catch (e) {
-      setError(
-        e instanceof ApiError
-          ? e.message
-          : t(e instanceof Error ? e.message : "unknownError"),
-      );
+      setError(failure(e));
     } finally {
       lock.current = false;
       if (alive.current) setBusy(false);
@@ -231,12 +298,15 @@ export function NewProduct({
     setMatches([]);
     try {
       const result = await new ProductApi(shop).lookup(code);
+      retryBarcode.current = "";
       setMatches(result.rows as Item[]);
       setNotice(
         result.rows.length ? t("productAlreadyExists") : t("productNewBarcode"),
       );
     } catch (e) {
-      setNotice(t("productOfflineDraft"));
+      if (e instanceof ApiError && e.message === "networkError")
+        retryBarcode.current = code;
+      setNotice("");
       throw e;
     }
   }
@@ -272,6 +342,7 @@ export function NewProduct({
   }
   async function submit(next: boolean, add = false) {
     productPayload(draft.form);
+    retryBarcode.current = "";
     const pending = { ...draft, submitted: true };
     await repo.saveProductDraft(pending);
     setDraft(pending);
@@ -302,6 +373,47 @@ export function NewProduct({
       setScanner(true);
     } else await saved(item, add);
   }
+  const reconnectButton = button(
+    t("itemReconnect"),
+    "refresh-cw",
+    () =>
+      void run(async () => {
+        await reconnect();
+        if (!alive.current) return;
+        if (!loaded) {
+          const restored = await repo.productDraft();
+          if (restored) {
+            setDraft(restored);
+            setReview(restored.submitted);
+          }
+          setLoaded(true);
+          setLoadFailed(false);
+        } else if (!draft.submitted) {
+          await repo.saveProductDraft(draft);
+          setDraftError("");
+        }
+        setOptions(await new ProductApi(shop).options());
+        setNotice("");
+        if (
+          loaded &&
+          !draft.submitted &&
+          retryBarcode.current &&
+          retryBarcode.current === draft.form.barcode
+        )
+          await scan(retryBarcode.current);
+        setRecover(false);
+      }),
+  );
+  if (!loaded && loadFailed)
+    return (
+      <View style={s.root}>
+        <Text accessibilityRole="alert" style={{ color: c.ink }}>
+          {error}
+        </Text>
+        {reconnectButton}
+        {button(t("back"), "arrow-left", back)}
+      </View>
+    );
   if (!loaded) return <ActivityIndicator color={c.accent} />;
   if (picker) {
     const key = {
@@ -394,12 +506,15 @@ export function NewProduct({
           {t(review ? "productReview" : "newItem")}
         </Text>
       </View>
-      {!!error && (
+      {!!(error || draftError) && (
         <Text accessibilityRole="alert" style={{ color: "#a32a24" }}>
-          {error}
+          {error || draftError}
         </Text>
       )}
-      {!!notice && <Text style={{ color: c.muted }}>{notice}</Text>}
+      {recover && reconnectButton}
+      {!!notice && !error && !draftError && (
+        <Text style={{ color: c.muted }}>{notice}</Text>
+      )}
       {busy && <ActivityIndicator color={c.accent} />}
       {review ? (
         <>
@@ -603,6 +718,7 @@ export function NewProduct({
             () =>
               void run(async () => {
                 await repo.saveProductDraft(draft);
+                setDraftError("");
                 setNotice(t("productOfflineDraft"));
               }),
           )}

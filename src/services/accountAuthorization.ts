@@ -27,6 +27,8 @@ export async function authorizeAccount(
   intent: "login" | "signup",
   openBrowser: (url: string, matchCode: string) => Promise<void>,
   signal: AbortSignal,
+  requestedBranch?: string,
+  expectedStaff?: string,
 ) {
   const verifier = base64url(await Crypto.getRandomBytesAsync(32));
   const codeChallenge = (
@@ -79,6 +81,7 @@ export async function authorizeAccount(
         deviceId: await credentials.deviceId(),
         deviceName: "Posnic Mobile POS",
         intent,
+        requestedBranch,
         returnToApp: automaticAuthReturn,
       }),
     );
@@ -123,10 +126,72 @@ export async function authorizeAccount(
       if (browserClosed) throw Error("authorizationCancelled");
       continue;
     }
+    if (
+      (expectedStaff && expectedStaff !== data.staffId) ||
+      (requestedBranch && data.branchId !== requestedBranch)
+    )
+      throw Error("connectionWrongShop");
     const grant = cloudGrant(data);
     return { ...grant, verifier };
   }
   throw new Error(
     signal.aborted ? "authorizationCancelled" : "authorizationExpired",
   );
+}
+
+export async function listBranches(
+  auth: import("./cloudGrant").CloudAuthorization,
+  shop: import("../domain/types").Shop,
+  signal: AbortSignal,
+) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, 12000);
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    if (signal.aborted) throw Error("authorizationCancelled");
+    const response = await fetch(ACCOUNT_ORIGIN + "/api/mobile/connections", {
+      method: "POST",
+      credentials: "omit",
+      redirect: "error",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        connectionToken: auth.connectionToken,
+        codeVerifier: auth.verifier,
+        listBranches: true,
+      }),
+    }).catch(() => {
+      throw Error("networkError");
+    });
+    if (!response.ok)
+      throw Error(
+        [401, 403].includes(response.status)
+          ? "authorizationExpired"
+          : "networkError",
+      );
+    const data = await response.json();
+    if (!data.branches) throw Error("authorizationExpired");
+    if (
+      data.baseUrl !== auth.baseUrl ||
+      data.staffId !== shop.staffId ||
+      data.branchId !== shop.branchId
+    )
+      throw Error("connectionWrongShop");
+    const branches = z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-f0-9]{24}$/),
+          name: z.string().min(1),
+          location: z.string().optional(),
+        }),
+      )
+      .parse(data.branches);
+    if (!branches.some((b) => b.id === shop.branchId))
+      throw Error("connectionWrongShop");
+    return branches;
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", abort);
+  }
 }

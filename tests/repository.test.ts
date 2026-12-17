@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { emptyProduct } from "../src/domain/product";
 import { Repository } from "../src/data/repository";
 import type { Storage, Change } from "../src/data/storage";
 import { trainingItems, trainingShop } from "../src/data/training";
@@ -750,6 +751,30 @@ const internetConnection = {
   ...localConnection,
   baseUrl: "https://same-shop.posnic.io/api",
 };
+test("switching from the till to the internet keeps saved item drafts on their original server", async () => {
+  const { repo } = setup();
+  await repo.pair(localConnection, trainingItems);
+  const draft = {
+    id: "draft-on-till",
+    submitted: false,
+    form: {
+      ...emptyProduct(),
+      name: "Milk",
+      barcode: "0123456789012",
+      tracked: true,
+      opening: "12",
+    },
+  };
+  await repo.saveProductDraft(draft);
+  await repo.switchConnection(internetConnection, trainingItems);
+  assert.equal(await repo.productDraft(), null);
+  const other = { ...draft, id: "pending-on-cloud", submitted: true };
+  await repo.saveProductDraft(other);
+  await repo.switchConnection(localConnection, trainingItems);
+  assert.deepEqual(await repo.productDraft(), draft);
+  await repo.switchConnection(internetConnection, trainingItems);
+  assert.deepEqual(await repo.productDraft(), other);
+});
 test("connection switching isolates receipt history and restores it when returning", async () => {
   const { repo } = setup();
   await repo.pair(localConnection, trainingItems);
@@ -893,4 +918,111 @@ test("a slow catalogue cannot undo a hide confirmed while it was downloading", a
   })).run();
   assert.equal((await storage.get<any>("item:" + item.id)).active, true);
   assert.deepEqual(await storage.get("cart"), basket);
+});
+
+test("same cloud branch switch keeps drafts and receipts scoped and rejects unsafe transitions", async () => {
+  const { repo } = setup();
+  const a = internetConnection,
+    b = { ...a, branchId: "other", branchName: "Other" };
+  await repo.pair(a, trainingItems);
+  const draft = {
+    id: "saved",
+    submitted: false,
+    form: { ...emptyProduct(), name: "Milk" },
+  };
+  await repo.saveProductDraft(draft);
+  for (const wrong of [
+    { ...b, staffId: "other" },
+    { ...b, id: "foreign" },
+    { ...b, baseUrl: localConnection.baseUrl },
+  ]) {
+    await assert.rejects(
+      repo.switchConnection(wrong, [], b.branchId),
+      /connectionWrongShop/,
+    );
+  }
+  await assert.rejects(repo.switchConnection(b, []), /connectionWrongShop/);
+  await assert.rejects(
+    repo.switchConnection(b, [], "unexpected"),
+    /connectionWrongShop/,
+  );
+  await repo.addItem(trainingItems[0]!);
+  await assert.rejects(repo.checkBranchSwitch(), /connectionCart/);
+  const sale = await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  await assert.rejects(repo.checkBranchSwitch(), /connectionPending/);
+  await assert.rejects(
+    repo.switchConnection(b, [], b.branchId),
+    /connectionPending/,
+  );
+  await repo.acknowledge(sale.id, "receipt-a");
+  await repo.checkBranchSwitch();
+  await repo.switchConnection(b, [], b.branchId);
+  assert.equal((await repo.load()).sales.length, 0);
+  assert.equal(await repo.productDraft(), null);
+  assert.deepEqual(await repo.connections(b), [b.baseUrl]);
+  await repo.switchConnection(a, trainingItems, a.branchId);
+  assert.equal((await repo.load()).sales[0]!.serverId, "receipt-a");
+  assert.deepEqual(await repo.productDraft(), draft);
+});
+
+test("route baskets restore exactly once, separately by server, even after a failed switch", async () => {
+  const { repo, storage } = setup();
+  await repo.pair(localConnection, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  await repo.hold();
+  await repo.addItem(trainingItems[1]!);
+  const original = await repo.load();
+  const change = (shop: typeof localConnection) =>
+    repo.switchConnection(shop, trainingItems, undefined, undefined, true);
+  await assert.rejects(
+    repo.switchConnection(
+      { ...internetConnection, branchId: "other" },
+      trainingItems,
+      "other",
+      undefined,
+      true,
+    ),
+    /connectionCart/,
+  );
+  storage.fail = true;
+  await assert.rejects(change(internetConnection), /disk full/);
+  storage.fail = false;
+  assert.deepEqual((await repo.load()).cart, original.cart);
+  await change(internetConnection);
+  assert.equal(await repo.hasBaskets(), false);
+  await repo.addItem(trainingItems[2]!);
+  const remote = await repo.load();
+  await change(localConnection);
+  const round = await repo.load();
+  assert.deepEqual(round.held, original.held);
+  assert.deepEqual(round.cart, original.cart);
+  await change(internetConnection);
+  assert.deepEqual((await repo.load()).cart, remote.cart);
+  await change(localConnection);
+  assert.deepEqual((await repo.load()).held, original.held);
+});
+test("parking never bypasses pending sales", async () => {
+  const { repo } = setup();
+  await repo.pair(localConnection, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    change: 0,
+    received: 100000,
+  });
+  await assert.rejects(
+    repo.switchConnection(
+      internetConnection,
+      trainingItems,
+      undefined,
+      undefined,
+      true,
+    ),
+    /connectionPending/,
+  );
+  assert.equal((await repo.load()).outbox.length, 1);
 });

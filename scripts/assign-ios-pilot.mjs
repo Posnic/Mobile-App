@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import { createPrivateKey, sign } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -103,8 +104,9 @@ for (let attempt = 0; attempt < 40; attempt++) {
   await delay(45000);
 }
 if (!build) throw Error("Apple processing is still pending");
-async function assigned() {
-  let path = "betaGroups/" + group + "/builds?limit=200&fields[builds]=version";
+async function assigned(groupId = group) {
+  let path =
+    "betaGroups/" + groupId + "/builds?limit=200&fields[builds]=version";
   while (path) {
     const page = await request(path);
     if (page.data.some((row) => row.id === build)) return true;
@@ -112,7 +114,7 @@ async function assigned() {
     const next = new URL(page.links.next);
     if (
       next.origin !== "https://api.appstoreconnect.apple.com" ||
-      next.pathname !== "/v1/betaGroups/" + group + "/builds"
+      next.pathname !== "/v1/betaGroups/" + groupId + "/builds"
     )
       throw Error("Unexpected Apple pagination URL");
     path = next.pathname.slice(4) + next.search;
@@ -148,3 +150,38 @@ console.log(
   "with state",
   detail.data.attributes[stateField],
 );
+
+// Never distribute to external testers automatically. Verify their separate group.
+const clientName = "Posnic POS Client Testing";
+const clients = await request(
+  "betaGroups?" +
+    new URLSearchParams({
+      "filter[app]": app,
+      "filter[name]": clientName,
+      limit: "200",
+    }),
+);
+const external = clients.data.filter(
+  (g) =>
+    g.attributes.name === clientName && g.attributes.isInternalGroup === false,
+);
+const linked = external.length === 1 && (await assigned(external[0].id));
+const state = detail.data.attributes.externalBuildState;
+const ready = linked && state === "IN_BETA_TESTING";
+const summary = [
+  "### TestFlight build " + number,
+  "- " + pilot + " � " + detail.data.attributes[stateField],
+  "- " + clientName + " � " + (linked ? "assigned" : "assignment unverified"),
+  "- External status � " + state,
+  ready
+    ? "Available to the client group. Installation is unconfirmed."
+    : "Do not request a client update. Check external group assignment and Beta App Review.",
+].join("\n");
+console.log(summary);
+if (process.env.GITHUB_STEP_SUMMARY)
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+if (!ready) {
+  const warning = "Build " + number + " is not verified for client testing.";
+  if (process.env.REQUIRE_CLIENT === "true") throw Error(warning);
+  console.warn("::warning::" + warning);
+}

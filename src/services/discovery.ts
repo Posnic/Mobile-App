@@ -34,6 +34,7 @@ export async function discoverServers(
           const response = await fetcher(address + "/runtime-info", {
             signal: controller.signal,
             redirect: "error",
+            credentials: "omit",
             headers: { Accept: "application/json" },
           });
           if (response.ok) {
@@ -41,7 +42,8 @@ export async function discoverServers(
             if (
               ["community", "cloud"].includes(data?.edition) &&
               typeof data?.apiSchema === "number" &&
-              typeof data?.syncProtocol === "number" &&
+              (typeof data?.syncProtocol === "number" ||
+                data.features?.mobilePosV1 === true) &&
               !signal.aborted
             ) {
               let name =

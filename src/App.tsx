@@ -1,3 +1,14 @@
+import {
+  decision,
+  nearby,
+  rememberVisit,
+  visitFor,
+  type Visit,
+} from "./services/travel";
+import {
+  describeConnection,
+  isUnreachable,
+} from "./services/connectionFailure";
 import { cloudAuthorization } from "./services/cloudGrant";
 import type { CatalogueResult } from "./data/catalogueQuery";
 import React, {
@@ -222,6 +233,9 @@ function Till() {
     };
   }, [scans]);
   const [wifiRequested, setWifiRequested] = useState(false);
+  const [arrival, setArrival] = useState<Visit[]>([]);
+  const [travelIntent, setTravelIntent] = useState<Visit>();
+  const [branchRequested, setBranchRequested] = useState(false);
   const [internetRequested, setInternetRequested] = useState(false);
   const [internetOfferDismissed, setInternetOfferDismissed] = useState(false);
   const [hasCloudConnection, setHasCloudConnection] = useState(false);
@@ -568,17 +582,29 @@ function Till() {
   useEffect(() => {
     let active = true;
     void vault.account().then((account) => {
-      if (active) setHasCloudConnection(!!account?.cloudAuthorization);
+      if (active)
+        setHasCloudConnection(
+          !!account?.cloudAuthorization ||
+            !!account?.travel?.visits.some(
+              (v) =>
+                v.cloud &&
+                v.branchId === shop?.branchId &&
+                v.staffId === shop.staffId &&
+                v.shopId === shop.id,
+            ),
+        );
     });
     return () => {
       active = false;
     };
-  }, [shop?.baseUrl, locked]);
+  }, [shop?.baseUrl, shop?.branchId, shop?.staffId, shop?.id, locked]);
   useEffect(() => {
     if (!connectionError) setInternetOfferDismissed(false);
   }, [connectionError]);
   useEffect(() => {
     if (screen !== "serverSettings") {
+      setBranchRequested(false);
+      setTravelIntent(undefined);
       setInternetRequested(false);
       setWifiRequested(false);
     }
@@ -594,14 +620,17 @@ function Till() {
         choosingConnection ||
         syncLock.current
       )
-        return;
+        return "reconnecting";
       syncLock.current = true;
       setSyncing(true);
       try {
         await worker.run(force);
         setConnectionError(worker.lastError || "");
+        return worker.lastError || "";
       } catch (e) {
-        setConnectionError(e instanceof Error ? e.message : "networkError");
+        const reason = e instanceof Error ? e.message : "networkError";
+        setConnectionError(reason);
+        return reason;
       } finally {
         // A failed catalogue refresh must not hide orders already acknowledged.
         try {
@@ -726,6 +755,130 @@ function Till() {
     };
   }, [worker, repo, locked, confirmSignOut, syncNow]);
   useEffect(() => () => discovery.current?.abort(), []);
+  const idleTravel =
+    screen === "sell" &&
+    !busy &&
+    !locked &&
+    !confirmSignOut &&
+    !amount &&
+    !query &&
+    !code &&
+    !note &&
+    !focusedField;
+  // The old address is now answering for a different, verified till.
+  // Keep the original branch offline until a switch actually completes.
+  const verifiedArrival =
+    idleTravel && arrival.length > 0 && connectionError === "tillUnknown";
+  const travelIdle = useRef(false);
+  travelIdle.current = idleTravel;
+  const dismissed = useRef("");
+  const manualChoice = useRef(false);
+  useEffect(() => {
+    const subscription = Network.addNetworkStateListener(() => {
+      manualChoice.current = false;
+    });
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") manualChoice.current = false;
+    });
+    return () => {
+      subscription.remove();
+      foreground.remove();
+    };
+  }, []);
+  function startVisit(v: Visit) {
+    if (actionLock.current || scanWriting.current) return;
+    setTravelIntent(v);
+    setArrival([]);
+    go("serverSettings");
+  }
+  useEffect(() => {
+    setArrival([]);
+    if (!idleTravel || !shop || shop.mode !== "live" || !repo) return;
+    let active = true,
+      ctrl = new AbortController();
+    async function check() {
+      ctrl.abort();
+      ctrl = new AbortController();
+      const signal = ctrl.signal;
+      setArrival([]);
+      try {
+        if (!shop || !repo || AppState.currentState !== "active") return;
+        const travel = (await vault.account())?.travel;
+        if (
+          !travel ||
+          travel.mode === "manual" ||
+          !travel.visits.some((v) => v.proof) ||
+          signal.aborted
+        )
+          return;
+        const ip = await wifiAddress();
+        const hits = await nearby(travel.visits, shop, ip, signal);
+        if (
+          !active ||
+          signal.aborted ||
+          !travelIdle.current ||
+          AppState.currentState !== "active"
+        )
+          return;
+        const key = hits
+          .map((h) => h.proof?.handle)
+          .sort()
+          .join(",");
+        if (!hits.length) {
+          dismissed.current = "";
+          return;
+        }
+        if (manualChoice.current || dismissed.current === key) return;
+        const next = decision(
+          travel.mode,
+          hits,
+          shop,
+          !actionLock.current && !scanWriting.current,
+        );
+        if (next === "stay") return;
+        try {
+          await repo.checkBranchSwitch();
+        } catch {
+          return;
+        }
+        if (
+          !active ||
+          signal.aborted ||
+          !travelIdle.current ||
+          actionLock.current ||
+          scanWriting.current ||
+          AppState.currentState !== "active"
+        )
+          return;
+        if (next === "auto") {
+          dismissed.current = key;
+          startVisit(hits[0]!);
+        } else setArrival(hits);
+      } catch {
+        /* Connectivity changes must not interrupt the selling screen. */
+      }
+    }
+    const timer = setTimeout(() => void check(), 600);
+    const listener = Network.addNetworkStateListener(() => void check());
+    const foreground = AppState.addEventListener("change", (v) => {
+      if (v === "active") void check();
+      else ctrl.abort();
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      ctrl.abort();
+      listener.remove();
+      foreground.remove();
+    };
+  }, [
+    idleTravel,
+    repo,
+    shop?.baseUrl,
+    shop?.branchId,
+    shop?.staffId,
+    shop?.id,
+  ]);
 
   function acceptServer(value: string) {
     const details = parseServerInput(value);
@@ -1465,7 +1618,19 @@ function Till() {
                             grant.baseUrl,
                           ).connect("", "", grant.code, true, grant.verifier);
                           await repo.pair(data.shop, data.items);
+                          const initial = {
+                            token: data.token,
+                            username: data.shop.staffName,
+                            password: "",
+                            server: grant.baseUrl,
+                            cloudAuthorization: cloudAuthorization(grant),
+                          };
                           await vault.remember({
+                            travel: rememberVisit(
+                              undefined,
+                              data.shop,
+                              visitFor(data.shop, initial),
+                            ),
                             token: data.token,
                             username: data.shop.staffName,
                             password: "",
@@ -1719,8 +1884,25 @@ function Till() {
                               details.code ||
                                 (pairing ? pairCode.trim() : undefined),
                             );
+                            const proof = await new PosnicApi(
+                              details.address,
+                            ).registerTill(data.shop, data.token);
+                            const first = {
+                              server: details.address,
+                              username: pairing
+                                ? data.shop.staffName
+                                : username,
+                              password: "",
+                              token: data.token,
+                            };
                             await repo.pair(data.shop, data.items);
                             await vault.remember({
+                              proof,
+                              travel: rememberVisit(
+                                undefined,
+                                data.shop,
+                                visitFor(data.shop, first, proof),
+                              ),
                               token: data.token,
                               username: pairing
                                 ? data.shop.staffName
@@ -1884,6 +2066,11 @@ function Till() {
     )
       return (
         <Inventory
+          connectionError={connectionError}
+          reconnect={() => {
+            setInternetRequested(isLocalServer(shop.baseUrl!));
+            go("serverSettings");
+          }}
           repo={repo}
           shop={shop}
           t={t}
@@ -1894,6 +2081,16 @@ function Till() {
     if (screen === "item" && shop.mode === "live")
       return (
         <NewProduct
+          key={JSON.stringify([
+            shop.baseUrl,
+            shop.id,
+            shop.branchId,
+            shop.staffId,
+          ])}
+          reconnect={async () => {
+            const reason = await syncNow();
+            if (reason) throw Error(reason);
+          }}
           repo={repo}
           shop={shop}
           t={t}
@@ -1935,10 +2132,40 @@ function Till() {
           dimensions.width > 700 ? 4 : dimensions.width > 520 ? 3 : 2;
         return (
           <>
+            {!!arrival.length && idleTravel && (
+              <View style={styles.setupCard}>
+                {heading(
+                  t(arrival.length > 1 ? "chooseServer" : "trustedTill"),
+                )}
+                {help(t("currentBranch") + " · " + shop.branchName)}
+                {arrival.map((v) => (
+                  <React.Fragment key={v.proof!.handle}>
+                    {button(
+                      t("switchBranch") +
+                        " · " +
+                        v.name +
+                        " · " +
+                        v.branchId.slice(-6).toUpperCase() +
+                        " · " +
+                        new URL(v.server).host,
+                      () => startVisit(v),
+                      true,
+                    )}
+                  </React.Fragment>
+                ))}
+                {button(t("stayBranch"), () => {
+                  dismissed.current = arrival
+                    .map((h) => h.proof?.handle)
+                    .sort()
+                    .join(",");
+                  setArrival([]);
+                })}
+              </View>
+            )}
             {shop.mode === "live" &&
               shop.baseUrl &&
               isLocalServer(shop.baseUrl) &&
-              connectionError === "networkError" &&
+              isUnreachable(connectionError) &&
               hasCloudConnection &&
               !internetOfferDismissed && (
                 <View style={styles.setupCard}>
@@ -3118,6 +3345,8 @@ function Till() {
             shop={shop}
             repo={repo}
             t={t}
+            travelIntent={travelIntent}
+            branches={branchRequested}
             internet={internetRequested}
             wifi={wifiRequested}
             colors={palette}
@@ -3125,7 +3354,15 @@ function Till() {
               setInternetRequested(false);
               go("sell");
             }}
-            apply={async (data, loginName, signal, authorization) => {
+            apply={async (
+              data,
+              loginName,
+              signal,
+              authorization,
+              approvedBranch,
+              existingProof,
+              parkBaskets,
+            ) => {
               if (actionLock.current) throw Error("signOutSyncing");
               actionLock.current = true;
               let ownsSync = false;
@@ -3142,7 +3379,51 @@ function Till() {
                 syncLock.current = true;
                 ownsSync = true;
                 const previous = await vault.account();
-                await vault.rememberConnection({
+                const branchChanged = shop.branchId !== data.shop.branchId;
+                const local = isLocalServer(data.shop.baseUrl!);
+                const proof =
+                  existingProof ??
+                  previous?.travel?.visits.find(
+                    (v) =>
+                      v.token === data.token &&
+                      v.branchId === data.shop.branchId &&
+                      v.server === data.shop.baseUrl,
+                  )?.proof ??
+                  (local
+                    ? await new PosnicApi(data.shop.baseUrl!).registerTill(
+                        data.shop,
+                        data.token,
+                      )
+                    : undefined);
+                if (signal.aborted) throw Error("authorizationCancelled");
+                const currentAccount = {
+                  token: data.token,
+                  username: loginName,
+                  password: "",
+                  server: data.shop.baseUrl!,
+                  cloudAuthorization:
+                    authorization ??
+                    (!branchChanged ? previous?.cloudAuthorization : undefined),
+                };
+                const visit = visitFor(data.shop, currentAccount, proof);
+                const travel = rememberVisit(
+                  previous?.travel,
+                  data.shop,
+                  visit,
+                );
+
+                if (
+                  branchChanged &&
+                  ((!authorization && !proof) ||
+                    approvedBranch !== data.shop.branchId)
+                )
+                  throw Error("connectionWrongShop");
+                const saveAccount = branchChanged
+                  ? vault.remember.bind(vault)
+                  : vault.rememberConnection.bind(vault);
+                await saveAccount({
+                  proof,
+                  travel,
                   token: data.token,
                   username: loginName,
                   password: "",
@@ -3152,11 +3433,44 @@ function Till() {
                     : {}),
                 });
                 try {
-                  await repo.switchConnection(data.shop, data.items);
+                  await repo.switchConnection(
+                    data.shop,
+                    data.items,
+                    approvedBranch,
+                    proof ? data.shop.baseUrl : undefined,
+                    parkBaskets,
+                  );
                 } catch (error) {
                   if (previous) await vault.remember(previous);
                   else await vault.clear();
                   throw error;
+                }
+                if (branchChanged || shop.baseUrl !== data.shop.baseUrl) {
+                  setLastSale(null);
+                  setServerReceipts([]);
+                  setServerReceipt(null);
+                  setServerCursor(null);
+                  setServerQuery("");
+                  setReceiptQuery("");
+                  setSearchedQuery("");
+                  setServerSearched(false);
+                  setAmount("");
+                  setNote("");
+                  setName("");
+                  setPhone("");
+                  setItemPrice("");
+                  setItemCode("");
+                  setCode("");
+                  setCash("");
+                  setAccountId(undefined);
+                  setReference("");
+                  setChecked(false);
+                  setCatalogueView(null);
+                  setFavouritesOnly(false);
+                  setItemPage(0);
+                  setQuantityItem(null);
+                  setQuantityLine(null);
+                  itemQueue.current = [];
                 }
                 setServer(data.shop.baseUrl!);
                 setUsername(loginName);
@@ -3167,6 +3481,9 @@ function Till() {
                 await refresh();
                 setInternetRequested(false);
                 go("sell");
+                manualChoice.current = !travelIntent;
+                if (parkBaskets) setNotice("keepBaskets");
+                else if (travelIntent) setNotice("travelConnected");
               } finally {
                 if (ownsSync) syncLock.current = false;
                 actionLock.current = false;
@@ -3229,7 +3546,8 @@ function Till() {
             )}
             {help(t("offlineReady"))}
             {help(t("wifiFirst"))}
-            {connectionError && message(t(connectionError))}
+            {connectionError &&
+              message(describeConnection(t, connectionError, shop.baseUrl))}
             {button(
               t(syncing ? "reconnecting" : "syncNow"),
               () => void syncNow(true),
@@ -3760,14 +4078,56 @@ function Till() {
           <View style={styles.header}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Brand dark={dark} />
-              <Text style={styles.small} numberOfLines={1}>
-                {shop
-                  ? shop.name +
-                    (shop.branchName !== shop.name
-                      ? " · " + shop.branchName
-                      : "")
-                  : t("connect")}
-              </Text>
+              {shop?.mode === "live" &&
+              !locked &&
+              (screen === "sell" || screen === "quick") ? (
+                <Pressable
+                  testID="branch-picker"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    t("switchBranch") + " · " + shop.branchName
+                  }
+                  hitSlop={6}
+                  onPress={() => {
+                    setBranchRequested(true);
+                    go("serverSettings");
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    gap: 4,
+                    alignItems: "center",
+                    minHeight: 32,
+                  }}
+                >
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.small,
+                      {
+                        color: palette.accent,
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      },
+                    ]}
+                  >
+                    {shop.branchName || shop.name}
+                  </Text>
+                  <Feather
+                    name="chevron-down"
+                    size={16}
+                    color={palette.accent}
+                  />
+                </Pressable>
+              ) : (
+                <Text style={styles.small} numberOfLines={1}>
+                  {shop
+                    ? shop.name +
+                      (shop.branchName !== shop.name
+                        ? " · " + shop.branchName
+                        : "")
+                    : t("connect")}
+                </Text>
+              )}
             </View>
             {!shop && iconButton("globe", t("language"), () => go("language"))}
             {shop?.mode === "live" && !locked && (
@@ -3854,7 +4214,7 @@ function Till() {
                     shop.mode === "training"
                       ? "training"
                       : connectionError
-                        ? connectionError === "networkError"
+                        ? verifiedArrival || isUnreachable(connectionError)
                           ? "offlineWorking"
                           : "review"
                         : state?.outbox.length
@@ -3866,18 +4226,48 @@ function Till() {
             )}
           </View>
           {shop?.mode === "live" &&
-            (connectionError || !!state?.outbox.length) && (
+            (connectionError ||
+              (!!state?.outbox.length &&
+                screen !== "item" &&
+                screen !== "inventory")) && (
               <View style={styles.message} accessibilityLiveRegion="polite">
                 <Text style={styles.small}>
-                  {connectionError ? t(connectionError) + " · " : ""}
-                  {connectionError === "networkError" &&
+                  {verifiedArrival
+                    ? t("currentBranch") +
+                      " · " +
+                      shop.branchName +
+                      " · " +
+                      t("offlineWorking")
+                    : connectionError
+                      ? describeConnection(
+                          t,
+                          connectionError === "grantExpired" &&
+                            screen === "item"
+                            ? "itemAccessExpired"
+                            : connectionError,
+                          shop.baseUrl,
+                        )
+                      : ""}
+                  {isUnreachable(connectionError) &&
                   shop.baseUrl &&
-                  isLocalServer(shop.baseUrl) &&
-                  !shop.connection?.remote
-                    ? t("wifiRequired") + " · "
+                  isLocalServer(shop.baseUrl)
+                    ? " · " + t("localAddressHelp")
                     : ""}
-                  {state?.outbox.filter((e) => e.state === "pending").length}{" "}
-                  {t("waitingToSend")} · {t("keepSelling")}
+                  {screen === "inventory" && isUnreachable(connectionError)
+                    ? " · " + t("inventoryOnlineConfirm")
+                    : ""}
+                  {screen !== "item" &&
+                    screen !== "inventory" &&
+                    !!state?.outbox.length && (
+                      <>
+                        {connectionError ? " · " : ""}
+                        {
+                          state.outbox.filter((e) => e.state === "pending")
+                            .length
+                        }{" "}
+                        {t("waitingToSend")} · {t("keepSelling")}
+                      </>
+                    )}
                 </Text>
               </View>
             )}

@@ -30,11 +30,15 @@ const shop = {
 };
 const local = "http://192.168.50.4:5555/api";
 const cloud = "https://same-shop.posnic.io/api";
-async function mock(page: Page, itemWrite = false) {
+async function mock(page: Page, itemWrite = false, trust = false) {
   const logins: string[] = [];
   for (const base of [local, cloud])
     await page.route(base + "/**", async (route) => {
       const path = route.request().url().slice(base.length);
+      if (trust && path.endsWith("/till-trust"))
+        return route.fulfill({ json: trustRecord("main") });
+      if (trust && path.includes("/till-proof?"))
+        return signProof(route, "main");
       const token = base === local ? "local-token" : "cloud-token";
       if (path.includes("bootstrap"))
         expect(route.request().headers().authorization).toBe("Bearer " + token);
@@ -50,6 +54,7 @@ async function mock(page: Page, itemWrite = false) {
             ? {
                 shop: {
                   ...shop,
+                  capabilities: { ...shop.capabilities, tillProof: trust },
                   permissions: { ...shop.permissions, itemWrite },
                 },
                 items: [],
@@ -462,4 +467,334 @@ test("header route switch interrupts a pending manual connection without leaving
   await expect(
     page.getByRole("textbox", { name: "Search items", exact: true }),
   ).toBeVisible();
+});
+
+test("Wi-Fi recovery exposes the till address and QR without a false empty result", async ({
+  page,
+}) => {
+  await mock(page);
+  await openConnections(page);
+  const panel = page.getByTestId("connection-panel");
+  await panel.getByRole("button", { name: "Shop Wi-Fi", exact: true }).click();
+  await expect(
+    panel.getByRole("button", { name: "Scan shop QR" }),
+  ).toBeVisible();
+  await expect(panel.getByText(/No till found/)).toHaveCount(0);
+  await panel
+    .getByRole("button", { name: "Server address", exact: true })
+    .click();
+  await expect(
+    panel.getByRole("textbox", { name: "Server address" }),
+  ).toBeVisible();
+});
+
+test("switch branches on one cloud server with fresh approval and the same staff", async ({
+  page,
+}, info) => {
+  const branches = [
+    {
+      id: "a".repeat(24),
+      name: "Market Hardware",
+      location: "Central",
+    },
+    {
+      id: "b".repeat(24),
+      name: "Market Hardware East",
+      location: "East",
+    },
+    {
+      id: "c".repeat(24),
+      name: "Market Hardware West",
+      location: "West",
+    },
+  ];
+  let approvals = 0;
+  let current = branches[0]!,
+    requested = "",
+    wrong = false;
+  await mock(page);
+  await page.route("https://www.posnic.com/api/mobile/**", async (route) => {
+    const path = route.request().url();
+    const body = route.request().postDataJSON();
+    if (path.endsWith("/requests")) {
+      approvals++;
+      requested = body.requestedBranch;
+      return route.fulfill({
+        json: {
+          request: "a".repeat(43),
+          expiresIn: 120,
+          authorizationUrl: "https://www.posnic.com/api/mobile/authorize",
+        },
+      });
+    }
+    if (path.endsWith("/connections"))
+      return route.fulfill({
+        json: {
+          branches,
+          branchId: current.id,
+          staffId: shop.staffId,
+          baseUrl: cloud,
+        },
+      });
+    if (requested && !wrong)
+      current = branches.find((b) => b.id === requested)!;
+    return route.fulfill({
+      json: {
+        branchId: current.id,
+        staffId: shop.staffId,
+        code: "ABCDEF123456",
+        baseUrl: cloud,
+        connectionToken: "v".repeat(43),
+      },
+    });
+  });
+  await page.route(cloud + "/**", async (route) => {
+    const path = route.request().url();
+    const bearer = route.request().headers().authorization;
+    const active =
+      branches.find((b) => bearer === "Bearer token-" + b.id) ?? current;
+    await route.fulfill({
+      json: path.includes("bootstrap")
+        ? {
+            shop: {
+              ...shop,
+              branchName: active.name,
+              name: active.name,
+              staffName: "Shop manager",
+              branchId: active.id,
+            },
+            items: [],
+          }
+        : path.includes("runtime-info")
+          ? { edition: "cloud", apiSchema: 1, features: { mobilePosV1: true } }
+          : { token: "token-" + current.id },
+    });
+  });
+  const picker = page.getByTestId("branch-picker");
+  await picker.click();
+  await page
+    .getByRole("button", { name: "Choose a branch", exact: true })
+    .click();
+  await expect(picker).toContainText(current.name);
+  await picker.click();
+  await page
+    .getByRole("radio", { name: "Market Hardware East, East", exact: true })
+    .click();
+  await page.screenshot({ path: info.outputPath("branch-picker.png") });
+  const confirm = page.getByRole("button", {
+    name: "Switch branch",
+    exact: true,
+  });
+  wrong = true;
+  await confirm.click();
+  await expect(page.getByText(/This connection belongs/)).toBeVisible();
+  wrong = false;
+  await confirm.click();
+  await expect(picker).toContainText(branches[1]!.name);
+  expect(requested).toBe(branches[1]!.id);
+  await picker.click();
+  await expect(
+    page.getByRole("radio", { name: "Market Hardware, Central", exact: true }),
+  ).toBeVisible();
+  const before = approvals;
+  await page
+    .getByRole("radio", { name: "Market Hardware, Central", exact: true })
+    .click();
+  await confirm.click();
+  await expect(picker).toContainText(/^.*Market Hardware(?! East)/);
+  expect(approvals).toBe(before);
+});
+
+function trustRecord(branchId: string) {
+  return {
+    shopId: shop.id,
+    branchId,
+    staffId: shop.staffId,
+    handle: (branchId === "main" ? "a" : "b").repeat(32),
+    secret: "e".repeat(64),
+    expires: new Date(Date.now() + 86400000).toISOString(),
+  };
+}
+function signProof(route: import("@playwright/test").Route, branch: string) {
+  const params = new URL(route.request().url()).searchParams;
+  const record = trustRecord(branch);
+  expect(route.request().headers().authorization).toBeUndefined();
+  if (record.handle !== params.get("handle"))
+    return route.fulfill({ status: 404, json: {} });
+  return route.fulfill({
+    json: {
+      status: "active",
+      proof: createHmac("sha256", Buffer.from(record.secret, "hex"))
+        .update(
+          [
+            "posnic-till-v1",
+            record.handle,
+            params.get("nonce"),
+            shop.id,
+            branch,
+            shop.staffId,
+            "active",
+          ].join(":"),
+        )
+        .digest("hex"),
+    },
+  });
+}
+for (const travel of [false, true])
+  test(
+    travel
+      ? "a verified arrival asks first and auto-switches only after opting in"
+      : "same address at two tills requires proof before returning to the first branch",
+    async ({ page }, info) => {
+      if (travel) {
+        await page.route("**/_expo/static/js/web/*.js", async (route) => {
+          const response = await route.fetch();
+          const source = await response.text();
+          const adapter = 'throw new Error("wifiNativeOnly")';
+          expect(source.split(adapter)).toHaveLength(2);
+          await route.fulfill({
+            response,
+            body: source.replace(adapter, 'return "192.168.50.9"'),
+          });
+        });
+      }
+      const logins = await mock(page, false, true);
+      let branch = "second";
+      let pairs = 0;
+      const picker = page.getByTestId("branch-picker");
+      const click = (name: string) =>
+        page.getByRole("button", { name, exact: true }).click();
+      await picker.click();
+      await click("Pair another till");
+      await click("Server address");
+      await page.route(local + "/**", async (route) => {
+        const path = route.request().url();
+        if (path.includes("/till-proof?")) return signProof(route, branch);
+        if (path.endsWith("/till-trust"))
+          return route.fulfill({ json: trustRecord(branch) });
+        if (path.endsWith("/pair")) {
+          pairs++;
+          return route.fulfill({ json: { token: "second-token" } });
+        }
+        if (path.includes("bootstrap")) {
+          expect(route.request().headers().authorization).toBe(
+            branch === "main" ? "Bearer local-token" : "Bearer second-token",
+          );
+          return route.fulfill({
+            json: {
+              shop: {
+                ...shop,
+                branchId: branch,
+                branchName: branch === "main" ? "Main" : "South",
+                capabilities: { ...shop.capabilities, tillProof: true },
+              },
+              items: [],
+            },
+          });
+        }
+        return route.fallback();
+      });
+      await page.getByRole("textbox", { name: "Server address" }).fill(local);
+      await click("Next");
+      await page
+        .getByRole("textbox", { name: "Pairing code" })
+        .fill("ABCDEF123456");
+      await click("Pair device");
+      const waitForSync = () =>
+        page.waitForResponse(
+          (r) => r.url().startsWith(local + "/mobile/v1/bootstrap") && r.ok(),
+          { timeout: 5000 },
+        );
+      await expect(
+        page.getByRole("button", { name: "Switch branch", exact: true }),
+      ).toBeVisible();
+      const firstSync = waitForSync();
+      await click("Switch branch");
+      await expect(picker).toContainText("South");
+      await firstSync;
+      if (travel) {
+        async function foreground() {
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event("visibilitychange")),
+          );
+        }
+        // Simulate travel after sync has settled. The mock replaces the server
+        // behind the same URL, including for requests already in flight.
+        branch = "main";
+        await foreground();
+        await expect(page.getByText("Verified till nearby")).toBeVisible();
+        await expect(page.getByText(/Till not recognised/)).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath("arrival.png") });
+        await page.getByRole("button", { name: /Switch branch.*Main/ }).click();
+        await expect(picker).toContainText("Main");
+        await picker.click();
+        await click("Branch switching");
+        await click("Automatic when idle");
+        await page.screenshot({ path: info.outputPath("preferences.png") });
+        const nextSync = waitForSync();
+        await click("Back");
+        await expect(picker).toContainText("Main");
+        await nextSync;
+        branch = "second";
+        await foreground();
+        await expect(picker).toContainText("South");
+      } else {
+        await picker.click();
+        const restore = page.getByRole("button", { name: /Main.*192.168/ });
+        await restore.click();
+        await expect(page.getByText(/Till not recognised/)).toBeVisible();
+        branch = "main";
+        await restore.click();
+        await expect(picker).toContainText("Main");
+      }
+      expect(pairs).toBe(1);
+      expect(logins).toHaveLength(1);
+    },
+  );
+
+test("switch to Internet without deleting a basket and return to the original till", async ({
+  page,
+}, info) => {
+  await page.route("https://www.posnic.com/api/mobile/**", async (route) => {
+    const path = route.request().url();
+    await route.fulfill({
+      json: path.endsWith("/requests")
+        ? {
+            request: "a".repeat(43),
+            expiresIn: 120,
+            authorizationUrl: "https://www.posnic.com/api/mobile/authorize",
+          }
+        : { baseUrl: cloud, code: "ABCDEF123456" },
+    });
+  });
+  await mock(page);
+
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  await click("1");
+  await click("5");
+  await click("0");
+  await click("Add item");
+  await page.getByTestId("route-internet").click();
+  const save = page.getByRole("button", {
+    name: /Save baskets and switch.*Internet/,
+  });
+  await expect(save).toBeVisible();
+  await page.screenshot({ path: info.outputPath("baskets.png") });
+  await click("Cancel");
+  await expect(page.getByText(/150/).first()).toBeVisible();
+  await page.getByTestId("route-internet").click();
+  await save.click();
+  await expect(page.getByTestId("route-internet")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText(/150/)).toHaveCount(0);
+  await page.getByTestId("route-wifi").click();
+  await expect(page.getByTestId("route-wifi")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText(/150/).first()).toBeVisible();
 });
