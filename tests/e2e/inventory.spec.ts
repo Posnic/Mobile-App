@@ -464,49 +464,55 @@ test("availability review hides selected duplicate and restores with server conf
   expect(products[1]!.availableForSale).toBe(true);
 });
 
-test("stock count shows offline recovery instead of false empty stock and retries safely", async ({
-  page,
-}, info) => {
-  let online = false,
-    writes = 0;
-  await page.route("http://192.168.50.4:5555/api/**", async (route) => {
-    const url = route.request().url();
-    if (url.includes("inventory/") && route.request().method() !== "GET")
-      writes++;
-    if (url.includes("inventory/catalogue") && !online)
-      return route.abort("failed");
-    await route.fulfill({
-      json: url.includes("runtime-info")
-        ? {
-            edition: "community",
-            apiSchema: 1,
-            features: { mobilePosV1: true },
-          }
-        : url.includes("bootstrap")
-          ? { shop, items: [product] }
-          : url.includes("inventory/catalogue")
-            ? {
-                shopId: shop.id,
-                branchId: shop.branchId,
-                staffId: shop.staffId,
-                asOf: new Date().toISOString(),
-                permissions: { read: true, write: true, approvalActions: [] },
-                rows: [product],
-                next: null,
-              }
-            : { token: "test-token" },
+for (const silent of [false, true])
+  test(`stock count shows offline recovery instead of false empty stock and retries safely (${silent ? "silent till" : "network error"})`, async ({
+    page,
+  }, info) => {
+    let online = false,
+      writes = 0;
+    await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+      const url = route.request().url();
+      if (url.includes("inventory/") && route.request().method() !== "GET")
+        writes++;
+      if (url.includes("inventory/catalogue") && !online)
+        // Leave the request unanswered to exercise the actual fetch deadline.
+        return silent ? undefined : route.abort("failed");
+      await route.fulfill({
+        json: url.includes("runtime-info")
+          ? {
+              edition: "community",
+              apiSchema: 1,
+              features: { mobilePosV1: true },
+            }
+          : url.includes("bootstrap")
+            ? { shop, items: [product] }
+            : url.includes("inventory/catalogue")
+              ? {
+                  shopId: shop.id,
+                  branchId: shop.branchId,
+                  staffId: shop.staffId,
+                  asOf: new Date().toISOString(),
+                  permissions: { read: true, write: true, approvalActions: [] },
+                  rows: [product],
+                  next: null,
+                }
+              : { token: "test-token" },
+      });
     });
+    await login(page);
+    await page
+      .getByRole("button", { name: "Count stock", exact: true })
+      .click();
+    await expect(page.getByText(/No matching stock downloaded/)).toBeVisible({
+      timeout: 8000,
+    });
+    await expect(page.getByText("No items", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Internet", exact: true }),
+    ).toBeEnabled();
+    await page.screenshot({ path: info.outputPath("recovery.png") });
+    online = true;
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+    expect(writes).toBe(0);
   });
-  await login(page);
-  await page.getByRole("button", { name: "Count stock", exact: true }).click();
-  await expect(page.getByText(/No matching stock downloaded/)).toBeVisible();
-  await expect(page.getByText("No items", { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Internet", exact: true }),
-  ).toBeEnabled();
-  await page.screenshot({ path: info.outputPath("recovery.png") });
-  online = true;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText(product.name, { exact: true })).toBeVisible();
-  expect(writes).toBe(0);
-});

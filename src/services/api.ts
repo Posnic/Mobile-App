@@ -29,6 +29,10 @@ export class PosnicApi {
     token?: string | null,
     method?: "PUT" | "PATCH" | "DELETE",
   ): Promise<unknown> {
+    // Public probes and sign-in omit this argument. A null credential means
+    // the saved session is missing. Never send that request anonymously or
+    // treat a local sign-in prompt as a server revocation of offline access.
+    if (token === null || token === "") throw Error("serverSignIn");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {

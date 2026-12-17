@@ -2283,9 +2283,12 @@ function Till() {
                       </Pressable>
                     ))}
                   </ScrollView>
-                  {iconButton("refresh-cw", t("refresh"), () => {
-                    if (!busy) void refreshList();
-                  })}
+                  {iconButton(
+                    "refresh-cw",
+                    t("refresh"),
+                    () => void refreshList(),
+                    syncing || refreshingList,
+                  )}
                 </View>
                 <FlatList
                   scrollsToTop={false}
