@@ -60,7 +60,7 @@ export class InventoryApi {
   }
   private async request(path: string, body?: unknown) {
     const token = await credentials.get(this.shop.baseUrl!);
-    if (!token) throw Error("signInFailed");
+    if (!token) throw Error("serverSignIn");
     return (path.startsWith("catalogue?") ? this.reader : this.api).request(
       "/mobile/v1/inventory/" + path,
       body === undefined

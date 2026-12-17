@@ -1,48 +1,33 @@
+import { trainingItems } from "../../src/data/training";
+import { signInToTestTill } from "./testTill";
 import { test, expect } from "@playwright/test";
 
 for (const destination of ["local", "cloud"] as const) {
   test(`${destination} reconnection remains available during an unreachable server retry`, async ({
     page,
   }) => {
-    await page.goto("/");
-    await page.getByTestId("start-training").click();
-    await expect(page.getByTestId("item-coffee")).toBeVisible();
-    await page.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve) => {
-        const r = indexedDB.open("posnic-preview");
-        r.onsuccess = () => resolve(r.result);
-      });
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("records", "readwrite");
-        const store = tx.objectStore("records");
-        const r = store.get("shop");
-        r.onsuccess = () =>
-          store.put(
-            {
-              ...r.result,
-              mode: "live",
-              capabilities: { ...r.result.capabilities, saleSync: true },
-              baseUrl: "http://127.0.0.1:5999/api",
-            },
-            "shop",
-          );
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    });
     let requests = 0;
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("http://127.0.0.1:5999/api/**", async (route) => {
-      requests++;
-      await held;
-      await route.abort();
-    });
     await page.clock.install();
-    await page.reload();
+    let offline = false;
+    await signInToTestTill(
+      page,
+      async () => {
+        if (!offline) return trainingItems;
+        requests++;
+        await held;
+        return null;
+      },
+      destination === "local"
+        ? "http://192.168.50.4:5555/api"
+        : "https://same-shop.posnic.io/api",
+    );
+    await expect(page.getByTestId("item-coffee")).toBeVisible();
+    offline = true;
+    await page.clock.fastForward(30000);
     await expect.poll(() => requests).toBe(1);
     await page.getByRole("tab", { name: "More", exact: true }).click();
     await page.getByText("Connection & sync", { exact: true }).last().click();
