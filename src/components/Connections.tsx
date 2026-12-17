@@ -24,7 +24,8 @@ import {
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView } from "expo-camera";
+import { useScanPermission } from "../platform/useScanPermission";
 import type { Shop } from "../domain/types";
 import type { Repository } from "../data/repository";
 import { PosnicApi, ApiError } from "../services/api";
@@ -127,7 +128,7 @@ export function Connections({
   const [authorization, setAuthorization] = useState<CloudAuthorization>();
   const attempted = useRef("");
   const autoStarted = useRef(false);
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission] = useScanPermission();
   const operation = useRef<AbortController | null>(null),
     alive = useRef(true),
     scanLock = useRef(false);

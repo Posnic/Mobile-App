@@ -65,16 +65,22 @@ async function initialize(): Promise<Storage> {
       return new Promise((resolve, reject) => {
         const result = catalogueCollector(query);
         const tx = db.transaction("records");
-        const request = tx
-          .objectStore("records")
-          .openCursor(IDBKeyRange.bound("item:", "item:\uffff"));
-        request.onsuccess = () => {
-          const cursor = request.result;
-          if (cursor) {
-            result.add(cursor.value);
-            cursor.continue();
-          }
-        };
+        // One callback per item makes large catalogues stall in WebKit.
+        // Read bounded pages in the same transaction, using real keys even
+        // when a record's id differs from its storage key.
+        const store = tx.objectStore("records");
+        const size = 256;
+        function read(lower: IDBValidKey, exclusive: boolean) {
+          const range = IDBKeyRange.bound(lower, "item:\uffff", exclusive);
+          const keys = store.getAllKeys(range, size);
+          const rows = store.getAll(range, size);
+          rows.onsuccess = () => {
+            for (const item of rows.result) result.add(item);
+            const last = keys.result[size - 1];
+            if (last !== undefined && last !== "item:\uffff") read(last, true);
+          };
+        }
+        read("item:", false);
         tx.oncomplete = () => resolve(result.finish());
         tx.onerror = () => reject(tx.error);
         tx.onabort = () => reject(tx.error ?? new Error("storageUnavailable"));

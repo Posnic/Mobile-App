@@ -14,7 +14,8 @@ import {
   StyleSheet,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView } from "expo-camera";
+import { useScanPermission } from "../platform/useScanPermission";
 import * as Picker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as Crypto from "expo-crypto";
@@ -126,7 +127,7 @@ export function NewProduct({
       "categories" | "suppliers" | "taxes" | "units" | null
     >(null),
     [query, setQuery] = useState("");
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission] = useScanPermission();
   const lock = useRef(false),
     alive = useRef(true);
   useEffect(() => {

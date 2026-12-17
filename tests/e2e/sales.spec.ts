@@ -135,14 +135,17 @@ test("startup failure shows a diagnostic and can retry without clearing data", a
   page,
 }) => {
   await page.addInitScript(() => {
-    const open = indexedDB.open.bind(indexedDB);
+    const open = IDBFactory.prototype.open;
     let first = true;
-    indexedDB.open = (...args: Parameters<IDBFactory["open"]>) => {
+    IDBFactory.prototype.open = function (
+      this: IDBFactory,
+      ...args: Parameters<IDBFactory["open"]>
+    ) {
       if (first) {
         first = false;
         throw new Error("simulated storage failure");
       }
-      return open(...args);
+      return open.apply(this, args);
     };
   });
   await page.goto("/");
@@ -268,6 +271,7 @@ test("locked till can sign out without a PIN when no sales or carts are pending"
     .getByRole("textbox", { name: "Confirm PIN", exact: true })
     .fill("4829");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("item-coffee")).toBeVisible({ timeout: 15000 });
   await page.getByRole("tab", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Lock now", exact: true }).click();
   await page
@@ -280,4 +284,40 @@ test("locked till can sign out without a PIN when no sales or carts are pending"
   await expect(
     page.getByRole("button", { name: "Unlock", exact: true }),
   ).toHaveCount(0);
+});
+test("unsupported camera permissions do not interrupt checkout or prompt on startup", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: {
+        query: async () => {
+          throw new DOMException(
+            "Camera query unavailable",
+            "NotSupportedError",
+          );
+        },
+      },
+    });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          document.documentElement.dataset.prompted = "yes";
+          throw new DOMException("Camera unavailable", "NotAllowedError");
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByTestId("item-coffee").click();
+  await expect(page.getByTestId("view-cart")).toContainText("35");
+  expect(
+    await page.evaluate(() => document.documentElement.dataset.prompted),
+  ).toBeUndefined();
+  expect(errors).toEqual([]);
 });

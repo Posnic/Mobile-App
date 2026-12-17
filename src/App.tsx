@@ -41,7 +41,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import Feather from "@expo/vector-icons/Feather";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView } from "expo-camera";
+import { useScanPermission } from "./platform/useScanPermission";
 import * as Crypto from "expo-crypto";
 import * as Localization from "expo-localization";
 import QRCode from "react-native-qrcode-svg";
@@ -297,7 +298,7 @@ function Till() {
   const lastSale =
     state?.sales.find((sale) => sale.id === selectedSale?.id) ?? selectedSale;
   useEffect(() => setConfirmReprint(false), [selectedSale?.id]);
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [cameraPermission, requestCameraPermission] = useScanPermission();
   const scannerHandled = useRef(false),
     actionLock = useRef(false);
   const locale = state?.settings.locale ?? "en";
