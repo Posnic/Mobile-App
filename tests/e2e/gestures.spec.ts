@@ -63,6 +63,7 @@ test("receipt history has bounded navigation and refresh keeps the active basket
 test("touch swipes change only receipt details and leave edge swipes alone", async ({
   page,
   context,
+  browserName,
 }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
@@ -73,10 +74,45 @@ test("touch swipes change only receipt details and leave edge swipes alone", asy
   const second = await page.getByTestId("receipt-number").innerText();
   await page.getByRole("tab", { name: "Receipts", exact: true }).click();
   await page.getByText(second, { exact: true }).click();
-  const client = await context.newCDPSession(page);
+  const client =
+    browserName === "chromium" ? await context.newCDPSession(page) : null;
   async function swipe(from: number, to: number) {
     const bounds = await page.getByTestId("receipt-number").boundingBox();
     const y = bounds!.y + bounds!.height / 2;
+    if (!client) {
+      await page.evaluate(
+        async ({ from, to, y }) => {
+          const target = document.elementFromPoint(from, y)!;
+          for (let i = 0; i <= 7; i++) {
+            await new Promise(requestAnimationFrame);
+            const x = from + ((to - from) * Math.min(i, 6)) / 6;
+            const touch = {
+              identifier: 1,
+              target,
+              clientX: x,
+              clientY: y,
+              pageX: x,
+              pageY: y,
+              screenX: x,
+              screenY: y,
+            };
+            const event = new Event(
+              i === 0 ? "touchstart" : i === 7 ? "touchend" : "touchmove",
+              { bubbles: true, cancelable: true },
+            );
+            const touches = i === 7 ? [] : [touch];
+            Object.assign(event, {
+              touches,
+              targetTouches: touches,
+              changedTouches: [touch],
+            });
+            target.dispatchEvent(event);
+          }
+        },
+        { from, to, y },
+      );
+      return;
+    }
     await client.send("Input.dispatchTouchEvent", {
       type: "touchStart",
       touchPoints: [{ x: from, y }],
