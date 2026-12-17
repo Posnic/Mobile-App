@@ -49,7 +49,12 @@ for (const favouritesOnly of [false, true])
       db.close();
     });
     await page.reload();
-    if (favouritesOnly) await page.getByTestId("favourites-filter").click();
+    if (favouritesOnly) {
+      await page.getByTestId("favourites-filter").click();
+      // The last product also exists in the original 46-card grid. Wait for
+      // the filtered grid before scrolling to its replacement.
+      await expect(page.locator('[data-testid^="item-"]')).toHaveCount(40);
+    }
     const item = page.getByTestId("item-scroll39");
     await item.scrollIntoViewIfNeeded();
     const scroller = page.getByTestId("screen-scroll");
