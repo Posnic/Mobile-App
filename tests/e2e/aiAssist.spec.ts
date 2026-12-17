@@ -1,5 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, chromium } from "@playwright/test";
 import { trainingShop } from "../../src/data/training";
+
+// Only fixture generation needs Chromium. The selected browser reads the PDF.
+async function samplePdf(html: string) {
+  const browser = await chromium.launch();
+  try {
+    const source = await browser.newPage();
+    await source.setContent(html);
+    return await source.pdf();
+  } finally {
+    await browser.close();
+  }
+}
 
 for (const edition of [
   "Community",
@@ -554,7 +566,12 @@ for (const edition of [
       ).toHaveCount(0);
       const attach = page.getByRole("button", { name: /Attach file/ });
       const microphone = page.getByRole("button", { name: /Dictate message/ });
-      if (edition === "Cloud") {
+      const hasAudio = await page.evaluate(
+        () =>
+          typeof AudioContext !== "undefined" &&
+          !!navigator.mediaDevices?.getUserMedia,
+      );
+      if (edition === "Cloud" && hasAudio) {
         await page.evaluate(() => {
           navigator.mediaDevices.getUserMedia = async () => {
             const context = new AudioContext();
@@ -596,12 +613,9 @@ for (const edition of [
       if (cloud) {
         let pdf: Buffer | undefined;
         if (restaurant) {
-          const source = await page.context().newPage();
-          await source.setContent(
+          pdf = await samplePdf(
             "<p style='break-after:page'>Kitchen order WEST-15</p><p>2 x 0007</p>",
           );
-          pdf = await source.pdf();
-          await source.close();
           await page.route("**/*", (route) => {
             const request = route.request();
             const url = new URL(request.url());
@@ -824,12 +838,9 @@ for (const edition of [
         ] as const) {
           let invoice: Buffer | undefined;
           if (type === "purchase_order") {
-            const source = await page.context().newPage();
-            await source.setContent(
+            invoice = await samplePdf(
               "<p>Private delivery instructions</p><table style='width:100%;text-align:left'><tr><th>SKU</th><th>Quantity</th><th>Unit cost</th><th>Total</th></tr><tr><td>0007</td><td>2</td><td>45</td><td>90</td></tr></table>",
             );
-            invoice = await source.pdf();
-            await source.close();
           }
           const chooser = page.waitForEvent("filechooser");
           await attach.click();
