@@ -8,7 +8,8 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView } from "expo-camera";
+import { useScanPermission } from "../platform/useScanPermission";
 import Feather from "@expo/vector-icons/Feather";
 import * as Crypto from "expo-crypto";
 import type { Repository } from "../data/repository";
@@ -86,7 +87,7 @@ export function Inventory({
       shop.permissions.inventoryWrite === true,
     ),
     [scanning, setScanning] = useState(false);
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission] = useScanPermission();
   useEffect(
     () => setCanWrite(shop.permissions.inventoryWrite === true),
     [shop.permissions.inventoryWrite],

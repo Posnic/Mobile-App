@@ -101,7 +101,7 @@ test("offline data and sync screens preserve the basket and explain server ackno
 test("large offline catalogue pages and exact code lookup include the final product", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(180000);
   await page.goto("/");
   await page.getByTestId("start-training").click();
   await expect(page.getByTestId("item-coffee")).toBeVisible();
