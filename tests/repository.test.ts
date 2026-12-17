@@ -968,3 +968,61 @@ test("same cloud branch switch keeps drafts and receipts scoped and rejects unsa
   assert.equal((await repo.load()).sales[0]!.serverId, "receipt-a");
   assert.deepEqual(await repo.productDraft(), draft);
 });
+
+test("route baskets restore exactly once, separately by server, even after a failed switch", async () => {
+  const { repo, storage } = setup();
+  await repo.pair(localConnection, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  await repo.hold();
+  await repo.addItem(trainingItems[1]!);
+  const original = await repo.load();
+  const change = (shop: typeof localConnection) =>
+    repo.switchConnection(shop, trainingItems, undefined, undefined, true);
+  await assert.rejects(
+    repo.switchConnection(
+      { ...internetConnection, branchId: "other" },
+      trainingItems,
+      "other",
+      undefined,
+      true,
+    ),
+    /connectionCart/,
+  );
+  storage.fail = true;
+  await assert.rejects(change(internetConnection), /disk full/);
+  storage.fail = false;
+  assert.deepEqual((await repo.load()).cart, original.cart);
+  await change(internetConnection);
+  assert.equal(await repo.hasBaskets(), false);
+  await repo.addItem(trainingItems[2]!);
+  const remote = await repo.load();
+  await change(localConnection);
+  const round = await repo.load();
+  assert.deepEqual(round.held, original.held);
+  assert.deepEqual(round.cart, original.cart);
+  await change(internetConnection);
+  assert.deepEqual((await repo.load()).cart, remote.cart);
+  await change(localConnection);
+  assert.deepEqual((await repo.load()).held, original.held);
+});
+test("parking never bypasses pending sales", async () => {
+  const { repo } = setup();
+  await repo.pair(localConnection, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    change: 0,
+    received: 100000,
+  });
+  await assert.rejects(
+    repo.switchConnection(
+      internetConnection,
+      trainingItems,
+      undefined,
+      undefined,
+      true,
+    ),
+    /connectionPending/,
+  );
+  assert.equal((await repo.load()).outbox.length, 1);
+});

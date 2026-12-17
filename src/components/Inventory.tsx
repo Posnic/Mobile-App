@@ -26,7 +26,11 @@ import { normalizeDigits } from "../domain/money";
 import { InventoryApi } from "../services/inventory";
 import { ProductAvailability } from "./ProductAvailability";
 import { ApiError } from "../services/api";
+import { isUnreachable } from "../services/connectionFailure";
+import { isLocalServer } from "../services/serverAddress";
 type Props = {
+  connectionError: string;
+  reconnect: () => void;
   repo: Repository;
   shop: Shop;
   t: (key: string) => string;
@@ -40,7 +44,15 @@ type Props = {
     tint: string;
   };
 };
-export function Inventory({ repo, shop, t, back, colors }: Props) {
+export function Inventory({
+  repo,
+  shop,
+  t,
+  back,
+  colors,
+  connectionError,
+  reconnect,
+}: Props) {
   const store = useMemo(
     () => repo.inventory(shop),
     [repo, shop.id, shop.branchId, shop.staffId, shop.baseUrl],
@@ -136,9 +148,12 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
     catalogue = kind,
     selectedFilter: InventoryFilter | null = filter || null,
     exactBarcode = barcodeFilter,
+    forceOnline = false,
   ) {
     const request = ++sequence.current;
     const cachedPage = async (offset: number) => {
+      if (!(Date.parse(shop.offlineUntil) > Date.now()))
+        throw Error("grantExpired");
       const found = await store.cached(
         catalogue,
         search,
@@ -160,8 +175,15 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
       );
       setNext(found.length > 200 ? "offline:" + (offset + 200) : null);
       setOffline(true);
+      setAsOf("");
       setMessage("");
     };
+    if (
+      !forceOnline &&
+      !after &&
+      (isUnreachable(connectionError) || connectionError === "tillUnknown")
+    )
+      return cachedPage(0);
     if (after.startsWith("offline:")) return cachedPage(Number(after.slice(8)));
     try {
       let cursor = after;
@@ -211,7 +233,14 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
       setAsOf(page.asOf);
     } catch (e) {
       if (request !== sequence.current) return;
+      if (
+        e instanceof Error &&
+        (isUnreachable(e.message) || e.message === "tillUnknown")
+      )
+        return cachedPage(0);
       if (!(e instanceof ApiError) || (e.status !== 0 && e.status < 500)) {
+        setOffline(false);
+        setNext(null);
         setCanWrite(false);
         setRows([]);
         throw e;
@@ -228,6 +257,7 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
     setQuery("");
     setRows([]);
     setNext(null);
+    setOffline(false);
     setView("find");
     await load("", "", catalogue, selectedFilter, "");
   }
@@ -554,6 +584,34 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
         </Text>
       ))}
     </View>
+  );
+  const recovery = (
+    <>
+      {!busy && !message && !rows.length && (
+        <Text style={s.muted}>{t(offline ? "noOfflineStock" : "noItems")}</Text>
+      )}
+      {offline && !busy && (
+        <>
+          {button(
+            t("retry"),
+            () => load(query, "", kind, filter || null, barcodeFilter, true),
+            true,
+            "refresh-cw",
+          )}
+          {button(
+            t(
+              isLocalServer(shop.baseUrl!)
+                ? "connectionInternet"
+                : "connection",
+            ),
+            reconnect,
+            true,
+            "globe",
+            true,
+          )}
+        </>
+      )}
+    </>
   );
   return (
     <View style={s.root}>
@@ -887,7 +945,7 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
               {glyph("chevron-right", 18)}
             </Pressable>
           ))}
-          {!rows.length && <Text style={s.muted}>{t("noItems")}</Text>}
+          {recovery}
           {next && button(t("loadMore"), () => load(query, next))}
         </>
       )}
@@ -904,7 +962,7 @@ export function Inventory({ repo, shop, t, back, colors }: Props) {
             colors={colors}
             done={() => load()}
           />
-          {!rows.length && <Text style={s.muted}>{t("noItems")}</Text>}
+          {recovery}
           {next && button(t("loadMore"), () => load(query, next))}
         </>
       )}

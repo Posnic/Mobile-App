@@ -51,6 +51,7 @@ type Props = {
     authorization?: CloudAuthorization,
     approvedBranch?: string,
     proof?: Proof,
+    parkBaskets?: boolean,
   ) => Promise<void>;
   branches?: boolean;
   travelIntent?: Visit;
@@ -70,7 +71,7 @@ export function Connections({
   repo,
   t,
   back,
-  apply,
+  apply: commit,
   colors: c,
   internet,
   branches,
@@ -84,6 +85,28 @@ export function Connections({
   const [mode, setMode] = useState<Mode>("ask");
   const [matches, setMatches] = useState<Visit[]>([]);
   const [pairAnother, setPairAnother] = useState(false);
+  const [parking, setParking] = useState<Parameters<Props["apply"]> | null>(
+    null,
+  );
+  const apply: Props["apply"] = async (...args) => {
+    const [data, , signal, grant, , proof] = args;
+    if (
+      !travelIntent &&
+      // A manually entered server claiming the same identifiers is insufficient.
+      (grant?.baseUrl === data.shop.baseUrl ||
+        !!proof ||
+        saved.includes(data.shop.baseUrl!)) &&
+      data.shop.id === shop.id &&
+      data.shop.staffId === shop.staffId &&
+      data.shop.branchId === shop.branchId &&
+      data.shop.baseUrl !== shop.baseUrl &&
+      (await repo.hasBaskets())
+    ) {
+      if (!signal.aborted && alive.current) setParking(args);
+      return;
+    }
+    return commit(...args);
+  };
   const [pending, setPending] = useState<Data>();
   const [target, setTarget] = useState("");
   const [saved, setSaved] = useState<string[]>([]),
@@ -117,6 +140,7 @@ export function Connections({
       })
       .catch(() => setError("storageUnavailable"));
     const ctrl = new AbortController();
+    setParking(null);
     void (async () => {
       const account = await vault.account();
       if (!alive.current) return;
@@ -281,7 +305,8 @@ export function Connections({
   }
   async function resume(v: Visit, signal: AbortSignal) {
     if (!sameOwner(v, shop)) throw Error("connectionWrongShop");
-    await repo.checkBranchSwitch();
+    if (travelIntent || v.branchId !== shop.branchId)
+      await repo.checkBranchSwitch();
     if (signal.aborted) return;
     const data = await new PosnicApi(v.server).resume(v, signal);
     if (signal.aborted || !alive.current) return;
@@ -443,7 +468,7 @@ export function Connections({
     if (!signal.aborted) setChoices(rows);
   }
   async function cloud(signal: AbortSignal, switching = false) {
-    if (switching) await repo.checkBranchSwitch();
+    if (switching && target !== shop.branchId) await repo.checkBranchSwitch();
     if (switching && target) {
       const saved = visits.find(
         (v) =>
@@ -530,6 +555,47 @@ export function Connections({
     setView("scan");
     scanLock.current = false;
   };
+  if (parking) {
+    const [data, login, , auth, approved, proof] = parking;
+    return (
+      <View testID="connection-panel" style={{ gap: 16 }}>
+        <Text style={{ ...text, fontSize: 22, fontWeight: "700" }}>
+          {t("saveBaskets")}
+        </Text>
+        <Text style={text}>
+          {shop.branchName} ·{" "}
+          {t(
+            isLocalServer(shop.baseUrl!)
+              ? "connectionWifi"
+              : "connectionInternet",
+          )}
+        </Text>
+        <Text style={text}>{t("keepBaskets")}</Text>
+        <Text style={{ color: c.muted }}>{new URL(shop.baseUrl!).host}</Text>
+        {!!error && (
+          <Text accessibilityRole="alert" style={text}>
+            {t(error)}
+          </Text>
+        )}
+        {busy && <ActivityIndicator color={c.accent} />}
+        {button(
+          t("saveBaskets") +
+            " · " +
+            t(
+              isLocalServer(data.shop.baseUrl!)
+                ? "connectionWifi"
+                : "connectionInternet",
+            ),
+          () =>
+            void run((signal) =>
+              commit(data, login, signal, auth, approved, proof, true),
+            ),
+          "save",
+        )}
+        {button(t("cancel"), back, "x")}
+      </View>
+    );
+  }
   const localOptions = visits.filter(
     (v) =>
       v.proof && (v.branchId !== shop.branchId || v.server !== shop.baseUrl),

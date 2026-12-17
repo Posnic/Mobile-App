@@ -78,7 +78,22 @@ export class Repository {
       ]),
     ].filter(Boolean);
   }
-  private async checkTransition() {
+  private basketKey(shop: Shop) {
+    return (
+      "route-baskets:" +
+      JSON.stringify([shop.id, shop.branchId, shop.staffId, shop.baseUrl])
+    );
+  }
+  async hasBaskets() {
+    await this.tail;
+    const cart = await this.store.get<Cart>("cart");
+    return !!(
+      cart?.lines.length ||
+      cart?.customer ||
+      (await this.store.list<Cart>("held:")).length
+    );
+  }
+  private async checkTransition(park = false) {
     const sales = await this.store.list<Sale>("sale:");
     const prints = await this.store.list<DirectPrintJob>("print:");
     if (
@@ -87,12 +102,11 @@ export class Repository {
       prints.some(printNeedsAttention)
     )
       throw Error("connectionPending");
-    if (
-      (await this.store.get<Cart>("cart"))?.lines.length ||
-      (await this.store.list<Cart>("held:")).length
-    )
-      throw Error("connectionCart");
-    return { sales, prints };
+    const cart = await this.store.get<Cart>("cart");
+    const held = await this.store.list<Cart>("held:");
+    const occupied = !!(cart?.lines.length || cart?.customer || held.length);
+    if (occupied && !park) throw Error("connectionCart");
+    return { sales, prints, cart, held, occupied };
   }
   async checkBranchSwitch() {
     await this.serial(() => this.checkTransition());
@@ -102,6 +116,7 @@ export class Repository {
     items: CatalogueInput,
     approvedBranch?: string,
     verifiedTill?: string,
+    parkBaskets = false,
   ) {
     return this.serial(async () => {
       const current = await this.store.get<Shop>("shop");
@@ -134,13 +149,32 @@ export class Repository {
         this.availabilityGeneration++;
         return;
       }
-      const { sales, prints } = await this.checkTransition();
+      const { sales, prints, cart, held, occupied } =
+        await this.checkTransition(parkBaskets && !branchChanged);
       const changes: Change[] = [];
-      if (branchChanged)
-        changes.push(
-          { key: "cart", value: this.newCart() },
-          { key: "wording-cache", value: null },
-        );
+      // Catalogue grants and customer references belong to the issuing server.
+      // Keep them with the original route, even within one branch.
+      const originalKey = this.basketKey(current);
+      const targetKey = this.basketKey(shop);
+      const restored = await this.store.get<{
+        cart: Cart | null;
+        held: Cart[];
+      }>(targetKey);
+      if (occupied) {
+        if (await this.store.get(originalKey)) throw Error("connectionCart");
+        changes.push({ key: originalKey, value: { cart, held } });
+        for (const row of held)
+          changes.push({ key: "held:" + row.id, value: null });
+      }
+      if (restored) {
+        for (const row of restored.held)
+          changes.push({ key: "held:" + row.id, value: row });
+        changes.push({ key: targetKey, value: null });
+      }
+      changes.push(
+        { key: "cart", value: restored?.cart ?? this.newCart() },
+        { key: "wording-cache", value: null },
+      );
       if (branchChanged || current.baseUrl !== shop.baseUrl) {
         const prefix = (s: Shop) =>
           `connection-history:${encodeURIComponent(s.baseUrl!)}:${s.id}:${s.branchId}:${s.staffId}:`;
@@ -338,13 +372,23 @@ export class Repository {
       if (await this.store.get("shop")) throw new Error("shopAlreadyPaired");
       if (!shop.id || !shop.branchId || !shop.snapshotVersion)
         throw new Error("invalidServer");
+      const key = this.basketKey(shop);
+      const restored = await this.store.get<{
+        cart: Cart | null;
+        held: Cart[];
+      }>(key);
       await this.replaceCatalogue(items, [
         { key: "shop", value: shop },
         {
           key: "catalogue-updated-at",
           value: new Date(this.now()).toISOString(),
         },
-        { key: "cart", value: this.newCart() },
+        { key: "cart", value: restored?.cart ?? this.newCart() },
+        ...(restored?.held ?? []).map((row) => ({
+          key: "held:" + row.id,
+          value: row,
+        })),
+        { key, value: null },
       ]);
       this.catalogueCache = null;
     });

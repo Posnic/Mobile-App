@@ -486,5 +486,8 @@
   "stayBranch": "Stay here",
   "travelConnected": "Connected to verified till",
   "tillUnknown": "Till not recognised. Check the till and pair again.",
-  "addTill": "Pair another till"
+  "addTill": "Pair another till",
+  "saveBaskets": "Save baskets and switch",
+  "keepBaskets": "Your open and held baskets stay on this phone. Reconnect to the original server to resume them.",
+  "noOfflineStock": "No matching stock downloaded. Reconnect to load it."
 }

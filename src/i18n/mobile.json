@@ -451,7 +451,10 @@
     "stayBranch": "இங்கே இரு",
     "travelConnected": "கல்லா இணைக்கப்பட்டது",
     "tillUnknown": "கல்லாவைச் சரிபார்த்து மீண்டும் இணைக்கவும்.",
-    "addTill": "வேறு கல்லாவை இணை"
+    "addTill": "வேறு கல்லாவை இணை",
+    "saveBaskets": "கூடைகளைச் சேமித்து மாறு",
+    "keepBaskets": "கூடைகள் இந்தச் சாதனத்தில் இருக்கும். மீண்டும் பயன்படுத்த பழைய சேவையகத்துடன் இணையவும்.",
+    "noOfflineStock": "பொருந்தும் இருப்பு பதிவிறக்கப்படவில்லை. மீண்டும் இணையவும்."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -903,7 +906,10 @@
     "stayBranch": "यहीं रहें",
     "travelConnected": "सत्यापित काउंटर जुड़ा",
     "tillUnknown": "काउंटर पहचाना नहीं गया। जाँचकर फिर जोड़ें।",
-    "addTill": "दूसरा काउंटर जोड़ें"
+    "addTill": "दूसरा काउंटर जोड़ें",
+    "saveBaskets": "कार्ट सहेजकर बदलें",
+    "keepBaskets": "चालू और रोके गए कार्ट फ़ोन पर रहेंगे। वापस पाने के लिए पुराने सर्वर से जुड़ें।",
+    "noOfflineStock": "मिलता हुआ स्टॉक डाउनलोड नहीं हुआ। फिर जुड़ें।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1355,7 +1361,10 @@
     "stayBranch": "ഇവിടെ തുടരുക",
     "travelConnected": "കൗണ്ടർ ബന്ധിപ്പിച്ചു",
     "tillUnknown": "കൗണ്ടർ പരിശോധിച്ച് വീണ്ടും ബന്ധിപ്പിക്കുക.",
-    "addTill": "മറ്റൊരു കൗണ്ടർ ചേർക്കുക"
+    "addTill": "മറ്റൊരു കൗണ്ടർ ചേർക്കുക",
+    "saveBaskets": "കാർട്ടുകൾ സൂക്ഷിച്ച് മാറുക",
+    "keepBaskets": "കാർട്ടുകൾ ഫോണിൽ തുടരും. പഴയ സെർവറിൽ വീണ്ടും ബന്ധിപ്പിച്ച് തുടരുക.",
+    "noOfflineStock": "സ്റ്റോക്ക് ഡൗൺലോഡ് ചെയ്തിട്ടില്ല. വീണ്ടും ബന്ധിപ്പിക്കുക."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1807,7 +1816,10 @@
     "stayBranch": "ಇಲ್ಲೇ ಇರಿ",
     "travelConnected": "ಕೌಂಟರ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ",
     "tillUnknown": "ಕೌಂಟರ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಜೋಡಿಸಿ.",
-    "addTill": "ಇನ್ನೊಂದು ಕೌಂಟರ್ ಜೋಡಿಸಿ"
+    "addTill": "ಇನ್ನೊಂದು ಕೌಂಟರ್ ಜೋಡಿಸಿ",
+    "saveBaskets": "ಕಾರ್ಟ್ ಉಳಿಸಿ ಬದಲಿಸಿ",
+    "keepBaskets": "ಕಾರ್ಟ್‌ಗಳು ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ. ಮುಂದುವರಿಸಲು ಹಿಂದಿನ ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಿಸಿ.",
+    "noOfflineStock": "ಹೊಂದುವ ದಾಸ್ತಾನು ಡೌನ್‌ಲೋಡ್ ಆಗಿಲ್ಲ. ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2259,7 +2271,10 @@
     "stayBranch": "ఇక్కడే ఉండండి",
     "travelConnected": "కౌంటర్ కనెక్ట్ అయింది",
     "tillUnknown": "కౌంటర్ తనిఖీ చేసి మళ్లీ జత చేయండి.",
-    "addTill": "మరో కౌంటర్ జత చేయండి"
+    "addTill": "మరో కౌంటర్ జత చేయండి",
+    "saveBaskets": "కార్ట్‌లు సేవ్ చేసి మార్చండి",
+    "keepBaskets": "కార్ట్‌లు ఫోన్‌లోనే ఉంటాయి. కొనసాగించడానికి పాత సర్వర్‌కు కనెక్ట్ అవ్వండి.",
+    "noOfflineStock": "సరిపోలే స్టాక్ డౌన్‌లోడ్ కాలేదు. మళ్లీ కనెక్ట్ అవ్వండి."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2711,7 +2726,10 @@
     "stayBranch": "මෙහි රැඳෙන්න",
     "travelConnected": "කවුන්ටරය සම්බන්ධයි",
     "tillUnknown": "කවුන්ටරය පරීක්ෂා කර නැවත සම්බන්ධ කරන්න.",
-    "addTill": "වෙනත් කවුන්ටරයක් එක් කරන්න"
+    "addTill": "වෙනත් කවුන්ටරයක් එක් කරන්න",
+    "saveBaskets": "කරත්ත සුරකා මාරු වන්න",
+    "keepBaskets": "කරත්ත දුරකථනයේ පවතී. නැවත ලබා ගැනීමට පෙර සේවාදායකයට සම්බන්ධ වන්න.",
+    "noOfflineStock": "තොග දත්ත බාගත කර නැත. නැවත සම්බන්ධ වන්න."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3163,7 +3181,10 @@
     "stayBranch": "यहीँ रहनुहोस्",
     "travelConnected": "काउन्टर जोडियो",
     "tillUnknown": "काउन्टर जाँचेर फेरि जोड्नुहोस्।",
-    "addTill": "अर्को काउन्टर जोड्नुहोस्"
+    "addTill": "अर्को काउन्टर जोड्नुहोस्",
+    "saveBaskets": "कार्ट सुरक्षित गरी बदल्नुहोस्",
+    "keepBaskets": "कार्ट फोनमा रहन्छन्। फेरि खोल्न पहिलेको सर्भरमा जोडिनुहोस्।",
+    "noOfflineStock": "मिल्दो स्टक डाउनलोड भएको छैन। फेरि जोडिनुहोस्।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3616,7 +3637,10 @@
     "stayBranch": "البقاء هنا",
     "travelConnected": "تم الاتصال بالصندوق الموثوق",
     "tillUnknown": "تعذر التعرف على الصندوق. تحقق منه وأعد الإقران.",
-    "addTill": "إقران صندوق آخر"
+    "addTill": "إقران صندوق آخر",
+    "saveBaskets": "حفظ السلال والتبديل",
+    "keepBaskets": "تبقى السلال المفتوحة والمعلقة على الهاتف. اتصل بالخادم الأصلي لاستعادتها.",
+    "noOfflineStock": "لم يتم تنزيل مخزون مطابق. أعد الاتصال."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4068,7 +4092,10 @@
     "stayBranch": "Rester ici",
     "travelConnected": "Caisse vérifiée connectée",
     "tillUnknown": "Caisse inconnue. Vérifiez et associez à nouveau.",
-    "addTill": "Associer une autre caisse"
+    "addTill": "Associer une autre caisse",
+    "saveBaskets": "Enregistrer et changer",
+    "keepBaskets": "Les paniers ouverts et en attente restent sur ce téléphone. Reconnectez le serveur initial pour les retrouver.",
+    "noOfflineStock": "Aucun stock correspondant téléchargé. Reconnectez-vous."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4520,7 +4547,10 @@
     "stayBranch": "Quedarme aquí",
     "travelConnected": "Caja verificada conectada",
     "tillUnknown": "Caja desconocida. Revísala y vuelve a vincularla.",
-    "addTill": "Vincular otra caja"
+    "addTill": "Vincular otra caja",
+    "saveBaskets": "Guardar cestas y cambiar",
+    "keepBaskets": "Las cestas abiertas y en espera quedan en el teléfono. Vuelve al servidor original para recuperarlas.",
+    "noOfflineStock": "No hay existencias coincidentes descargadas. Vuelve a conectarte."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -4972,7 +5002,10 @@
     "stayBranch": "Ficar aqui",
     "travelConnected": "Caixa verificado conectado",
     "tillUnknown": "Caixa desconhecido. Verifique e emparelhe novamente.",
-    "addTill": "Emparelhar outro caixa"
+    "addTill": "Emparelhar outro caixa",
+    "saveBaskets": "Salvar cestas e mudar",
+    "keepBaskets": "As cestas abertas e em espera ficam no telefone. Reconecte ao servidor original para retomá-las.",
+    "noOfflineStock": "Nenhum estoque correspondente baixado. Reconecte-se."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5424,7 +5457,10 @@
     "stayBranch": "Tetap di sini",
     "travelConnected": "Kasir terverifikasi terhubung",
     "tillUnknown": "Kasir tidak dikenal. Periksa dan pasangkan ulang.",
-    "addTill": "Pasangkan kasir lain"
+    "addTill": "Pasangkan kasir lain",
+    "saveBaskets": "Simpan keranjang dan pindah",
+    "keepBaskets": "Keranjang aktif dan tertunda tetap di ponsel. Sambungkan lagi ke server awal untuk melanjutkan.",
+    "noOfflineStock": "Stok yang sesuai belum diunduh. Sambungkan kembali."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5876,7 +5912,10 @@
     "stayBranch": "อยู่ที่นี่",
     "travelConnected": "เชื่อมต่อเครื่องที่ยืนยันแล้ว",
     "tillUnknown": "ไม่รู้จักเครื่อง โปรดตรวจสอบและจับคู่อีกครั้ง",
-    "addTill": "จับคู่เครื่องอื่น"
+    "addTill": "จับคู่เครื่องอื่น",
+    "saveBaskets": "บันทึกตะกร้าแล้วสลับ",
+    "keepBaskets": "ตะกร้าที่เปิดและพักไว้จะอยู่ในโทรศัพท์ เชื่อมต่อเซิร์ฟเวอร์เดิมเพื่อใช้งานต่อ",
+    "noOfflineStock": "ไม่มีสต็อกที่ตรงกันในเครื่อง เชื่อมต่อใหม่"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6328,7 +6367,10 @@
     "stayBranch": "Hier bleiben",
     "travelConnected": "Bestätigte Kasse verbunden",
     "tillUnknown": "Kasse unbekannt. Bitte prüfen und erneut koppeln.",
-    "addTill": "Weitere Kasse koppeln"
+    "addTill": "Weitere Kasse koppeln",
+    "saveBaskets": "Warenkörbe speichern und wechseln",
+    "keepBaskets": "Offene und geparkte Warenkörbe bleiben auf dem Gerät. Zum Fortsetzen erneut mit dem ursprünglichen Server verbinden.",
+    "noOfflineStock": "Kein passender Bestand heruntergeladen. Erneut verbinden."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6780,7 +6822,10 @@
     "stayBranch": "Baki hapa",
     "travelConnected": "Mashine iliyothibitishwa imeunganishwa",
     "tillUnknown": "Mashine haijulikani. Hakiki na uunganishe tena.",
-    "addTill": "Unganisha mashine nyingine"
+    "addTill": "Unganisha mashine nyingine",
+    "saveBaskets": "Hifadhi vikapu na ubadilishe",
+    "keepBaskets": "Vikapu vilivyo wazi na vilivyosubiri hubaki kwenye simu. Unganisha seva ya awali ili kuendelea.",
+    "noOfflineStock": "Hakuna bidhaa zinazolingana zilizopakuliwa. Unganisha tena."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7232,7 +7277,10 @@
     "stayBranch": "Hier blijven",
     "travelConnected": "Geverifieerde kassa verbonden",
     "tillUnknown": "Onbekende kassa. Controleer en koppel opnieuw.",
-    "addTill": "Andere kassa koppelen"
+    "addTill": "Andere kassa koppelen",
+    "saveBaskets": "Mandjes opslaan en wisselen",
+    "keepBaskets": "Open en geparkeerde mandjes blijven op dit toestel. Verbind opnieuw met de oorspronkelijke server om ze te hervatten.",
+    "noOfflineStock": "Geen bijpassende voorraad gedownload. Maak opnieuw verbinding."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7684,6 +7732,9 @@
     "stayBranch": "Resta qui",
     "travelConnected": "Cassa verificata connessa",
     "tillUnknown": "Cassa sconosciuta. Controlla e associa di nuovo.",
-    "addTill": "Associa altra cassa"
+    "addTill": "Associa altra cassa",
+    "saveBaskets": "Salva carrelli e cambia",
+    "keepBaskets": "I carrelli aperti e sospesi restano sul telefono. Riconnettiti al server originale per riprenderli.",
+    "noOfflineStock": "Nessuna scorta corrispondente scaricata. Riconnettiti."
   }
 }

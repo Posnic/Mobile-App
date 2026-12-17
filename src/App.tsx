@@ -2066,6 +2066,11 @@ function Till() {
     )
       return (
         <Inventory
+          connectionError={connectionError}
+          reconnect={() => {
+            setInternetRequested(isLocalServer(shop.baseUrl!));
+            go("serverSettings");
+          }}
           repo={repo}
           shop={shop}
           t={t}
@@ -3356,6 +3361,7 @@ function Till() {
               authorization,
               approvedBranch,
               existingProof,
+              parkBaskets,
             ) => {
               if (actionLock.current) throw Error("signOutSyncing");
               actionLock.current = true;
@@ -3432,13 +3438,14 @@ function Till() {
                     data.items,
                     approvedBranch,
                     proof ? data.shop.baseUrl : undefined,
+                    parkBaskets,
                   );
                 } catch (error) {
                   if (previous) await vault.remember(previous);
                   else await vault.clear();
                   throw error;
                 }
-                if (branchChanged) {
+                if (branchChanged || shop.baseUrl !== data.shop.baseUrl) {
                   setLastSale(null);
                   setServerReceipts([]);
                   setServerReceipt(null);
@@ -3475,7 +3482,8 @@ function Till() {
                 setInternetRequested(false);
                 go("sell");
                 manualChoice.current = !travelIntent;
-                if (travelIntent) setNotice("travelConnected");
+                if (parkBaskets) setNotice("keepBaskets");
+                else if (travelIntent) setNotice("travelConnected");
               } finally {
                 if (ownsSync) syncLock.current = false;
                 actionLock.current = false;

@@ -751,3 +751,50 @@ for (const travel of [false, true])
       expect(logins).toHaveLength(1);
     },
   );
+
+test("switch to Internet without deleting a basket and return to the original till", async ({
+  page,
+}, info) => {
+  await page.route("https://www.posnic.com/api/mobile/**", async (route) => {
+    const path = route.request().url();
+    await route.fulfill({
+      json: path.endsWith("/requests")
+        ? {
+            request: "a".repeat(43),
+            expiresIn: 120,
+            authorizationUrl: "https://www.posnic.com/api/mobile/authorize",
+          }
+        : { baseUrl: cloud, code: "ABCDEF123456" },
+    });
+  });
+  await mock(page);
+
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  await click("1");
+  await click("5");
+  await click("0");
+  await click("Add item");
+  await page.getByTestId("route-internet").click();
+  const save = page.getByRole("button", {
+    name: /Save baskets and switch.*Internet/,
+  });
+  await expect(save).toBeVisible();
+  await page.screenshot({ path: info.outputPath("baskets.png") });
+  await click("Cancel");
+  await expect(page.getByText(/150/).first()).toBeVisible();
+  await page.getByTestId("route-internet").click();
+  await save.click();
+  await expect(page.getByTestId("route-internet")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText(/150/)).toHaveCount(0);
+  await page.getByTestId("route-wifi").click();
+  await expect(page.getByTestId("route-wifi")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText(/150/).first()).toBeVisible();
+});
