@@ -4598,6 +4598,30 @@ export function AssistChat({
   }
   return (
     <View style={{ flex: 1 }}>
+      <View style={[row, { justifyContent: "space-between", paddingHorizontal: 16, paddingTop: shortScreen ? 0 : 8 }]}>
+        {control(
+          "sidebar",
+          t("assistHistory"),
+          () => {
+            if (history) {
+              setHistory(null);
+              setHistoryError(undefined);
+              setError("");
+            } else searchHistory("");
+          },
+          busy || !access,
+        )}
+        <Text
+          accessibilityRole="header"
+          style={{ color: p.ink, fontSize: 20, fontWeight: "700", flexShrink: 1 }}
+        >
+          AI Assist
+        </Text>
+        <View style={row}>
+          {control("edit", t("assistNew"), () => openChat(), busy || !access)}
+          {control("x", t("close"), close, false)}
+        </View>
+      </View>
       <ScrollView
         ref={scrollRef}
         testID="screen-scroll"
@@ -4614,30 +4638,6 @@ export function AssistChat({
           paddingVertical: shortScreen ? 4 : 12,
         }}
       >
-        <View style={[row, { justifyContent: "space-between" }]}>
-          {control(
-            "sidebar",
-            t("assistHistory"),
-            () => {
-              if (history) {
-                setHistory(null);
-                setHistoryError(undefined);
-                setError("");
-              } else searchHistory("");
-            },
-            busy || !access,
-          )}
-          <Text
-            accessibilityRole="header"
-            style={{ color: p.ink, fontSize: 20, fontWeight: "700" }}
-          >
-            AI Assist
-          </Text>
-          <View style={row}>
-            {control("edit", t("assistNew"), () => openChat(), busy || !access)}
-            {control("x", t("close"), close, false)}
-          </View>
-        </View>
         {history && (
           <View style={{ gap: 10 }} testID="assist-history">
             <View style={[row, { justifyContent: "space-between" }]}>
