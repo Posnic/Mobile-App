@@ -21,9 +21,11 @@ export function pendingRefund(raw: string) {
 export function refundLines(
   lines: ReadonlyArray<{ key: string; quantity: number }>,
   inputs: string[],
+  damaged: readonly string[] = [],
 ) {
   if (lines.length !== inputs.length) return;
-  const selected: { key: string; quantity: number }[] = [];
+  const selected: { key: string; quantity: number; condition?: "damaged" }[] = [];
+  const excluded = new Set(damaged);
   const seen = new Set<string>();
   for (const [i, row] of lines.entries()) {
     if (!row.key || seen.has(row.key)) return;
@@ -36,9 +38,24 @@ export function refundLines(
       quantity > row.quantity
     )
       return;
-    if (quantity > 0) selected.push({ key: row.key, quantity });
+    const broken = excluded.delete(row.key);
+    if (quantity > 0) selected.push({ key: row.key, quantity, ...(broken ? {condition:"damaged" as const} : {}) });
   }
-  return selected.length ? selected : undefined;
+  return selected.length && !excluded.size ? selected : undefined;
+}
+
+// Require a one-to-one match before an approval can enter the UI.
+export function damageMatches(
+  selection: ReadonlyArray<{key:string;quantity:number;condition?:"damaged"}>,
+  items: ReadonlyArray<{quantity:number;damaged_key?:string}>,
+) {
+  const requested = new Map(selection.filter(s=>s.condition==="damaged").map(s=>[s.key,s.quantity]));
+  for (const item of items) {
+    if (item.damaged_key === undefined) continue;
+    if (requested.get(item.damaged_key) !== item.quantity) return false;
+    requested.delete(item.damaged_key);
+  }
+  return requested.size===0;
 }
 
 // The API can return the same receipt in a different order. Only carry edits

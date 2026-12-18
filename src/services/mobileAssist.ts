@@ -207,7 +207,7 @@ const checkoutSummary = z.object({
     ? !bill.split_draft && balancedAllocation(bill)
     : !!bill.split_choices?.length;
 });
-import { type RefundMarker, refundMarker } from "./assistRefund";
+import { type RefundMarker, refundMarker, damageMatches } from "./assistRefund";
 const refundQuote = z.object({
   receipt: z.string().min(1),
   currency: z.string(),
@@ -220,6 +220,8 @@ const refundQuote = z.object({
     .optional(),
   review_id: id.optional(),
   register_required: z.boolean().optional(),
+  can_mark_damaged: z.boolean().optional(),
+  damage_requested: z.boolean().optional(),
   available: z
     .array(
       z.object({
@@ -231,7 +233,7 @@ const refundQuote = z.object({
     .min(1),
   items: z
     .array(
-      z.object({ name: z.string(), quantity: z.number().positive().finite() }),
+      z.object({ name: z.string(), quantity: z.number().positive().finite(), damaged_key:z.string().min(1).optional() }),
     )
     .min(1),
 });
@@ -361,6 +363,7 @@ const turn = z.object({
   refund_turn: z.object({ conversation_id: id, nonce: z.string().uuid() }).optional(),
   refund_request: z
     .object({
+      damage:z.boolean().optional(),
       expected_return_count: z.number().int().nonnegative(),
       expected_version: z
         .string()
@@ -871,6 +874,8 @@ export class MobileAssist {
       turn,
     );
     if (!draft) return { quote };
+    if (draft.damage && (!quote.damage_requested || !quote.can_mark_damaged))
+      throw new ApiError("assistIncompleteReview", 409);
     const selected = quote.available.map((line) =>
       String(draft.selection.find((s) => s.key === line.key)?.quantity ?? 0),
     );
@@ -878,15 +883,15 @@ export class MobileAssist {
   }
   async previewRefund(
     receipt: string,
-    selection?: { key: string; quantity: number }[],
+    selection?: { key: string; quantity: number; condition?:"damaged" }[],
     count?: number,
     chooseOnly = false,
     expectedVersion?: string,
     turn?: AssistTurn["refund_turn"],
   ) {
-    return z.object({ data: refundQuote }).parse(
+    const quote = z.object({ data: refundQuote }).parse(
       await this.request("/receipts/" + id.parse(receipt) + "/refund-preview", {
-        client: { surface: "mobile" },
+        client: { surface: "mobile", refund_conditions:true },
         ...(chooseOnly ? { choose_only: true } : {}),
         selection,
         expected_return_count: count,
@@ -894,6 +899,8 @@ export class MobileAssist {
         refund_turn: turn,
       }),
     ).data;
+    if (!damageMatches(selection ?? [],quote.items)) throw new ApiError("assistIncompleteReview", 409);
+    return quote;
   }
   async refundStatus(input: RefundMarker) {
     const marker = refundMarker.parse(input);
@@ -1194,6 +1201,7 @@ export class MobileAssist {
             : {}),
           local_pdf: localPdf,
           local_xlsx: true,
+          refund_conditions:true,
           locale,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },

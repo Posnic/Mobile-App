@@ -248,6 +248,7 @@ type Entry = {
     quote?: RefundQuote;
     qty?: string[];
     selected?: string[];
+    damaged?: string[];
     reload?: boolean;
     recorded?: string;
     uncertain?: boolean;
@@ -3586,8 +3587,11 @@ export function AssistChat({
     if (entry.reply.intent !== "sale_return" || !sale) return null;
     const { quote, qty, recorded, uncertain, message, reload } =
       entry.refund ?? {};
-    const selection =
-      quote && qty ? refundLines(quote.available, qty) : undefined;
+    const damaged = entry.refund?.damaged ?? (quote?.damage_requested
+      ? quote.available.map(line=>line.key)
+      : quote?.items.flatMap(line=>line.damaged_key ? [line.damaged_key] : []) ?? []);
+    const lines = quote && qty ? refundLines(quote.available, qty, damaged) : undefined;
+    const selection = quote?.damage_requested && !lines?.some(line=>line.condition==="damaged") ? undefined : lines;
     const emptySelection = qty?.every((value) => value === "0");
     const locked = busy || !!queue.length;
     const amount = quote
@@ -3695,7 +3699,7 @@ export function AssistChat({
           // preview restore the previous approval when the editor closes.
           const draft =
             transient && useSelection && quote && qty
-              ? { quote: { ...quote, review_id: undefined }, qty }
+              ? { quote: { ...quote, review_id: undefined }, qty, damaged }
               : undefined;
           update(index, {
             refund: {
@@ -3808,6 +3812,23 @@ export function AssistChat({
                       <Text style={{ color: p.muted }}>
                         {t("quantity")} · 0–{line.quantity}
                       </Text>
+                      {quote.can_mark_damaged && (
+                        <Pressable
+                          testID={"refund-damage-"+i}
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={t("assistDamaged")+" · "+line.name}
+                          aria-checked={damaged.includes(line.key)}
+                          accessibilityState={{checked:damaged.includes(line.key),disabled:locked}}
+                          disabled={locked}
+                          onPress={()=>update(index,{refund:{...entry.refund,damaged:damaged.includes(line.key)
+                            ? damaged.filter(key=>key!==line.key) : [...damaged,line.key]}})}
+                          style={{minHeight:44,justifyContent:"center",padding:8,borderRadius:8,borderWidth:1,borderColor:damaged.includes(line.key)?p.accent:p.line}}
+                        >
+                          <Text style={{fontWeight:"600",color:damaged.includes(line.key)?p.accent:p.ink}}>
+                            {damaged.includes(line.key)?"☑ ":"☐ "}{t("assistDamaged")}
+                          </Text>
+                        </Pressable>
+                      )}
                     </View>
                     <TextInput
                       testID={"refund-qty-" + i}
@@ -3843,7 +3864,7 @@ export function AssistChat({
                     accessibilityRole={emptySelection ? undefined : "alert"}
                     style={{ color: emptySelection ? p.ink : p.danger }}
                   >
-                    {t("assistRefundRange")}
+                    {lines && quote.damage_requested ? t("assistDamaged") : t("assistRefundRange")}
                   </Text>
                 )}
                 {!!message && (
@@ -3891,8 +3912,9 @@ export function AssistChat({
                       style={{ flexShrink: 1, color: p.ink, fontWeight: "600" }}
                     >
                       {item.name}
+                      {item.damaged_key && <Text style={{color:p.accent}}>{"\n"+t("assistDamaged")}</Text>}
                     </Text>
-                    <Text style={{ color: p.ink }}>× {item.quantity}</Text>
+                    <Text style={{ color: p.ink, flexShrink: 0 }}>×{"\u00a0"}{item.quantity}</Text>
                   </View>
                 ))}
                 <Text
@@ -3917,6 +3939,7 @@ export function AssistChat({
                           refund: {
                             ...entry.refund,
                             quote,
+                            damaged:quote.items.flatMap(item=>item.damaged_key?[item.damaged_key]:[]),
                             qty:
                               entry.refund?.selected ??
                               quote.available.map((l) => String(l.quantity)),

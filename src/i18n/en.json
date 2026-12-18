@@ -528,6 +528,7 @@
   "assistRefundReview": "Review refund",
   "assistRefundConfirm": "Confirm refund",
   "assistRefundSaved": "Refund recorded",
+  "assistDamaged": "Damaged · Do not restock",
   "assistRefundRange": "Check quantities. Use zero to skip an item.",
   "assistRefundTill": "Resume your register on this device and refresh.",
   "assistRefundPreviewOnly": "Preview only. Check your access or use Return Sale at the till.",
