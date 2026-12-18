@@ -39,7 +39,9 @@ import {
 import { bundleApproval, verifiedBundle } from "./assistBundle";
 import { mergeApproval, verifiedMerge } from "./assistMerge";
 import { healthTicket, verifiedHealthCsv } from "./assistHealthCsv";
-import { reportFields, checkReportReply } from "./assistReport";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { reportCsv, reportFields, checkReportReply } from "./assistReport";
 import {
   documentOrders,
   purchaseGroups,
@@ -458,6 +460,7 @@ const turn = z.object({
   review_details: singleReview.nullable().catch(null).optional(),
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
+  pageHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional().catch(undefined),
   catalog_branch: id.optional(),
   purchase_review: z
     .string()
@@ -697,6 +700,8 @@ const savedMessage = z.object({
       period: turn.shape.period,
       complete: turn.shape.complete,
       health_export: turn.shape.health_export,
+      catalog_branch: turn.shape.catalog_branch,
+      pageHashes: turn.shape.pageHashes,
       tax_export: turn.shape.tax_export,
       refund_turn: turn.shape.refund_turn,
       refund_request: turn.shape.refund_request,
@@ -781,6 +786,47 @@ export class MobileAssist {
       check: ticket.check,
     });
     return verifiedHealthCsv(result, ticket.check, presentations);
+  }
+
+  async stockCsv(report: Pick<Partial<AssistTurn>, "catalog_branch" | "presentation" | "intent" | "pageHashes">, branch: string) {
+    const { presentation: view, intent, pageHashes } = report;
+    const count = view?.stockCount;
+    const changed = () => new ApiError("assistReportChanged", 409);
+    if (!view || !count || !intent || !["out_of_stock", "negative_stock", "zero_stock"].includes(intent) ||
+        report.catalog_branch !== branch || pageHashes?.length !== Math.ceil(count / 200) ||
+        view.rows.length !== Math.min(50, count) || view.itemIds?.length !== view.rows.length) throw changed();
+    const preview = new Map(view.itemIds.map((key, i) => [key, JSON.stringify(view.rows[i])]));
+    const rows: typeof view.rows = [];
+    let after: string | null = null;
+    let previous = "";
+    for (const expected of pageHashes) {
+      const { data } = z.object({ data: z.object({
+        columns: z.array(z.string()).length(3),
+        itemIds: z.array(id).max(200),
+        rows: z.array(z.tuple([z.string(), z.string(), z.number().finite()])).max(200),
+        pageHash: z.string(),
+        after: id.nullable(),
+      }) }).parse(await this.request("/reports/catalog", { intent, report_branch: branch, after }));
+      if (data.pageHash !== expected || JSON.stringify(data.columns) !== JSON.stringify(view.columns) ||
+          data.rows.length !== Math.min(200, count - rows.length) ||
+          data.itemIds.length !== data.rows.length) throw changed();
+      const pairs = data.rows.map((row, index) => {
+        const key = data.itemIds[index]!;
+        if (key <= previous || row[2] > 0 || (intent === "zero_stock" && row[2] !== 0) ||
+            (intent === "negative_stock" && row[2] === 0) ||
+            (preview.has(key) && preview.get(key) !== JSON.stringify(row))) throw changed();
+        previous = key;
+        preview.delete(key);
+        return [key, row];
+      });
+      if (bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, pairs])))) !== expected)
+        throw changed();
+      rows.push(...data.rows);
+      after = data.after;
+      if (after !== (rows.length < count ? previous : null)) throw changed();
+    }
+    if (preview.size || rows.length !== count) throw changed();
+    return reportCsv(view, rows, "");
   }
 
   async taxCsv(report: Pick<Partial<AssistTurn>, "scope" | "tax_export" | "period" | "presentation" | "intent">, branch: string) {

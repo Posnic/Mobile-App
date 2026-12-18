@@ -670,7 +670,7 @@ function ReportBody({
   const selectedContent = useRef<View | null>(null);
   const returning = useRef<ReportView["rows"][number] | null>(null);
   const pendingRow = useRef<ReportView["rows"][number] | null>(null);
-  const fullReport = !!checkedCsv && presentations?.some(part => part.snapshot_at);
+  const fullReport = !!checkedCsv && (!!v.stockCount || presentations?.some(part => part.snapshot_at));
   const mismatch = unverifiedShares(v);
   const scale = barScale(v);
   const paired = comparisonScale(v);

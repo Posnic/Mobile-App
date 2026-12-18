@@ -2475,6 +2475,10 @@ export function AssistChat({
         return null;
       return () => api.healthCsv(reply, branchId);
     }
+    if (reply.intent && ["out_of_stock", "negative_stock", "zero_stock"].includes(reply.intent))
+      return branchId && reply.catalog_branch === branchId && reply.pageHashes?.length && reply.presentation?.stockCount
+        ? () => api.stockCsv(reply, branchId)
+        : null;
     if (reply.intent === "tax_payable")
       return branchId && reply.tax_export
         ? () => api.taxCsv(reply, branchId)
