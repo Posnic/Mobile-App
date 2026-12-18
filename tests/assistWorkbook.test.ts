@@ -36,6 +36,51 @@ test("refuses ambiguous worksheets, formula prices, styled numeric identifiers a
     assert.throws(() => readAssistWorkbook(workbook), /assistWorkbookInvalid/);
 });
 
+test("Excel ignores empty formatting rows and preserves original row numbers", () => {
+  const bytes = modify("xl/worksheets/sheet1.xml", (text) =>
+    text
+      .replace(/r="([A-Z]*)2"/g, (_, col) => 'r="' + col + '8"')
+      .replace('<row r="8">', '<row r="3"><c r="B3" s="1"/></row><row r="8">'),
+  );
+  const selection = readAssistWorkbook(bytes);
+  assert.equal(selection.count, 1);
+  assert.deepEqual(selection.rowNumbers, [8]);
+  assert.equal(
+    selection.encode("prices"),
+    readAssistWorkbook(original).encode("prices"),
+  );
+});
+
+test("Excel blocks percentages, dates, and unsafe numeric SKUs before upload", () => {
+  for (const [column, format, number] of [
+    ["B", 9, "0.5"],
+    ["B", 10, "0.5"],
+    ["B", 14, "45850"],
+    ["B", 165, "0.25"],
+    ["C", 0, "1234567890123456"],
+    ["C", 0, "3E+1"],
+    ["C", 0, "1.25"],
+  ] as const) {
+    const archive = unzipSync(original);
+    archive["xl/styles.xml"] = strToU8(
+      '<styleSheet><numFmts><numFmt numFmtId="165" formatCode="0.0%"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="' +
+        format +
+        '"/></cellXfs></styleSheet>',
+    );
+    const sheet = "xl/worksheets/sheet1.xml";
+    archive[sheet] = strToU8(
+      strFromU8(archive[sheet]!).replace(
+        new RegExp('<c r="' + column + '2".*?</c>'),
+        '<c r="' + column + '2" s="1"><v>' + number + "</v></c>",
+      ),
+    );
+    assert.throws(
+      () => readAssistWorkbook(zipSync(archive)),
+      /assistWorkbookInvalid/,
+    );
+  }
+});
+
 test("sparse Excel prices retain worksheet coordinates for review errors", () => {
   const bytes = modify("xl/worksheets/sheet1.xml", (xml) =>
     xml.replace(/r="([A-Z]*)2"/g, (_, column) => 'r="' + column + '19"'),

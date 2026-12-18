@@ -1,3 +1,24 @@
+import {
+  deliveryLines,
+  type DeliveryLine,
+  type DeliveryChoice,
+  type DeliveryPreview,
+} from "../services/assistDelivery";
+import {
+  SchedulePreview,
+  ScheduleManager,
+  type ScheduleState,
+} from "./AssistSchedules";
+import { matchesOwner } from "../services/assistSchedule";
+import { AssistSupplierPayment } from "./AssistSupplierPayment";
+import type { SupplierOutcome } from "../services/assistSupplierPayment";
+import { AssistReport } from "./AssistReport";
+import { ModelPicker } from "./AssistModelPicker";
+import {
+  chatModels,
+  selectedModel,
+  type ModelChoice,
+} from "../services/assistModels";
 import React, {
   useCallback,
   useEffect,
@@ -7,6 +28,8 @@ import React, {
 } from "react";
 import {
   ActivityIndicator,
+  ScrollView,
+  useWindowDimensions,
   Linking,
   Image,
   Pressable,
@@ -15,12 +38,30 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { vault } from "../platform/vault";
+import {
+  refundLines,
+  remapRefundDraft,
+  pendingRefund,
+  refundMarker,
+} from "../services/assistRefund";
+import { pendingCheckout } from "../services/assistCheckoutMarker";
+import {
+  checkoutSnapshot,
+  promotionOptions,
+  validCataloguePreview,
+  verifiedCollection,
+  conversionPreview,
+} from "../services/mobileAssist";
 import { ApiError, PosnicApi } from "../services/api";
 import {
   MobileAssist,
+  saleSelection,
+  type SalePicker,
   type AssistAccess,
   type KotLookup,
   type AssistTurn,
+  type RefundQuote,
   type AssistItem,
   type AssistTax,
   type HistoryPage,
@@ -36,13 +77,148 @@ import {
   namedDocumentPrompt,
   readOrderDocument,
 } from "../services/assistDocument";
+import {
+  prepareCart,
+  quantityValue,
+  type CartRow,
+} from "../services/assistCart";
+import { splitPreview } from "../services/assistSplit";
+import { revisedTender, tenderPreview } from "../services/assistTender";
 import { cashReply } from "../services/assistCashReply";
 import { readAssistCsv } from "../services/assistCsv";
 import { documentReadingPrompt } from "../services/assistDocumentPrompts";
+type SpreadsheetRow = {
+  row: number;
+  name: string;
+  sku: string;
+  before: number | null;
+  after: number;
+  action?: "create" | "update";
+  stockBefore?: number | null;
+  stockAfter?: number;
+};
+function SpreadsheetReview({
+  saved,
+  rows,
+  p,
+  t,
+}: {
+  saved: boolean;
+  rows: SpreadsheetRow[];
+  p: Props["palette"];
+  t: Props["t"];
+}) {
+  const [offset, setOffset] = useState(0);
+  const size = 3;
+  const range = Math.min(rows.length, offset + size);
+  const pair = {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  } as const;
+  function step(label: string, delta: number, disabled: boolean) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        onPress={() => setOffset(offset + delta)}
+        style={({ pressed }) => ({
+          minHeight: 44,
+          justifyContent: "center",
+          paddingHorizontal: 12,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: p.line,
+          backgroundColor: pressed ? p.soft : p.paper,
+        })}
+      >
+        <Text
+          style={{ color: disabled ? p.muted : p.accent, fontWeight: "600" }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      {rows.slice(offset, range).map((r) => (
+        <View
+          key={r.row}
+          style={{
+            backgroundColor: p.paper,
+            borderColor: p.line,
+            borderWidth: 1,
+            borderRadius: 12,
+            padding: 12,
+            gap: 6,
+          }}
+        >
+          <View style={pair}>
+            <Text selectable style={{ color: p.muted, fontSize: 13 }}>
+              #{r.row} · {r.sku}
+            </Text>
+            {!saved && r.action && (
+              <Text style={{ color: p.accent, fontWeight: "600" }}>
+                {t(r.action === "create" ? "add" : "edit")}
+              </Text>
+            )}
+          </View>
+          <Text
+            selectable
+            style={{ color: p.ink, fontWeight: "700", fontSize: 16 }}
+          >
+            {r.name}
+          </Text>
+          <View style={pair}>
+            <Text style={{ color: p.muted }}>{t("price")}</Text>
+            <Text
+              style={{
+                color: p.ink,
+                fontWeight: "600",
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {saved || r.action === "create" ? "" : (r.before ?? "—") + " → "}
+              {r.after}
+            </Text>
+          </View>
+          {r.stockAfter !== undefined && (
+            <View style={pair}>
+              <Text style={{ color: p.muted }}>{t("inventory")}</Text>
+              <Text style={{ color: p.ink, fontWeight: "600" }}>
+                {saved || r.action === "create"
+                  ? ""
+                  : (r.stockBefore ?? "—") + " → "}
+                {r.stockAfter}
+              </Text>
+            </View>
+          )}
+        </View>
+      ))}
+      {rows.length > size && (
+        <View style={pair}>
+          {step(t("previous"), -size, offset === 0)}
+          <Text accessibilityLiveRegion="polite" style={{ color: p.ink }}>
+            {offset + 1}–{range} / {rows.length}
+          </Text>
+          {step(t("next"), size, range === rows.length)}
+        </View>
+      )}
+    </View>
+  );
+}
+
 type ChatFile = {
+  recovery?: "rows" | "audit";
+  spreadsheetRows?: SpreadsheetRow[];
   name: string;
   document?: ReturnType<typeof readOrderDocument>;
   documentReview?: AssistTurn;
+  staleSale?: boolean;
   photo?: { data: string; target: string };
   selection?: ReturnType<typeof readAssistCsv> & { rowNumbers?: number[] };
   review?: string;
@@ -51,25 +227,76 @@ type ChatFile = {
   tableSearch?: string;
   ticket?: Awaited<ReturnType<MobileAssist["prepareKitchenTicket"]>>;
 };
+type DeliveryOutcome = {
+  state: "Partial" | "Received" | "unknown";
+  review: Omit<DeliveryPreview, "token">;
+};
 type Entry = {
+  savedFeedback?: SavedMessage["payload"]["feedback_state"];
+  conversionState?: "uncertain" | "saved" | "cancelled" | "refused";
+  conversionMessage?: string;
+  collectionState?: "uncertain" | "saved" | "cancelled" | "rejected";
+  collectionError?: string;
+  scheduleState?: ScheduleState;
+  reviewFilter?: string;
+  pendingDecision?: "save" | "cancel" | "edit";
+  cancelledMessage?: string;
+  revisionText?: string;
+  supplierOutcome?: SupplierOutcome;
+  delivery?: DeliveryOutcome;
+  refund?: {
+    quote?: RefundQuote;
+    qty?: string[];
+    selected?: string[];
+    reload?: boolean;
+    recorded?: string;
+    uncertain?: boolean;
+    message?: string;
+  };
+  settled?: boolean;
+  suspendedSale?: {
+    reply: AssistTurn;
+    tender?: string;
+    waitingForCash?: boolean;
+  };
   canRefreshPrint?: boolean;
   question: string;
   reply: AssistTurn;
   localDocument?: boolean;
   result?: string;
+  staleSale?: boolean;
+  changedSale?: string;
+  splitFields?: Record<string, string>;
   waitingForCash?: boolean;
+  tender?: string;
+  decisionStatus?: "saved" | "cancelled";
   savedItemId?: string;
   savedTaxId?: string;
   item?: AssistItem;
 };
+// Bind approval to the exact basket visible when the message was queued.
+function currentCart(entry?: Pick<Entry, "reply" | "result">) {
+  return entry?.reply.cash_review && !entry.result
+    ? entry.reply.cash_review + ":" + (entry.reply.revision ?? 0)
+    : undefined;
+}
 type QueuedQuestion = {
+  model?: ModelChoice;
+  selection?: { label: string; cart?: string };
   cashReview?: string;
+  pausedCart?: string;
+  tender?: string;
   id: number;
   text: string;
   documentId?: number;
 };
 type Props = {
+  checkoutScope: string;
+  shopId: string;
+  staffId: string;
+  branchId: string;
   initialSettings?: boolean;
+  scrollRef: React.RefObject<ScrollView | null>;
   base: string;
   locale: string;
   currency: string;
@@ -93,9 +320,945 @@ const modes = {
   auto: "assistAuto",
 } as const;
 
+function ReceiptList({
+  viewport,
+  report,
+  p,
+  t,
+}: {
+  viewport: number;
+  report: NonNullable<AssistTurn["recent_sales"]>;
+  p: Props["palette"];
+  t: Props["t"];
+}) {
+  const [offset, setOffset] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  // Reserve the heading and pager within the transcript, excluding the composer and app chrome.
+  const size = Math.min(
+      5,
+      Math.max(
+        1,
+        Math.floor((viewport - 140) / (115 * Math.max(1, fontScale))),
+      ),
+    ),
+    count = report.entries.length;
+  const start = Math.floor(Math.min(offset, count - 1) / size) * size;
+  const muted = { color: p.muted, fontSize: 13, lineHeight: 19 };
+  const strong = { color: p.ink, fontWeight: "600" } as const;
+  const pair = {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  } as const;
+  function step(delta: number, label: string, disabled: boolean) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => setOffset(start + delta * size)}
+        style={({ pressed }) => ({
+          minHeight: 44,
+          minWidth: 64,
+          justifyContent: "center",
+          alignItems: "center",
+          borderRadius: 9,
+          paddingHorizontal: 10,
+          backgroundColor: pressed ? p.soft : p.paper,
+          borderColor: p.line,
+          borderWidth: 1,
+        })}
+      >
+        <Text style={{ ...strong, color: disabled ? p.muted : p.accent }}>
+          {label}
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View
+      testID="assist-receipts"
+      style={{
+        borderColor: p.line,
+        borderWidth: 1,
+        borderRadius: 14,
+        backgroundColor: p.paper,
+        overflow: "hidden",
+      }}
+    >
+      <Text
+        accessibilityRole="header"
+        style={{
+          ...strong,
+          backgroundColor: p.soft,
+          padding: 13,
+          fontSize: 16,
+          lineHeight: 22,
+        }}
+      >
+        {report.heading}
+      </Text>
+      {report.entries.slice(start, start + size).map((r) => (
+        <View
+          key={r.id}
+          style={{
+            borderTopColor: p.line,
+            borderTopWidth: 1,
+            padding: 13,
+            gap: 5,
+          }}
+        >
+          <View style={pair}>
+            <Text selectable style={{ ...strong, fontSize: 15 }}>
+              {r.receipt}
+            </Text>
+            <Text
+              selectable
+              style={{ ...strong, fontSize: 17, fontVariant: ["tabular-nums"] }}
+            >
+              {r.amount}
+            </Text>
+          </View>
+          {r.customer ? (
+            <Text selectable style={{ color: p.ink }}>
+              {r.customer}
+            </Text>
+          ) : null}
+          <View style={pair}>
+            <Text style={muted}>{r.date}</Text>
+            {r.payment ? <Text style={muted}>{r.payment}</Text> : null}
+          </View>
+          {r.balance ? (
+            <Text style={{ ...strong, color: p.danger }}>
+              {t("assistBalanceDue")} · {r.balance}
+            </Text>
+          ) : null}
+          {r.lines?.map((line, index) => {
+            const value = Number(line.price);
+            const price =
+              line.price != null &&
+              String(line.price).trim() &&
+              Number.isFinite(value)
+                ? [
+                    r.currency,
+                    value.toLocaleString("en", {
+                      useGrouping: false,
+                      minimumFractionDigits: r.currencyDigits,
+                      maximumFractionDigits: 8,
+                    }),
+                  ].join(" ")
+                : "—";
+            return (
+              <View
+                key={index}
+                style={{
+                  ...pair,
+                  borderTopColor: p.line,
+                  borderTopWidth: 1,
+                  marginTop: 5,
+                  paddingTop: 10,
+                }}
+              >
+                <Text selectable style={{ color: p.ink }}>
+                  {line.name || "—"}
+                </Text>
+                <Text selectable style={muted}>
+                  {line.qty ?? "—"} × {price}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ))}
+      {count > size ? (
+        <View
+          style={{
+            ...pair,
+            borderTopColor: p.line,
+            borderTopWidth: 1,
+            padding: 10,
+          }}
+        >
+          {step(-1, t("previous"), start === 0)}
+          <Text accessibilityLiveRegion="polite" style={muted}>
+            {start + 1}–{Math.min(count, start + size)} / {count}
+          </Text>
+          {step(1, t("next"), start + size >= count)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function SaleChoices({
+  picker,
+  currency,
+  api,
+  palette: p,
+  t,
+  disabled,
+  choose,
+}: Pick<Props, "palette" | "t" | "currency"> & {
+  picker: Pick<SalePicker, "query" | "choices" | "quantity" | "quoted">;
+  api: MobileAssist;
+  disabled: boolean;
+  choose: (item: SalePicker["choices"][number]) => void;
+}) {
+  const [query, setQuery] = useState(picker.query);
+  const [result, setResult] = useState<{
+    query: string;
+    items?: SalePicker["choices"];
+  }>({ query: picker.query, items: picker.choices });
+  const [attempt, retry] = useState(0);
+  const term = query.trim();
+  useEffect(() => {
+    if (!term || term === picker.query || disabled) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void api.searchSaleItems(term).then(
+        (items) => {
+          if (active) setResult({ query: term, items });
+        },
+        () => {
+          if (active) setResult({ query: term });
+        },
+      );
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [api, term, picker, disabled, attempt]);
+  const items = term === picker.query ? picker.choices : result.items;
+  return (
+    <View style={{ gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          borderWidth: 1,
+          borderColor: p.line,
+          borderRadius: 12,
+          paddingHorizontal: 12,
+          gap: 8,
+        }}
+      >
+        <Feather name="search" size={18} color={p.muted} />
+        <TextInput
+          autoFocus
+          selectTextOnFocus
+          testID="assist-item-search"
+          accessibilityLabel={t("search")}
+          placeholder={t("search")}
+          value={query}
+          onChangeText={(v) => {
+            setQuery(v);
+            setResult({ query: "" });
+          }}
+          maxLength={100}
+          editable={!disabled}
+          style={{ flex: 1, minHeight: 46, color: p.ink }}
+        />
+        {query ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("clear")}
+            onPress={() => setQuery("")}
+            disabled={disabled}
+            style={{ padding: 10 }}
+          >
+            <Feather name="x" size={18} color={p.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+      {!term ? null : term !== picker.query && term !== result.query ? (
+        <ActivityIndicator color={p.accent} />
+      ) : !items ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setResult({ query: "" });
+            retry((n) => n + 1);
+          }}
+          style={{ backgroundColor: p.soft, borderRadius: 10, padding: 14 }}
+        >
+          <Text style={{ color: p.accent }}>{t("retry")}</Text>
+        </Pressable>
+      ) : !items.length ? (
+        <Text style={{ color: p.muted }}>{t("noItems")}</Text>
+      ) : (
+        items.map((item) => (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            accessibilityLabel={[item.name, item.code]
+              .filter(Boolean)
+              .join(" · ")}
+            disabled={disabled}
+            onPress={() => choose(item)}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              borderRadius: 12,
+              padding: 12,
+              borderColor: p.line,
+              borderWidth: 1,
+              backgroundColor: p.soft,
+              opacity: pressed || disabled ? 0.55 : 1,
+            })}
+          >
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ fontWeight: "600", color: p.ink }}>
+                {item.name}
+              </Text>
+              {item.selling_price !== undefined && (
+                <Text
+                  style={{
+                    color:
+                      picker.quoted &&
+                      Number(picker.quoted) !== item.selling_price
+                        ? p.danger
+                        : p.ink,
+                    fontWeight: "500",
+                  }}
+                >
+                  {t("price")} · {currency} {item.selling_price}
+                </Text>
+              )}
+              {!!item.code && (
+                <Text style={{ color: p.muted }}>{item.code}</Text>
+              )}
+            </View>
+            <Text style={{ color: p.accent, fontWeight: "600" }}>
+              {picker.quantity} ×
+            </Text>
+            <Feather name="plus-circle" size={20} color={p.accent} />
+          </Pressable>
+        ))
+      )}
+    </View>
+  );
+}
+
+function CartEditor({
+  review,
+  rows: initial,
+  discount: initialDiscount,
+  method,
+  api,
+  palette: p,
+  t,
+  currency,
+  disabled,
+  error,
+  save,
+  cancel,
+}: Pick<Props, "palette" | "t" | "currency"> & {
+  review: AssistTurn;
+  rows: CartRow[];
+  method?: string;
+  discount: number;
+  api: MobileAssist;
+  disabled: boolean;
+  error?: string | null;
+  save: (draft: NonNullable<ReturnType<typeof prepareCart>>) => void;
+  cancel: () => void;
+}) {
+  const [rows, setRows] = useState(initial);
+  const [discount, setDiscount] = useState(String(initialDiscount));
+  const [adding, setAdding] = useState(false);
+  const picker = useMemo(() => ({ query: "", choices: [], quantity: 1 }), []);
+  const draft = useMemo(() => prepareCart(rows, discount), [rows, discount]);
+  const [quote, setQuote] = useState<{
+    draft: NonNullable<typeof draft>;
+    total?: number;
+  }>();
+  const original = useMemo(
+    () => prepareCart(initial, String(initialDiscount)),
+    [initial, initialDiscount],
+  );
+  const unchanged =
+    draft &&
+    draft.lines_text === original?.lines_text &&
+    draft.discount_percent === original.discount_percent;
+  useEffect(() => {
+    if (!draft || unchanged || disabled) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      api.calculateCart(review, draft).then(
+        (total) => {
+          if (current) setQuote({ draft, total });
+        },
+        () => {
+          if (current) setQuote({ draft });
+        },
+      );
+    }, 80);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [api, review, draft, disabled, unchanged]);
+  const summary = review.receipt_summary!;
+  const total = unchanged
+    ? summary.total
+    : quote && quote.draft === draft
+      ? quote.total
+      : undefined;
+  const field = {
+    color: p.ink,
+    backgroundColor: p.paper,
+    borderColor: p.line,
+    borderRadius: 10,
+    borderWidth: 1,
+    minHeight: 46,
+    paddingHorizontal: 10,
+    textAlign: "center" as const,
+    fontSize: 16,
+  };
+  const row = {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 8,
+    flexWrap: "wrap" as const,
+  };
+  function button(
+    icon: React.ComponentProps<typeof Feather>["name"],
+    label: string,
+    click: () => void,
+    off = false,
+    primary = false,
+    iconOnly = false,
+  ) {
+    const unavailable = off || disabled;
+    const filled = primary && !unavailable;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={unavailable}
+        style={({ pressed }) => ({
+          ...row,
+          justifyContent: "center",
+          minWidth: 44,
+          minHeight: 46,
+          alignContent: "center",
+          paddingHorizontal: iconOnly ? 8 : 14,
+          borderWidth: 1,
+          borderColor: filled ? p.accent : p.line,
+          borderRadius: 11,
+          backgroundColor: filled
+            ? p.accent
+            : unavailable || pressed
+              ? p.soft
+              : p.paper,
+        })}
+        onPress={click}
+      >
+        <Feather
+          name={icon}
+          size={18}
+          color={unavailable ? p.muted : filled ? p.onAccent : p.accent}
+        />
+        {!iconOnly && (
+          <Text
+            style={{
+              color: unavailable ? p.muted : filled ? p.onAccent : p.ink,
+              fontWeight: "600",
+              flexShrink: 1,
+            }}
+          >
+            {label}
+          </Text>
+        )}
+      </Pressable>
+    );
+  }
+  function updateQty(id: string, qty: string) {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, qty } : r)));
+  }
+  const valid = rows.every((r) => quantityValue(r.qty) !== undefined);
+  return (
+    <ScrollView
+      testID="assist-cart-editor"
+      style={{ flex: 1 }}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ gap: 14, padding: 16 }}
+    >
+      <View style={{ ...row, justifyContent: "space-between" }}>
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontSize: 20,
+            fontWeight: "700",
+            color: p.ink,
+            flexShrink: 1,
+          }}
+        >
+          {t("cart")}
+        </Text>
+        {button("x", t("cancel"), cancel, false, false, true)}
+      </View>
+      <View
+        style={{
+          gap: 14,
+          borderWidth: 1,
+          borderColor: p.line,
+          borderRadius: 14,
+          padding: 14,
+          backgroundColor: p.paper,
+        }}
+      >
+        {rows.map((r, i) => {
+          const n = quantityValue(r.qty);
+          const step = (delta: number) =>
+            updateQty(
+              r.id,
+              String(Math.round((Number(n) + delta) * 1000) / 1000),
+            );
+          return (
+            <View
+              key={r.id}
+              style={{
+                gap: 9,
+                borderBottomWidth: 1,
+                borderColor: p.line,
+                paddingBottom: 14,
+              }}
+            >
+              <View style={{ ...row, justifyContent: "space-between" }}>
+                <Text
+                  style={{
+                    fontWeight: "700",
+                    fontSize: 16,
+                    color: p.ink,
+                    flexShrink: 1,
+                  }}
+                >
+                  {r.name}
+                </Text>
+                {r.price !== undefined && (
+                  <Text style={{ color: p.muted }}>
+                    {currency} {r.price}
+                  </Text>
+                )}
+              </View>
+              <View style={row}>
+                {button(
+                  "minus",
+                  t("remove") + " · " + r.name,
+                  () => step(-1),
+                  !n || n <= 1,
+                  false,
+                  true,
+                )}
+                <TextInput
+                  testID={"assist-qty-" + i}
+                  accessibilityLabel={t("quantity") + " · " + r.name}
+                  value={r.qty}
+                  editable={!disabled}
+                  onChangeText={(v) => updateQty(r.id, v)}
+                  selectTextOnFocus
+                  keyboardType="decimal-pad"
+                  style={{
+                    ...field,
+                    flex: 1,
+                    minWidth: 68,
+                    borderColor: n ? p.line : p.danger,
+                  }}
+                />
+                {button(
+                  "plus",
+                  t("add") + " · " + r.name,
+                  () => step(1),
+                  !n || n > 998,
+                  false,
+                  true,
+                )}
+                {rows.length > 1 &&
+                  button(
+                    "trash-2",
+                    t("clear") + " · " + r.name,
+                    () => setRows((prev) => prev.filter((x) => x.id !== r.id)),
+                    false,
+                    false,
+                    true,
+                  )}
+              </View>
+              {!n && (
+                <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                  {t("invalidQuantity")}
+                </Text>
+              )}
+            </View>
+          );
+        })}
+        {adding ? (
+          <View style={{ gap: 8 }}>
+            <SaleChoices
+              picker={picker}
+              api={api}
+              currency={currency}
+              palette={p}
+              t={t}
+              disabled={disabled}
+              choose={(item) => {
+                const old = rows.find((r) => r.id === item.id);
+                if (old)
+                  updateQty(
+                    old.id,
+                    String(
+                      Math.round((Number(quantityValue(old.qty)) + 1) * 1000) /
+                        1000,
+                    ),
+                  );
+                else
+                  setRows([
+                    ...rows,
+                    {
+                      id: item.id,
+                      name: item.name,
+                      price: item.selling_price,
+                      qty: "1",
+                    },
+                  ]);
+                setAdding(false);
+              }}
+            />
+            {button("x", t("close"), () => setAdding(false))}
+          </View>
+        ) : (
+          button("plus", t("add"), () => setAdding(true), !valid)
+        )}
+        <View style={{ ...row, justifyContent: "space-between" }}>
+          <Text style={{ color: p.ink, fontWeight: "600" }}>
+            {t("assistDiscount")} (%)
+          </Text>
+          <TextInput
+            accessibilityLabel={t("assistDiscount")}
+            testID="assist-discount"
+            keyboardType="decimal-pad"
+            value={discount}
+            editable={!disabled}
+            onChangeText={setDiscount}
+            selectTextOnFocus
+            style={{ ...field, minWidth: 88 }}
+          />
+        </View>
+        {draft && (
+          <View
+            style={{
+              ...row,
+              backgroundColor: p.soft,
+              padding: 12,
+              borderRadius: 10,
+              justifyContent: "space-between",
+            }}
+          >
+            <Text style={{ color: p.ink }}>{t("total")}</Text>
+            <Text
+              testID="assist-draft-total"
+              accessibilityLiveRegion="polite"
+              style={{
+                color: p.ink,
+                fontSize: 18,
+                fontWeight: "700",
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {total !== undefined
+                ? summary.currency + " " + total.toFixed(summary.currencyDigits)
+                : quote?.draft === draft
+                  ? t("unavailable")
+                  : t("loading")}
+            </Text>
+          </View>
+        )}
+        {!draft && valid && (
+          <Text accessibilityRole="alert" style={{ color: p.danger }}>
+            {t("assistDiscount")} · 0–100% · {t("invalidAmount")}
+          </Text>
+        )}
+      </View>
+      {!!error && (
+        <Text accessibilityRole="alert" style={{ color: p.danger }}>
+          {error}
+        </Text>
+      )}
+      {button(
+        "check",
+        method ? t("inventoryReview") + " · " + method : t("assistCashReview"),
+        () => draft && save(draft),
+        !draft || adding,
+        true,
+      )}
+    </ScrollView>
+  );
+}
+
+function AssistDelivery({
+  outcome,
+  record,
+  instruction,
+  choices,
+  api,
+  p,
+  t,
+  run,
+  busy,
+}: {
+  outcome?: DeliveryOutcome;
+  record: (result: DeliveryOutcome) => void;
+  instruction: string;
+  choices: DeliveryChoice[];
+  api: MobileAssist;
+  p: Props["palette"];
+  t: Props["t"];
+  run: (fn: () => Promise<void>) => Promise<void>;
+  busy: boolean;
+}) {
+  const [selected, setOrder] = useState<DeliveryChoice>();
+  const order = outcome?.review ?? selected;
+  const [lines, setLines] = useState<DeliveryLine[]>([]);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<DeliveryPreview>();
+  const state = outcome?.state;
+  const summary = outcome?.review ?? preview;
+  const [notice, setNotice] = useState("");
+  const submitted = useRef(false);
+  const chosen = deliveryLines(lines, values);
+  function action(
+    label: string,
+    press: () => void,
+    primary = false,
+    disabled = false,
+  ) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={busy || disabled}
+        onPress={press}
+        style={({ pressed }) => ({
+          opacity: busy || disabled ? 0.48 : pressed ? 0.75 : 1,
+          minHeight: 46,
+          justifyContent: "center",
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          borderRadius: 12,
+          borderColor: primary ? p.accent : p.line,
+          borderWidth: 1,
+          backgroundColor: primary ? p.accent : p.paper,
+        })}
+      >
+        <Text
+          style={{
+            color: primary ? p.onAccent : p.ink,
+            fontWeight: "600",
+            textAlign: primary ? "center" : "left",
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  }
+  const step = (fn: () => Promise<void>) =>
+    void run(async () => {
+      setNotice("");
+      try {
+        await fn();
+      } catch (e) {
+        setNotice(
+          e instanceof ApiError && e.detail ? e.detail : t("deliveryChanged"),
+        );
+      }
+    });
+  const cancel = () => {
+    setOrder(undefined);
+    setPreview(undefined);
+    setValues({});
+    setLines([]);
+    setNotice("");
+  };
+  const commit = () => {
+    if (!preview || submitted.current) return;
+    void run(async () => {
+      submitted.current = true;
+      const { supplier, reference, items } = preview;
+      let status: DeliveryOutcome["state"];
+      try {
+        status = await api.confirmDelivery(lines, preview);
+      } catch {
+        status = "unknown";
+      }
+      setPreview(undefined);
+      record({ review: { supplier, reference, items }, state: status });
+    });
+  };
+  return (
+    <View
+      testID="assist-delivery"
+      style={{
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: p.line,
+        backgroundColor: p.paper,
+        padding: 14,
+        gap: 12,
+      }}
+    >
+      <Text style={{ fontSize: 17, fontWeight: "700", color: p.ink }}>
+        {t("inventoryreceive")}
+      </Text>
+      {!order ? (
+        <>
+          <Text style={{ color: p.muted, lineHeight: 21 }}>{instruction}</Text>
+          {choices.map((c) => (
+            <View key={c.id}>
+              {action(c.supplier + " · " + c.reference, () =>
+                step(async () => {
+                  const pending = await api.pendingDelivery(c);
+                  setLines(pending);
+                  setOrder(c);
+                }),
+              )}
+            </View>
+          ))}
+        </>
+      ) : (
+        <>
+          <Text style={{ fontWeight: "600", color: p.ink }}>
+            {order.supplier} · {order.reference}
+          </Text>
+          {summary ? (
+            <>
+              {summary.items.map((item) => (
+                <View
+                  key={item.item_id}
+                  style={{
+                    gap: 4,
+                    borderTopWidth: 1,
+                    borderTopColor: p.line,
+                    paddingTop: 10,
+                  }}
+                >
+                  <Text style={{ color: p.ink, fontWeight: "600" }}>
+                    {item.name} · {item.sku}
+                  </Text>
+                  <Text style={{ color: p.ink }}>
+                    {state === "unknown"
+                      ? t("quantity")
+                      : t("inventoryIncrease") + " +"}
+                    {state === "unknown" ? " · " : ""}
+                    {item.qty}
+                  </Text>
+                </View>
+              ))}
+              {state ? (
+                <Text
+                  accessibilityRole="alert"
+                  testID="delivery-result"
+                  style={{
+                    fontWeight: "600",
+                    color: state === "unknown" ? p.danger : p.ink,
+                  }}
+                >
+                  {t(
+                    state === "unknown"
+                      ? "deliveryUncertain"
+                      : state === "Partial"
+                        ? "deliveryPartial"
+                        : "deliveryDone",
+                  )}
+                </Text>
+              ) : (
+                <>
+                  {action(t("inventoryConfirm"), commit, true)}
+                  {action(t("edit"), () => setPreview(undefined))}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {lines.map((line) => {
+                const value = values[line.item_id] ?? "";
+                const invalid =
+                  !!value.trim() && !deliveryLines([line], values);
+                return (
+                  <View key={line.item_id} style={{ gap: 6 }}>
+                    <Text style={{ color: p.ink, fontWeight: "600" }}>
+                      {line.name} · {line.sku}
+                    </Text>
+                    <Text style={{ color: p.muted }}>
+                      {t("deliveryOutstanding")} · {line.remaining}
+                    </Text>
+                    <TextInput
+                      editable={!busy}
+                      testID={"delivery-" + line.item_id}
+                      accessibilityLabel={t("quantity") + " · " + line.sku}
+                      keyboardType="decimal-pad"
+                      placeholder="—"
+                      placeholderTextColor={p.muted}
+                      value={value}
+                      style={{
+                        borderRadius: 10,
+                        minHeight: 46,
+                        paddingHorizontal: 12,
+                        fontSize: 16,
+                        color: p.ink,
+                        borderWidth: 1,
+                        borderColor: invalid ? p.danger : p.line,
+                      }}
+                      onChangeText={(v) => {
+                        setValues((old) => ({ ...old, [line.item_id]: v }));
+                        setNotice("");
+                      }}
+                    />
+                    {invalid && (
+                      <Text style={{ color: p.danger }}>
+                        {t("quantity")} &gt; 0 · ≤ {line.remaining} · 0.001
+                      </Text>
+                    )}
+                  </View>
+                );
+              })}
+              {action(
+                t("inventoryReview"),
+                () => {
+                  if (chosen && selected)
+                    step(async () =>
+                      setPreview(await api.reviewDelivery(selected, chosen)),
+                    );
+                },
+                true,
+                !chosen,
+              )}
+            </>
+          )}
+          {!state && action(t("cancel"), cancel)}
+        </>
+      )}
+      {!!notice && (
+        <Text accessibilityRole="alert" style={{ color: p.danger }}>
+          {notice}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 export function AssistChat({
+  shopId,
+  staffId,
+  checkoutScope,
+  branchId,
   base,
   initialSettings = false,
+  scrollRef,
   palette: p,
   locale,
   currency,
@@ -103,10 +1266,29 @@ export function AssistChat({
   close,
 }: Props) {
   const api = useMemo(
-    () => new MobileAssist(new PosnicApi(base, fetch, 60000)),
-    [base],
+    () =>
+      new MobileAssist(
+        new PosnicApi(base, fetch, 60000, { id: shopId, branchId, staffId }),
+      ),
+    [base, shopId, branchId, staffId],
   );
+  const [recovery, setRecovery] = useState<{
+    raw: string;
+    refund?: Entry;
+    summary?: AssistTurn["receipt_summary"];
+    state: "unknown" | "ready" | "processing" | "unavailable" | "verify_stock" | "payment_required";
+    refundConflict?: string;
+    repairBill?: string;
+  }>();
+  const pendingPayment = useRef(false);
+  const revealedTurn = useRef(-1);
+  const turnOffsets = useRef<number[]>([]);
+  const lastReview = useRef<string | undefined>(undefined);
   const [access, setAccess] = useState<AssistAccess>();
+  const [model, setModel] = useState<ModelChoice>();
+  const models = useMemo(() => chatModels(access), [access]);
+  const choice = selectedModel(models, model, access?.models?.defaultModel);
+  const [cartIndex, setCartIndex] = useState<number>();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [votes, setVotes] = useState<Record<string, boolean>>({});
   const [notes, setNotes] = useState<Record<string, string | undefined>>({});
@@ -122,7 +1304,24 @@ export function AssistChat({
   const [history, setHistory] = useState<HistoryPage | null>(null);
   const [historyQuery, setHistoryQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
+  const [historyError, setHistoryError] = useState<"search" | "page">();
+  const [failedQuery, setFailedQuery] = useState("");
+  const [failedChat, setFailedChat] = useState<string>();
   const [input, setInput] = useState("");
+  const composerRef = useRef<TextInput>(null);
+  const composerScroll = useRef<ScrollView>(null);
+  const inputY = useRef(0);
+  const { height: viewportHeight } = useWindowDimensions();
+  const shortScreen = viewportHeight < 480;
+  const [transcriptWidth, setTranscriptWidth] = useState(0);
+  const [transcriptHeight, setTranscriptHeight] = useState(0);
+  const revealInput = () =>
+    composerScroll.current?.scrollTo({
+      y: Math.max(0, inputY.current - 6),
+      animated: false,
+    });
+  const revealTurn = (y: number) =>
+    scrollRef.current?.scrollTo({ y, animated: false });
   const [showStarter, setShowStarter] = useState(false);
   const [queue, setQueue] = useState<QueuedQuestion[]>([]);
   const nextQuestion = useRef(0);
@@ -165,16 +1364,22 @@ export function AssistChat({
             e instanceof ApiError
               ? e.detail || t(e.message)
               : e instanceof Error &&
-                  [
-                    "assistCsvInvalid",
-                    "assistWorkbookInvalid",
-                    "assistFileInvalid",
-                    "assistPdfInvalid",
-                    "photoInvalid",
-                    "assistMicUnavailable",
-                  ].includes(e.message)
-                ? t(e.message)
-                : t("networkError"),
+                  e.message === "assistWorkbookInvalid" &&
+                  "cell" in e &&
+                  "field" in e
+                ? e.cell + " · " + e.field + "\n" + t(e.message)
+                : e instanceof Error &&
+                    [
+                      "availability4",
+                      "assistCsvInvalid",
+                      "assistWorkbookInvalid",
+                      "assistFileInvalid",
+                      "assistPdfInvalid",
+                      "photoInvalid",
+                      "assistMicUnavailable",
+                    ].includes(e.message)
+                  ? t(e.message)
+                  : t("networkError"),
           );
       } finally {
         active.current = false;
@@ -183,18 +1388,29 @@ export function AssistChat({
     },
     [t],
   );
+  // Retrying access must restore the same checkout guard as a cold start.
+  function openSession() {
+    return run(async () => {
+      const value = await api.access();
+      const raw = await vault.checkoutMarker(checkoutScope);
+      if (!mounted.current) return;
+      setAccess(value);
+      if (raw) {
+        pendingPayment.current = true;
+        setRecovery({ raw, state: "unknown" });
+        await reconcile(raw, false);
+      }
+    });
+  }
   useEffect(() => {
     mounted.current = true;
-    void run(async () => {
-      const value = await api.access();
-      if (mounted.current) setAccess(value);
-    });
+    void openSession();
     return () => {
       mounted.current = false;
       capture.current?.abort();
       capture.current = null;
     };
-  }, [api, run]);
+  }, [api, run, checkoutScope]);
   function dictate() {
     if (capture.current) {
       capture.current.finish();
@@ -234,13 +1450,751 @@ export function AssistChat({
         all.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)),
       );
   };
-  const submitQuestion = (text: string, clearInput: boolean) => {
-    if (!text || !access) return;
+  // Side conversations preserve the cart identity for edits only. Approval
+  // still requires a visible review with the exact revision and tender.
+  function appendTurn(next: Entry) {
+    setEntries((all) => {
+      const last = all.at(-1);
+      const source = last?.suspendedSale ?? last;
+      const key = currentCart(source);
+      const picker = next.reply.item_picker;
+      const suspendedSale =
+        source &&
+        key &&
+        !next.reply.cash_review &&
+        (!picker || key === picker.cart_review)
+          ? {
+              reply: source.reply,
+              tender: source.tender,
+              waitingForCash: source.waitingForCash,
+            }
+          : undefined;
+      return [
+        ...all.map((old) => {
+          if (old.suspendedSale) return { ...old, suspendedSale: undefined };
+          if (!currentCart(old)) return old;
+          const bill = old.reply.receipt_summary;
+          return {
+            ...old,
+            waitingForCash: false,
+            reply: {
+              ...old.reply,
+              cash_review: undefined,
+              answer:
+                t(bill?.credit ? "assistCreditReview" : "assistCashReview") +
+                " · " +
+                (bill
+                  ? bill.currency +
+                    " " +
+                    bill.total.toFixed(bill.currencyDigits)
+                  : t("cart")),
+            },
+          };
+        }),
+        {
+          ...next,
+          suspendedSale,
+          tender: next.tender ?? (source && key && !last?.staleSale
+            ? revisedTender(source.reply, next.reply, source.tender)
+            : undefined),
+        },
+      ];
+    });
+  }
+  const cancelPaused = (question: string) => {
+    const sale = entries.at(-1)?.suspendedSale;
+    if (
+      !sale ||
+      active.current ||
+      pendingPayment.current ||
+      queue.length ||
+      !canApplyChanges
+    )
+      return;
+    void run(async () => {
+      await api.cancelCheckout(sale.reply);
+      if (!mounted.current) return;
+      setEntries((all) => {
+        const last = all.at(-1);
+        if (!last || last.suspendedSale !== sale) return all;
+        return [
+          ...all.slice(0, -1),
+          { ...last, suspendedSale: undefined },
+          { question, reply: { answer: t("assistCheckoutCancelled") } },
+        ];
+      });
+    });
+  };
+  function recordApproval(i: number, entry: Entry) {
+    const { reply, result, pendingDecision, revisionText, decisionStatus } =
+      entry;
+    const details = reply.review_details;
+    if (!details || !validCataloguePreview(reply)) return null;
+    if (reply.catalog_branch !== branchId) {
+      return (
+        <Text accessibilityRole="alert" style={{ color: p.danger }}>
+          {t("connectionWrongShop")}
+        </Text>
+      );
+    }
+    const heading =
+      "phone" in details
+        ? t("addCustomer")
+        : "discount" in details
+          ? t("category")
+          : "previous" in details
+            ? t("price")
+            : t("newItem");
+    const status =
+      revisionText !== undefined
+        ? t("edit")
+        : pendingDecision
+          ? t("retry")
+          : decisionStatus === "saved"
+            ? t("synced")
+            : decisionStatus === "cancelled"
+              ? t("inventorycancelled")
+              : result
+                ? ""
+                : t("inventoryReview");
+    const fields: [string, string][] = [];
+    if ("phone" in details) fields.push([t("phone"), details.phone]);
+    else if ("discount" in details)
+      fields.push([t("assistDiscount"), details.discount + "%"]);
+    else if ("previous" in details) {
+      const before =
+        details.previous === null
+          ? "—"
+          : details.currency + " " + details.previous;
+      const after = details.currency + " " + details.amount;
+      fields.push([
+        t("price"),
+        before + (locale.startsWith("en") ? " to " : " → ") + after,
+      ]);
+    } else {
+      fields.push(
+        [t("price"), details.currency + " " + details.amount],
+        [t("availabilityStock"), String(details.stock)],
+      );
+      if (details.includedTax)
+        fields.push([t("productTaxIncluded"), details.includedTax]);
+    }
+    const compact = transcriptHeight > 0 && transcriptHeight < 400;
+    const landscapeReview =
+      compact && transcriptWidth >= 620 && !result && revisionText === undefined && !pendingDecision;
+    return (
+      <View
+        testID="catalog-card"
+        onLayout={(event) => {
+          if (
+            !compact ||
+            result ||
+            i !== entries.length - 1 ||
+            lastReview.current === reply.proposal ||
+            revisionText !== undefined
+          )
+            return;
+          lastReview.current = reply.proposal;
+          const y = event.nativeEvent.layout.y;
+          requestAnimationFrame(() => {
+            if (mounted.current && lastReview.current === reply.proposal)
+              revealTurn((turnOffsets.current[i] ?? 0) + y - 4);
+          });
+        }}
+        style={{
+          flexDirection: landscapeReview ? "row" : "column",
+          alignItems: landscapeReview ? "center" : "stretch",
+          gap: compact ? 7 : 12,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: p.line,
+          padding: landscapeReview ? 6 : compact ? 10 : 14,
+          backgroundColor: p.paper,
+        }}
+      >
+        <View style={{ gap: compact ? 1 : 4, width: landscapeReview ? 148 : undefined }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 6,
+            }}
+          >
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: p.ink,
+                fontSize: 17,
+                fontWeight: "700",
+                flexShrink: 1,
+              }}
+            >
+              {heading}
+            </Text>
+            {!!status && (
+              <Text
+                testID="catalog-state"
+                style={{
+                  color: p.ink,
+                  backgroundColor: p.soft,
+                  fontSize: 13,
+                  fontWeight: "600",
+                  paddingVertical: 4,
+                  paddingHorizontal: 9,
+                  borderRadius: 12,
+                }}
+              >
+                {status}
+              </Text>
+            )}
+          </View>
+          <Text style={{ color: p.muted }}>{details.outlet}</Text>
+        </View>
+        <View
+          style={{
+            backgroundColor: p.soft,
+            borderRadius: 10,
+            flex: landscapeReview ? 1 : undefined,
+            padding: compact ? 8 : 12,
+            gap: compact ? 2 : 5,
+          }}
+        >
+          <Text
+            selectable
+            style={{ color: p.ink, fontSize: 16, fontWeight: "700" }}
+          >
+            {details.name}
+          </Text>
+          {"sku" in details && details.sku && (
+            <Text selectable style={{ color: p.muted }}>
+              SKU {details.sku}
+            </Text>
+          )}
+          {fields.map(([label, value]) => (
+            <View key={label} style={{ gap: 3, marginTop: compact ? 1 : 5 }}>
+              {label !== heading && (
+                <Text style={{ color: p.muted, fontSize: 13 }}>{label}</Text>
+              )}
+              <Text
+                selectable
+                testID="catalog-value"
+                style={{
+                  color: p.ink,
+                  fontWeight: "600",
+                  fontSize: 16,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {value}
+              </Text>
+            </View>
+          ))}
+        </View>
+        {result ? (
+          <Text
+            selectable
+            accessibilityLiveRegion="polite"
+            style={{ color: p.ink, lineHeight: 21 }}
+          >
+            {result}
+          </Text>
+        ) : (
+          catalogDecision(i, entry, landscapeReview)
+        )}
+      </View>
+    );
+  }
+
+  function conversionPanel(i: number, entry: Entry) {
+    const view = conversionPreview(entry.reply, branchId);
+    if (!view)
+      return <Text accessibilityRole="alert" style={{color:p.danger}}>{t("supplierReviewMismatch")}</Text>;
+    const state = entry.conversionState;
+    const retry = state === "uncertain";
+    const latest = i === entries.length - 1;
+    const actionable = retry || (!state && latest);
+    const locked = busy || queue.length > 0 || !canApplyChanges || pendingPayment.current;
+    const order = view.kind === "order";
+    const label = t(order ? "assistIssueInvoice" : "assistDraftInvoice");
+    const record = () => void run(async () => {
+      if (locked || !branchId || !actionable) return;
+      try {
+        const saved = await api.convertInvoice(entry.reply, branchId);
+        update(i, {
+          conversionState:"saved",
+          conversionMessage:t(saved.existing ? "assistExistingInvoice" : "assistInvoiceSaved") + " · " + saved.invoice_id,
+        });
+      } catch (error) {
+        const refused = error instanceof ApiError && [400,403,404,409].includes(error.status);
+        update(i, {
+          conversionState:refused ? "refused" : "uncertain",
+          conversionMessage:refused ? error.detail || t("supplierReviewMismatch") : t("assistDecisionRetry"),
+        });
+      }
+    });
+    const compact = transcriptHeight < 400;
+    const button = (key:string, text:string, action:()=>void, primary=false) => (
+      <Pressable accessibilityRole="button" testID={"conversion-"+key}
+        disabled={locked} onPress={action}
+        style={({pressed})=>({
+          flexGrow:1, minHeight:46, paddingHorizontal:12, paddingVertical:10,
+          justifyContent:"center", alignItems:"center", borderRadius:10, borderWidth:1,
+          borderColor:primary?p.accent:p.muted, backgroundColor:primary?p.accent:p.paper,
+          opacity:locked || pressed ? 0.6 : 1,
+        })}>
+        <Text style={{fontWeight:"600",color:primary?p.onAccent:p.ink}}>{text}</Text>
+      </Pressable>
+    );
+    return (
+      <View testID="conversion-review" style={{padding:compact?9:14,gap:compact?6:11,borderRadius:16,borderColor:p.line,borderWidth:1}}
+        onLayout={({nativeEvent:{layout}})=>{
+          if(!latest || state || lastReview.current===entry.reply.invoice_review)return;
+          lastReview.current=entry.reply.invoice_review;
+          requestAnimationFrame(()=>{
+            if(mounted.current && lastReview.current===entry.reply.invoice_review)
+              revealTurn(Math.max(0,(turnOffsets.current[i]??0)+layout.y-4));
+          });
+        }}>
+        <Text accessibilityRole="header" selectable style={{fontSize:17,fontWeight:"700",color:p.ink}}>{view.number}</Text>
+        <Text style={{color:p.muted}}>{t(order?"assistNoRebooking":"assistDraftOnly")}</Text>
+        <View style={{backgroundColor:p.soft,borderRadius:10,padding:10,gap:7}}>
+          {view.rows.map(([name,qty,price],index)=>(
+            <View key={index} style={{flexDirection:"row",justifyContent:"space-between",flexWrap:"wrap",gap:6}}>
+              <Text selectable style={{color:p.ink,flexShrink:1}}>{name}</Text>
+              <Text selectable style={{color:p.ink,fontVariant:["tabular-nums"]}}>{qty} × {price.toFixed(2)}</Text>
+            </View>
+          ))}
+          <View style={{flexDirection:"row",justifyContent:"space-between",flexWrap:"wrap",gap:8}}>
+            <Text selectable style={{color:p.muted}}>{t("tax")} · {view.tax.toFixed(2)}</Text>
+            <Text selectable style={{color:p.ink,fontWeight:"700"}}>{t("total")} · {view.total.toFixed(2)}</Text>
+          </View>
+        </View>
+        {!!entry.conversionMessage && <Text testID="conversion-state" accessibilityLiveRegion="polite" selectable
+          style={{color:retry || state==="refused"?p.danger:p.ink,fontWeight:"600"}}>{entry.conversionMessage}</Text>}
+        {actionable && (canApplyChanges ?
+          <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+            {button("confirm",retry?t("retry")+" · "+label:label,record,true)}
+            {!retry && button("cancel",t("cancel"),()=>update(i,{conversionState:"cancelled",conversionMessage:t("inventorycancelled")}))}
+          </View> : <Text style={{color:p.muted}}>{t("assistRead")}</Text>)}
+      </View>
+    );
+  }
+
+  function collectionPanel(i: number, entry: Entry) {
+    const { reply, collectionState: state } = entry;
+    const latest = i === entries.length - 1;
+    const locked = busy || queue.length > 0 || !canApplyChanges || pendingPayment.current;
+    const button = (name: string, label: string, press: () => void, primary = false) => (
+      <Pressable
+        key={name}
+        testID={"invoice-" + name}
+        accessibilityRole="button"
+        disabled={locked}
+        onPress={press}
+        style={({ pressed }) => ({
+          flexGrow: 1, minHeight: 46, paddingHorizontal: 14, paddingVertical: 10,
+          alignItems: "center", justifyContent: "center", borderRadius: 10,
+          borderWidth: 1, borderColor: primary ? p.accent : p.line,
+          backgroundColor: primary ? p.accent : pressed ? p.soft : p.paper,
+          opacity: locked || pressed ? 0.65 : 1,
+        })}
+      >
+        <Text style={{color: primary ? p.onAccent : p.ink, fontWeight: "600"}}>{label}</Text>
+      </Pressable>
+    );
+    if (reply.intent === "invoice_payment_details")
+      return (
+        <View style={{ gap: 12 }}>
+          <Text selectable style={{color:p.ink, fontSize:16, lineHeight:23}}>{reply.answer}</Text>
+          {latest && canApplyChanges && !!reply.suggestions?.length && (
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+              {[...new Set(reply.suggestions)].map(method =>
+                button(method, method, () => submitQuestion(method, false)))}
+            </View>
+          )}
+        </View>
+      );
+    const c = verifiedCollection(reply, branchId);
+    if (!c)
+      return <Text testID="invoice-invalid" accessibilityRole="alert" style={{color:p.danger}}>{t("supplierReviewMismatch")}</Text>;
+    const retry = state === "uncertain";
+    const done = state === "saved";
+    const closed = done || state === "cancelled" || state === "rejected";
+    const record = () => void run(async () => {
+      if (locked || !branchId || closed || (!latest && !retry)) return;
+      try {
+        await api.collectInvoice(reply, branchId);
+        update(i, { collectionState: "saved", collectionError: undefined });
+      } catch (e) {
+        const refused = e instanceof ApiError && [400,403,409].includes(e.status);
+        update(i, {
+          collectionState: refused ? "rejected" : "uncertain",
+          collectionError: refused ? e.detail || t("supplierReviewMismatch") : t("assistDecisionRetry"),
+        });
+      }
+    });
+    const money = (value: number) => c.currency + " " + (value / 100).toFixed(2);
+    return (
+      <View testID="invoice-review"
+        onLayout={({nativeEvent:{layout}}) => {
+          if (!latest || closed || lastReview.current === c.request_id) return;
+          lastReview.current = c.request_id;
+          requestAnimationFrame(() => {
+            if (mounted.current && lastReview.current === c.request_id)
+              revealTurn(Math.max(0,(turnOffsets.current[i] ?? 0) + layout.y - 4));
+          });
+        }}
+        style={{ borderRadius:16, borderColor:p.line, borderWidth:1, padding:12, gap:10 }}>
+        <View style={{flexDirection:"row", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:6}}>
+          <Text selectable accessibilityRole="header" style={{color:p.ink,fontWeight:"700",fontSize:17,flexShrink:1}}>{c.number}</Text>
+          <Text style={{backgroundColor:p.soft,color:p.ink,paddingHorizontal:10,paddingVertical:5,borderRadius:12}}>{c.method}</Text>
+        </View>
+        <View style={{backgroundColor:p.soft,borderRadius:10,padding:10,gap:5}}>
+          <Text style={{color:p.muted}}>{t("amount")}</Text>
+          <Text selectable style={{color:p.ink,fontSize:21,fontWeight:"700"}}>{money(c.amount)}</Text>
+          {(!closed || done) && !retry && (
+            <Text selectable style={{color:p.ink}}>{t("assistBalanceDue")} · {money(c.due)} → {money(c.due-c.amount)}</Text>
+          )}
+        </View>
+        {(closed || retry) && (
+          <Text testID="invoice-state" accessibilityLiveRegion="polite" style={{color:entry.collectionError?p.danger:p.ink,fontWeight:"600"}}>
+            {entry.collectionError || t(done ? "supplierRecorded" : "inventorycancelled")}
+          </Text>
+        )}
+        {!closed && (latest || retry) && (canApplyChanges ? (
+          <View style={{flexDirection:"row", flexWrap:"wrap", gap:8}}>
+            {button("confirm",retry ? t("retry") + " · " + t("supplierRecord") : t("recordPayment"),record,true)}
+            {!retry && button("cancel",t("cancel"),()=>update(i,{collectionState:"cancelled"}))}
+          </View>
+        ) : <Text style={{color:p.muted}}>{t("assistRead")}</Text>)}
+      </View>
+    );
+  }
+
+  function catalogDecision(i: number, entry: Entry, sideBySide = false) {
+    const { reply, question, revisionText, pendingDecision } = entry;
+    if (reply.catalog_branch && reply.catalog_branch !== branchId)
+      return (
+        <Text accessibilityRole="alert" style={{ color: p.ink }}>
+          {t("connectionWrongShop")}
+        </Text>
+      );
+    const editing = revisionText !== undefined;
+    const filtered = !!entry.reviewFilter?.trim() && !editing;
+    const valid = validCataloguePreview(reply);
+    const changes =
+      valid && reply.batch_size
+        ? (reply.assignmentCount ??
+          (reply.catalog_kind === "barcodes"
+            ? reply.batch_size
+            : reply.presentation?.rows.filter((row) => row[2] !== row[3])
+                .length))
+        : undefined;
+    const locked = busy || queue.length > 0 || pendingPayment.current;
+    const choose = (decision: "save" | "cancel" | "edit") =>
+      void run(async () => {
+        if (locked || (pendingDecision && pendingDecision !== decision)) return;
+        try {
+          if (decision === "save") {
+            if (!canApplyChanges || filtered || !valid) return;
+            const saved = await api.confirm(reply);
+            if (saved.intent === "catalog_partial") {
+              update(i, {
+                reply: {
+                  answer: saved.answer!,
+                  intent: saved.intent,
+                  presentation: saved.presentation,
+                  conversation_id: reply.conversation_id,
+                },
+                pendingDecision: undefined,
+                reviewFilter: undefined,
+              });
+              return;
+            }
+            update(i, {
+              result: saved.answer,
+              decisionStatus: saved.intent === "catalog_saved" ? "saved" : undefined,
+              savedItemId: saved.itemId ?? undefined,
+              savedTaxId: saved.taxId ?? undefined,
+              pendingDecision: undefined,
+            });
+          } else {
+            const cancelled = await api.cancelProposal(reply);
+            if (decision === "edit")
+              update(i, {
+                revisionText: question,
+                cancelledMessage: cancelled.answer,
+                decisionStatus: "cancelled",
+                pendingDecision: undefined,
+              });
+            else
+              update(i, {
+                result: cancelled.answer,
+                decisionStatus: "cancelled",
+                pendingDecision: undefined,
+              });
+          }
+        } catch (error) {
+          if (error instanceof ApiError && [400, 409].includes(error.status)) {
+            update(i, {
+              result: error.detail || t("inventoryUncertain"),
+              pendingDecision: undefined,
+            });
+          } else if (
+            !(error instanceof ApiError) ||
+            !error.status ||
+            error.status === 408 ||
+            error.status >= 500
+          ) {
+            // Only retry the same proposal and decision after an ambiguous response.
+            update(i, { pendingDecision: decision });
+            return;
+          }
+          throw error;
+        }
+      });
+    const button = (
+      id: string,
+      label: string,
+      action: () => void,
+      primary = false,
+      disabled = false,
+    ) => (
+      <Pressable
+        testID={"catalog-" + id}
+        accessibilityRole="button"
+        disabled={locked || disabled}
+        onPress={action}
+        style={({ pressed }) => ({
+          minHeight: 46,
+          flexGrow: 1,
+          flexBasis: id === "clear-filter" ? "auto" : primary ? "100%" : 96,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: primary ? p.accent : p.muted,
+          backgroundColor: primary ? p.accent : "transparent",
+          justifyContent: "center",
+          alignItems: "center",
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          opacity: locked || disabled || pressed ? 0.55 : 1,
+        })}
+      >
+        <Text
+          style={{ fontWeight: "700", color: primary ? p.onAccent : p.ink }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+    return (
+      <View style={{ gap: 10, width: sideBySide ? 218 : undefined }} testID="catalog-decision">
+        {valid && !editing && reply.catalog_kind === "bundle" && reply.presentation && (
+          <View testID="bundle-preview" style={{
+            padding: 12, borderRadius: 12, borderWidth: 1, borderColor: p.line,
+            backgroundColor: p.soft, gap: 8,
+          }}>
+            <Text style={{ color: p.ink, fontSize: 16, fontWeight: "700" }}>
+              {reply.presentation.title}
+            </Text>
+            {reply.presentation.rows.map(([name, quantity], index) => (
+              <View key={index} style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}>
+                <Text style={{ flex: 1, color: p.ink }}>{name}</Text>
+                <Text accessibilityLabel={t("quantity") + " " + quantity}
+                  style={{ color: p.ink, fontWeight: "600" }}>× {quantity}</Text>
+              </View>
+            ))}
+            <Text style={{ color: p.ink, lineHeight: 20, paddingTop: 8,
+              borderTopWidth: 1, borderTopColor: p.line }}>
+              {reply.presentation.note}
+            </Text>
+          </View>
+        )}
+        {valid && !editing && reply.availability_review &&
+          (reply.catalog_kind === "restore" || reply.catalog_kind === "archive") && (
+            <View testID="availability-preview" style={{
+              padding: 12, borderRadius: 12, borderWidth: 1, borderColor: p.line,
+              backgroundColor: p.soft, gap: 4,
+            }}>
+              <Text style={{ color: p.ink, fontSize: 16, fontWeight: "700" }}>
+                {reply.availability_review.name}
+              </Text>
+              <Text style={{ color: p.ink }}>
+                {reply.availability_review.outlet}
+                {reply.availability_review.sku ? " · SKU " + reply.availability_review.sku : ""}
+              </Text>
+              <Text style={{ color: p.ink, fontWeight: "600", lineHeight: 22 }}>
+                {reply.availability_review.from ? t("availability8") : t("availability7")}
+                {" → "}
+                {reply.availability_review.to ? t("availability9") : t("availability10")}
+              </Text>
+              {!!reply.presentation?.note && (
+                <Text style={{ color: p.ink }}>{reply.presentation.note}</Text>
+              )}
+            </View>
+          )}
+        {!valid && !editing && (
+          <Text accessibilityRole="alert" style={{ color: p.danger }}>
+            {t("assistIncompleteReview")}
+          </Text>
+        )}
+        {filtered && (
+          <>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ color: p.ink, lineHeight: 22 }}
+            >
+              {t("assistClearReview")}
+            </Text>
+            {button("clear-filter", t("all"), () =>
+              update(i, { reviewFilter: "" }),
+            )}
+          </>
+        )}
+        {pendingDecision && (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ color: p.ink, lineHeight: 22 }}
+          >
+            {t("assistDecisionRetry")}
+          </Text>
+        )}
+        {editing && (
+          <>
+            <Text accessibilityLiveRegion="polite" style={{ color: p.ink }}>
+              {entry.cancelledMessage}
+            </Text>
+            <TextInput
+              testID="catalog-revision"
+              accessibilityLabel={t("edit")}
+              autoFocus
+              value={revisionText}
+              onChangeText={(revisionText) => update(i, { revisionText })}
+              multiline
+              maxLength={1000}
+              editable={!locked}
+              style={{
+                borderWidth: 1,
+                borderRadius: 10,
+                padding: 12,
+                color: p.ink,
+                borderColor: p.muted,
+                minHeight: 80,
+                fontSize: 16,
+              }}
+            />
+          </>
+        )}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {editing ? (
+            <>
+              {button(
+                "send",
+                t("assistSend"),
+                () => {
+                  if (!revisionText.trim() || !access || locked) return;
+                  submitQuestion(revisionText.trim(), false, undefined, true);
+                  update(i, {
+                    result: entry.cancelledMessage,
+                    revisionText: undefined,
+                  });
+                },
+                true,
+                !revisionText.trim() ||
+                  !canApplyChanges ||
+                  i !== entries.length - 1,
+              )}
+              {button("discard", t("cancel"), () =>
+                update(i, {
+                  result: entry.cancelledMessage,
+                  revisionText: undefined,
+                }),
+              )}
+            </>
+          ) : pendingDecision ? (
+            button(
+              "retry",
+              t("retry") + " · " + t(pendingDecision),
+              () => choose(pendingDecision),
+              true,
+              pendingDecision === "save" &&
+                (!canApplyChanges || filtered || !valid),
+            )
+          ) : (
+            <>
+              {button(
+                "save",
+                reply.catalog_kind === "merge_items"
+                  ? t("assistMergeProducts")
+                  : reply.catalog_kind === "bundle"
+                    ? t("save") + " · " + reply.presentation?.title
+                  : reply.catalog_kind === "restore" || reply.catalog_kind === "archive"
+                    ? t("availability13")
+                  : changes ? t("availability13") + " · " + changes : t("save"),
+                () => choose("save"),
+                true,
+                !canApplyChanges || filtered || !valid,
+              )}
+              {!entry.localDocument &&
+                i === entries.length - 1 &&
+                button(
+                  "edit",
+                  t("edit"),
+                  () => choose("edit"),
+                  false,
+                  !canApplyChanges,
+                )}
+              {button("cancel", t("cancel"), () => choose("cancel"))}
+            </>
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  const submitQuestion = (
+    text: string,
+    clearInput: boolean,
+    selection?: QueuedQuestion["selection"],
+    revisionOnly = false,
+  ) => {
+    if (!text || !access || pendingPayment.current) return;
+    const last = entries.at(-1);
+    if (!selection && last?.suspendedSale) {
+      if (
+        /^(?:please\s+)?(?:cancel|discard)\s+(?:(?:this|the|my|current)\s+)?(?:checkout|sale|cart|basket)[.!]?$/iu.test(
+          text,
+        )
+      ) {
+        if (active.current || queue.length) return;
+        if (!canApplyChanges) {
+          setError(t("assistRead"));
+          return;
+        }
+        cancelPaused(text);
+        if (clearInput) setInput("");
+        return;
+      }
+      if (cashReply(text, t) === "yes") {
+        setError(t("assistResumePayment"));
+        if (clearInput) setInput("");
+        return;
+      }
+    }
     const entry = {
       id: ++nextQuestion.current,
-      cashReview: entries.at(-1)?.reply.cash_review,
+      model: choice,
+      selection,
+      cashReview: currentCart(last),
+      pausedCart: currentCart(last?.suspendedSale),
+      tender: entries.at(-1)?.tender,
       text,
-      documentId: file?.document ? attachmentId.current : undefined,
+      documentId:
+        !revisionOnly && !selection && file?.document
+          ? attachmentId.current
+          : undefined,
     };
     if (!queue.length) setPaused(false);
     setQueue((current) => [...current, entry]);
@@ -250,6 +2204,7 @@ export function AssistChat({
     const entry = queue[0];
     if (
       !entry ||
+      pendingPayment.current ||
       active.current ||
       busy ||
       editing ||
@@ -261,7 +2216,7 @@ export function AssistChat({
       return;
     const question = entry.text;
     void run(async () => {
-      setAsking(question);
+      setAsking(entry.selection?.label ?? question);
       setQueue((current) => current.filter((row) => row.id !== entry.id));
       let answered = false;
       try {
@@ -282,51 +2237,75 @@ export function AssistChat({
           excerpt !== undefined ||
           (named && !access.cloud)
         ) {
-          setEntries((all) => [
-            ...all,
-            {
-              question,
-              localDocument: true,
-              reply: {
-                answer: !access.cloud
-                  ? t("assistFileRequiresCloud")
-                  : named?.missing || !attached?.document
-                    ? t("assistAttachNamed")
-                    : excerpt || t("assistTextNoMatch"),
-                cloud_offer:
-                  !access.cloud && access.state === "expired"
-                    ? "renew"
-                    : !access.cloud && access.state === "community"
-                      ? "signup"
-                      : undefined,
-              },
+          appendTurn({
+            question,
+            localDocument: true,
+            reply: {
+              answer: !access.cloud
+                ? t("assistFileRequiresCloud")
+                : named?.missing || !attached?.document
+                  ? t("assistAttachNamed")
+                  : excerpt || t("assistTextNoMatch"),
+              cloud_offer:
+                !access.cloud && access.state === "expired"
+                  ? "renew"
+                  : !access.cloud && access.state === "community"
+                    ? "signup"
+                    : undefined,
             },
-          ]);
+          });
           return;
         }
         const pendingIndex = entries.length - 1;
         const pending = entries[pendingIndex];
         const choice = pending?.reply.cash_review
-          ? cashReply(question, t)
+          ? cashReply(
+              question,
+              t,
+              pending.reply.receipt_summary?.payment_method,
+              pending.reply.receipt_summary?.credit,
+            )
           : undefined;
         if (
           pending?.reply.cash_review &&
-          entry.cashReview === pending.reply.cash_review &&
+          entry.cashReview === currentCart(pending) &&
           !pending.result &&
           choice
         ) {
           if (choice === "yes") {
             if (!canApplyChanges) throw new Error(t("assistRead"));
-            const sale = await api.confirm(pending.reply);
+            if (pending.splitFields || pending.reply.receipt_summary?.split_draft ||
+                pending.reply.receipt_summary?.allocation) {
+              setError(t("assistConfirmPayments"));
+              return;
+            }
+            if (entry.tender !== pending.tender) {
+              setError(t("assistChangedSale"));
+              return;
+            }
+            const cash = tenderPreview(pending.reply.receipt_summary, pending.tender);
+            if (cash?.problem) {
+              setError(cash.problem === "invalidAmount"
+                ? tenderHint(cash.digits)
+                : t(cash.problem));
+              return;
+            }
+            answered = true;
+            if (pending.staleSale) {
+              await refreshSale(pending.reply, pendingIndex);
+              return;
+            }
+            const sale = await confirmReview(pending.reply, pending.tender, pendingIndex);
+            if (!sale) return;
             if (mounted.current) {
               receiptContext.current = sale.sales_id ?? undefined;
               update(pendingIndex, {
-                result: [t("saved"), sale.sale_number]
-                  .filter(Boolean)
-                  .join(" · "),
+                settled: true,
+                result: checkoutResult(sale, pending.reply),
               });
             }
           } else if (choice === "cancel") {
+            await api.cancelCheckout(pending.reply);
             update(pendingIndex, { result: t("assistCheckoutCancelled") });
           } else {
             update(pendingIndex, { waitingForCash: true });
@@ -339,12 +2318,52 @@ export function AssistChat({
           conversation,
           localPdf,
           receiptContext.current,
+          entry.selection?.cart ??
+            currentCart(pending) ??
+            (entry.pausedCart === currentCart(pending?.suspendedSale)
+              ? entry.pausedCart
+              : undefined),
+          entry.model,
         );
         if (mounted.current) {
           answered = true;
+          if (
+            reply.proposal &&
+            reply.catalog_branch &&
+            reply.catalog_branch !== branchId
+          ) {
+            appendTurn({
+              question,
+              reply: { answer: t("connectionWrongShop") },
+            });
+            return;
+          }
           receiptContext.current =
             reply.receipt_print?.id ?? reply.receipt_context;
-          setEntries((all) => [...all, { question, reply }]);
+          let refund: Entry["refund"];
+          if (reply.intent === "sale_return" && reply.receipt_context) {
+            try {
+              refund = await api.requestedRefund(
+                reply.receipt_context,
+                reply.refund_request,
+                reply.refund_turn,
+              );
+            } catch (error) {
+              refund = {
+                reload: error instanceof ApiError && error.status === 409,
+                message:
+                  error instanceof ApiError
+                    ? error.detail || t(error.message)
+                    : t("networkError"),
+              };
+            }
+            if (!mounted.current) return;
+          }
+          appendTurn({
+            question: entry.selection?.label ?? question,
+            reply,
+            refund,
+          });
           if (reply.conversation_id) setConversation(reply.conversation_id);
           if (
             access.cloud &&
@@ -356,8 +2375,8 @@ export function AssistChat({
         }
       } catch (error) {
         if (mounted.current) {
-          setPaused(true);
-          if (!answered) {
+          setPaused(!entry.selection);
+          if (!answered && !entry.selection) {
             receiptContext.current = undefined;
             setQueue((current) => [entry, ...current]);
             if (error instanceof ApiError && error.status === 400) {
@@ -373,6 +2392,58 @@ export function AssistChat({
       }
     });
   });
+  const resumeSale = (i: number) => {
+    if (active.current || queue.length || pendingPayment.current) return;
+    setError("");
+    setEntries((all) => {
+      const last = all[i];
+      if (i !== all.length - 1 || !last?.suspendedSale) return all;
+      return [
+        ...all.slice(0, i),
+        { ...last, suspendedSale: undefined },
+        { question: t("assistResumeSale"), ...last.suspendedSale },
+      ];
+    });
+  };
+  function cancelledList(reply: AssistTurn | SavedMessage["payload"], latest: boolean) {
+    const list = reply.invoice_list;
+    if (!list || !branchId || reply.scope?.branch_id !== branchId)
+      return <Text accessibilityRole="alert" style={{ color: p.danger }}>{t("unavailable")}</Text>;
+    const locked = busy || !!queue.length || !!pendingPayment.current;
+    const {entries: rows, page, total, previous, next} = list;
+    const start = (page - 1) * 10;
+    const link = (label: string, request: string, primary: boolean) => (
+      <Pressable accessibilityRole="button" accessibilityLabel={label}
+        disabled={locked} onPress={() => submitQuestion(request, false, undefined, true)}
+        style={({pressed}) => ({
+          flexGrow: 1, minHeight: 46, alignItems: "center", justifyContent: "center",
+          borderWidth: 1, borderColor: primary ? p.accent : p.line, borderRadius: 12,
+          backgroundColor: primary ? p.accent : p.paper, paddingHorizontal: 14,
+          opacity: locked ? 0.5 : pressed ? 0.75 : 1,
+        })}>
+        <Text style={{fontWeight:"600",color:primary ? p.onAccent : p.ink}}>{label}</Text>
+      </Pressable>
+    );
+    return <View testID="cancelled-invoices" style={{gap:10}}>
+      <Text accessibilityRole="header" style={{fontSize:17,fontWeight:"700",color:p.ink}}>{reply.answer}</Text>
+      {!!rows.length && <Text testID="invoice-range" style={{color:p.muted}}>
+        {rows.length === 1 ? start + 1 : `${start + 1}–${start + rows.length}`} / {total}
+      </Text>}
+      {rows.map(row => <View key={row.id} testID="cancelled-invoice" style={{
+        borderRadius:12,borderWidth:1,borderColor:p.line,backgroundColor:p.paper,padding:12,gap:5,
+      }}>
+        <Text selectable style={{color:p.ink,fontWeight:"700",fontSize:16}}>{row.number}</Text>
+        {!!row.customer && <Text selectable style={{color:p.ink}}>{row.customer}</Text>}
+        <Text style={{color:p.muted,fontSize:13}}>{row.cancelled || t("unavailable")}</Text>
+        {!!row.reason && <Text selectable style={{color:p.ink,lineHeight:21}}>{row.reason}</Text>}
+      </View>)}
+      {latest && !!(previous || next) && <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+        {!!previous && link(t("previous"),previous,false)}
+        {!!next && link(t("next"),next,true)}
+      </View>}
+    </View>;
+  }
+
   const send = () => {
     if (input.length <= 1000) submitQuestion(input.trim(), true);
   };
@@ -404,6 +2475,12 @@ export function AssistChat({
     );
   }
   const canApplyChanges = !!access?.cloud && access.mode !== "read";
+  const scheduler =
+    canApplyChanges &&
+    access?.scheduleOwner &&
+    access.scheduleOwner.branch_id === branchId
+      ? access.scheduleOwner
+      : undefined;
   const control = (
     name: React.ComponentProps<typeof Feather>["name"],
     label: string,
@@ -415,9 +2492,658 @@ export function AssistChat({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={action}
-      style={{ padding: 10, opacity: disabled ? 0.45 : 1 }}
+      style={{
+        padding: 12,
+        minWidth: 44,
+        minHeight: 44,
+        borderRadius: 22,
+        backgroundColor: disabled ? p.soft : "transparent",
+      }}
     >
-      <Feather name={name} color={p.accent} size={20} />
+      <Feather name={name} color={disabled ? p.muted : p.accent} size={20} />
+    </Pressable>
+  );
+  const [pendingPurchases, setPendingPurchases] = useState<string[]>([]);
+  const checkingPurchase = (reply: AssistTurn) =>
+    !!reply.purchase_action_id &&
+    pendingPurchases.includes(reply.purchase_action_id);
+  async function refreshSale(reply: AssistTurn, index?: number) {
+    const preview = await api.reviseCart(reply, { refresh: true });
+    if (!mounted.current) return;
+    const prior = reply.receipt_summary;
+    const next = preview.receipt_summary;
+    const display = (r: typeof next) => r.currency + " " + r.total.toFixed(r.currencyDigits);
+    const changedSale = [
+      next.credit && next.customer,
+      t("assistChangedSale"),
+      prior && display(prior) + " → " + display(next),
+    ].filter(Boolean).join("\n");
+    if (index === undefined) {
+      setFile(current => current?.documentReview?.cash_review === reply.cash_review
+        ? { ...current, staleSale: false, documentReview: preview, answer: changedSale + "\n" + preview.answer }
+        : current);
+      return;
+    }
+    update(index, {
+      reply: { ...reply, ...preview },
+      staleSale: false, changedSale, tender: undefined, waitingForCash: false,
+    });
+  }
+  async function confirmReview(reply: AssistTurn, tender?: string, index?: number) {
+    if (reply.purchase_review) {
+      const action = reply.purchase_action_id;
+      if (!checkingPurchase(reply)) {
+        try {
+          return await api.confirm(reply, tender);
+        } catch (error) {
+          if (
+            error instanceof ApiError &&
+            error.status >= 400 &&
+            error.status < 500
+          )
+            throw error;
+          if (!action) throw new ApiError("inventoryUncertain");
+          setPendingPurchases((ids) => [...ids, action]);
+        }
+      }
+      try {
+        const saved = await api.recoverPurchase(reply);
+        if (mounted.current)
+          setPendingPurchases((ids) => ids.filter((n) => n !== action));
+        return saved;
+      } catch {
+        throw new ApiError("inventoryUncertain");
+      }
+    }
+    if (!reply.cash_review) return api.confirm(reply, tender);
+    // Journal the exact request before sending. Unknown outcomes must never
+    // re-enter the text queue or take a new amount from the composer.
+    const raw = JSON.stringify(checkoutSnapshot(reply, tender));
+    pendingPayment.current = true;
+    try {
+      await vault.checkoutMarker(checkoutScope, { expected: null, next: raw });
+    } catch (error) {
+      pendingPayment.current = false;
+      const previous = await vault.checkoutMarker(checkoutScope);
+      if (previous && mounted.current) {
+        pendingPayment.current = true;
+        setRecovery({ raw: previous, state: "unknown" });
+      }
+      throw error;
+    }
+    let rejected = false;
+    try {
+      const saved = await api.confirm(reply, tender).catch(error => {
+        rejected = error instanceof ApiError && error.status === 400 &&
+          error.code === "CHECKOUT_REVIEW_CHANGED";
+        throw error;
+      });
+      if (mounted.current) {
+        await vault.checkoutMarker(checkoutScope, {
+          expected: raw,
+          next: null,
+        });
+        pendingPayment.current = false;
+      }
+      return saved;
+    } catch (error) {
+      // Only a definite pre-submission rejection can release the payment journal.
+      if (rejected && mounted.current) {
+        try {
+          await vault.checkoutMarker(checkoutScope, { expected: raw, next: null });
+          pendingPayment.current = false;
+        } catch {
+          setPaused(true);
+          setRecovery({ raw, state: "unknown" });
+          throw error;
+        }
+        if (index === undefined) {
+          setFile(current => current ? { ...current, staleSale: true } : current);
+        } else {
+          update(index, { staleSale: true, tender: undefined, changedSale: t("assistChangedSale") });
+        }
+        await refreshSale(reply, index);
+        return;
+      }
+      if (mounted.current) {
+        setPaused(true);
+        setRecovery({ raw, state: "unknown" });
+      }
+      throw error;
+    }
+  }
+  // Replace a live review in place. After an app restart there is no
+  // original entry, so restore the signed review from the status response.
+  function showRecordedRefund(entry: Entry) {
+    receiptContext.current = entry.reply.receipt_context;
+    setEntries((all) => {
+      const review = entry.refund?.quote?.review_id;
+      const i = all.findIndex(
+        (e) =>
+          review &&
+          e.reply.receipt_context === entry.reply.receipt_context &&
+          e.refund?.quote?.review_id === review,
+      );
+      return i < 0
+        ? [...all, entry]
+        : all.map((e, j) => (i === j ? { ...e, refund: entry.refund } : e));
+    });
+  }
+  async function repairHistory(raw: string, bill: string) {
+    const marker = pendingCheckout(raw);
+    if (!marker || !canApplyChanges || recovery?.repairBill !== bill ||
+        (await vault.checkoutMarker(checkoutScope)) !== raw) return;
+    // Re-read the exact review. Permission, receipt or inventory may have changed.
+    const status = await api.checkoutStatus(marker);
+    if (!mounted.current) return;
+    if (status.state === "verify_stock" && status.can_repair_stock &&
+        status.review_number === bill && (await vault.checkoutMarker(checkoutScope)) === raw) {
+      await api.repairCheckoutStock(marker);
+    }
+    // Only the authoritative status can clear the pending marker.
+    if (mounted.current) await reconcile(raw, false);
+  }
+  async function reconcile(raw: string, retry: boolean) {
+    const refund = pendingRefund(raw);
+    if (refund) {
+      if ((await vault.checkoutMarker(checkoutScope)) !== raw) return;
+      try {
+        const status = await api.refundStatus(refund);
+        if (!mounted.current) return;
+        if (status.state === "processing") {
+          setRecovery({ raw, state: "processing" });
+          return;
+        }
+        const entry: Entry = {
+          question: "",
+          reply: {
+            answer: status.summary.receipt,
+            intent: "sale_return",
+            receipt_context: refund.sale,
+          },
+          refund: {
+            quote: {
+              ...status.summary,
+              review_id: refund.review_id,
+              available: [],
+              expected_return_count: 0,
+            },
+            uncertain: status.state === "ready",
+            recorded:
+              status.state === "recorded" ? status.result.return_id : undefined,
+          },
+        };
+        if (status.state === "ready") {
+          setRecovery({ raw, state: "ready", refund: entry });
+          return;
+        }
+        await clearRefund(raw);
+        showRecordedRefund(entry);
+      } catch (e) {
+        setRecovery({
+          raw,
+          refundConflict: e instanceof ApiError && e.status === 409 ? e.detail : undefined,
+          state:
+            e instanceof ApiError && [400, 404, 409].includes(e.status)
+              ? "unavailable"
+              : "unknown",
+        });
+        // Losing access cannot establish whether the refund was committed.
+        if (e instanceof ApiError && e.status === 403) throw e;
+      }
+      return;
+    }
+    const marker = pendingCheckout(raw);
+    if (!marker) {
+      setRecovery({ raw, state: "unavailable" });
+      return;
+    }
+    if ((await vault.checkoutMarker(checkoutScope)) !== raw) return;
+    try {
+      const status = await api.checkoutStatus(marker);
+      if (!mounted.current) return;
+      if (
+        status.state === "processing" ||
+        status.state === "verify_stock" ||
+        status.state === "payment_required" ||
+        (status.state === "ready" && !retry)
+      ) {
+        setRecovery({
+          raw,
+          state: status.state,
+          repairBill: status.state === "verify_stock" && status.can_repair_stock
+            ? status.review_number : undefined,
+          summary: status.receipt_summary,
+        });
+        return;
+      }
+      const saved =
+        status.state === "recorded"
+          ? status.receipt
+          : await api.retryCheckout(marker);
+      if (!mounted.current) return;
+      await vault.checkoutMarker(checkoutScope, { expected: raw, next: null });
+      pendingPayment.current = false;
+      const { currency, currencyDigits, total } = marker;
+      const summary =
+        status.receipt_summary ??
+        (currency && currencyDigits !== undefined && total !== undefined
+          ? { currency, currencyDigits, total }
+          : undefined);
+      const reply = { answer: t("receipt"), receipt_summary: summary };
+      const result = checkoutResult(saved, reply);
+      receiptContext.current = saved.sales_id;
+      setEntries((all) => {
+        const found = all.some(
+          (e) => e.reply.cash_review === marker.cash_review,
+        );
+        return found
+          ? all.map((e) =>
+              e.reply.cash_review === marker.cash_review
+                ? { ...e, result, settled: true }
+                : e,
+            )
+          : [...all, { reply, question: "", result, settled: true }];
+      });
+      setFile((current) =>
+        current?.documentReview?.cash_review === marker.cash_review
+          ? null
+          : current,
+      );
+      setRecovery(undefined);
+    } catch (error) {
+      if (mounted.current)
+        setRecovery({
+          raw,
+          state:
+            error instanceof ApiError && [404, 409].includes(error.status)
+              ? "unavailable"
+              : "unknown",
+        });
+      throw error;
+    }
+  }
+  function checkoutResult(
+    saved: Awaited<ReturnType<MobileAssist["confirm"]>>,
+    reply: AssistTurn,
+  ) {
+    const label = [
+      t("saved"),
+      saved.sale_number,
+      reply.receipt_summary?.credit ? t("assistCreditSale") : paymentLabel(reply.receipt_summary?.payment_method),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const bill = reply.receipt_summary;
+    if (bill?.allocation) return [label, ...Object.entries(bill.allocation).map(([method, paid]) => paymentLabel(method) + " · " + bill.currency + " " + paid.toFixed(bill.currencyDigits))].join("\n");
+    if (
+      !bill ||
+      saved.cash_received === undefined ||
+      saved.change_due === undefined
+    )
+      return label;
+    const amount = (value: number) =>
+      bill.currency + " " + value.toFixed(bill.currencyDigits);
+    return [
+      label,
+      t("cashReceived") + " · " + amount(saved.cash_received),
+      t("change") + " · " + amount(saved.change_due),
+    ].join("\n");
+  }
+  function paymentLabel(method?: string) {
+    return method === "Upi" ? "UPI" : method;
+  }
+  function structuredReview(reply: AssistTurn) {
+    const b = reply.receipt_summary;
+    return !!(
+      reply.cash_review &&
+      b?.lines?.length &&
+      b.customer &&
+      !b.bundle_offer
+    );
+  }
+  function tenderHint(digits: number) {
+    return t("cashReceived") + " · " +
+      t("assistTenderPrecision").replace("{digits}", String(digits));
+  }
+  function cashField(entry: Entry, i: number) {
+    const preview = tenderPreview(entry.reply.receipt_summary, entry.tender);
+    const bill = entry.reply.receipt_summary;
+    if (!bill || (!preview && !structuredReview(entry.reply))) return null;
+    const { currency, currencyDigits: digits } = bill;
+    const { problem, raw, exact, change } = preview ?? {
+      exact: bill.total.toFixed(digits),
+      problem: undefined,
+      raw: "",
+      change: "",
+    };
+    const label = t("cashReceived") + " · " + currency;
+    const editTender = (tender: string) => {
+      if (error === tenderHint(digits) || error === t("insufficientCash"))
+        setError("");
+      update(i, { tender });
+    };
+    const methods = bill.payment_choices;
+    const selected = bill.split_draft ? undefined : bill.payment_method ?? "Cash";
+    const locked = busy || queue.length > 0 || !canApplyChanges;
+    const initial = () => Object.fromEntries((bill.split_choices ?? []).map(method => [
+      method, (bill.split_draft ?? bill.allocation)?.[method]?.toFixed(digits) ?? "",
+    ]));
+    const fields = entry.splitFields ?? (bill.split_draft ? initial() : undefined);
+    const split = fields && splitPreview(bill, fields);
+    const editable =
+      !!bill?.lines?.length &&
+      !bill.bundle_offer &&
+      bill.lines.every((l) => l.item_id) &&
+      canApplyChanges;
+    return (
+      <View
+        testID="assist-payment-review"
+        style={{
+          borderColor: p.line,
+          borderWidth: 1,
+          borderRadius: 12,
+          padding: 12,
+          gap: 10,
+          backgroundColor: p.paper,
+        }}
+      >
+        {structuredReview(entry.reply) && (
+          <>
+            <View style={[row, { gap: 8 }]}>
+              <Feather name="shopping-cart" color={p.accent} size={19} />
+              <Text
+                accessibilityRole="header"
+                style={{
+                  color: p.ink,
+                  fontSize: 17,
+                  fontWeight: "700",
+                  flexShrink: 1,
+                }}
+              >
+                {fields || bill.allocation ? t("assistSplit") : bill.credit ? t("assistCreditReview") : bill.payment_method
+                  ? t("cart") + " · " + paymentLabel(bill.payment_method)
+                  : t("assistCashReview")}
+              </Text>
+            </View>
+            <Text style={{ color: p.ink }}>
+              {t("customer")} · {bill?.customer}
+            </Text>
+            {receiptItems(bill)}
+          </>
+        )}
+        <View
+          style={{
+            ...row,
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 6,
+          }}
+        >
+          <Text style={{ color: p.muted }}>{t("total")}</Text>
+          <Text style={{ color: p.ink, fontSize: 19, fontWeight: "700" }}>
+            {currency} {exact}
+          </Text>
+        </View>
+        {!!bill.split_choices?.length && !fields && canApplyChanges &&
+          <View style={row}>{checkoutControl("edit-2", (bill.allocation ? t("edit") + " · " : "") + t("assistSplit"),
+            () => update(i, { splitFields: initial() }), locked)}</View>}
+        {editable && !fields && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("edit") + " · " + t("cart")}
+            testID="assist-edit-cart"
+            disabled={busy || !!queue.length}
+            onPress={() => {
+              setError("");
+              setCartIndex(i);
+            }}
+            style={({ pressed }) => ({
+              ...row,
+              gap: 8,
+              justifyContent: "center",
+              minHeight: 44,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: p.line,
+              backgroundColor: pressed ? p.paper : p.soft,
+              opacity: busy || queue.length ? 0.5 : 1,
+            })}
+          >
+            <Feather name="edit-2" size={16} color={p.accent} />
+            <Text style={{ color: p.accent, fontWeight: "600" }}>
+              {t("edit")} · {t("cart")}
+            </Text>
+          </Pressable>
+        )}
+        {bill.split_draft && !!methods?.length && canApplyChanges && (
+          <Text style={{ color: p.ink, fontWeight: "600" }}>{t("assistSingleMethod")}</Text>
+        )}
+        {methods && (!fields || bill.split_draft) && (methods.length > 1 || !!bill.split_draft) && canApplyChanges && (
+          <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+            {methods.map((method) => {
+              const chosen = method === selected;
+              const disabled = busy || queue.length > 0;
+              return (
+                <Pressable
+                  key={method}
+                  accessibilityRole="radio"
+                  aria-checked={chosen}
+                  accessibilityState={{ checked: chosen, disabled }}
+                  testID={"assist-pay-" + method}
+                  disabled={disabled}
+                  onPress={() => {
+                    if (chosen || disabled) return;
+                    void run(async () => {
+                      const preview = await api.reviseCart(entry.reply, {
+                        payment_method: method,
+                      });
+                      if (mounted.current)
+                        update(i, {
+                          reply: { ...entry.reply, ...preview },
+                          splitFields: undefined,
+                          tender: undefined,
+                          waitingForCash: false,
+                        });
+                    });
+                  }}
+                  style={({ pressed }) => ({
+                    ...row,
+                    minHeight: 46,
+                    flexGrow: 1,
+                    flexBasis: 70,
+                    gap: 5,
+                    justifyContent: "center",
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: chosen ? p.accent : p.line,
+                    backgroundColor: chosen || pressed ? p.soft : p.paper,
+                    opacity: disabled ? 0.6 : 1,
+                  })}
+                >
+                  {chosen && (
+                    <Feather name="check" size={16} color={p.accent} />
+                  )}
+                  <Text
+                    style={{
+                      color: chosen ? p.accent : p.ink,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {t(method.toLowerCase())}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {fields && bill.split_choices ? (
+          <View style={{ gap: 10, borderTopWidth: 1, borderColor: p.line, paddingTop: 12 }} testID="assist-split-editor">
+            <Text style={{ fontWeight: "600", color: p.ink }}>{t("assistSplit")} · {currency}</Text>
+            {bill.split_choices.map(method => (
+              <View key={method} style={{ ...row, flexWrap: "wrap", gap: 8 }}>
+                <Text style={{ color: p.ink, flexGrow: 1, flexBasis: 90 }}>
+                  {paymentLabel(method)}
+                </Text>
+                <TextInput
+                  testID={"assist-split-" + method}
+                  accessibilityLabel={paymentLabel(method) + " · " + currency}
+                  keyboardType="decimal-pad"
+                  editable={!locked}
+                  maxLength={22}
+                  value={fields[method] ?? ""}
+                  onChangeText={text => update(i, { splitFields: { ...fields, [method]: text } })}
+                  placeholder={(0).toFixed(digits)}
+                  placeholderTextColor={p.muted}
+                  style={{ borderWidth: 1, borderColor: p.line, borderRadius: 10,
+                    minHeight: 46, width: 132, paddingHorizontal: 12, textAlign: "right",
+                    color: p.ink, backgroundColor: p.paper, fontVariant: ["tabular-nums"] }}
+                />
+              </View>
+            ))}
+            <Text accessibilityLiveRegion="polite" style={{ color: split && !split.over ? p.ink : p.danger }}>
+              {split ? t(split.over ? "assistReduceSplit" : "assistRemaining") + " · " + currency + " " + split.remaining : t("assistShareMismatch")}
+            </Text>
+            <Pressable
+              testID="assist-split-review"
+              accessibilityRole="button"
+              disabled={!split?.parts || locked}
+              onPress={() => {
+                const parts = split?.parts;
+                if (!parts || locked) return;
+                void run(async () => {
+                  const preview = await api.reviseCart(entry.reply, { split_payments: parts });
+                  if (mounted.current) update(i, {
+                    reply: { ...entry.reply, ...preview }, tender: undefined,
+                    splitFields: undefined, waitingForCash: false,
+                  });
+                });
+              }}
+              style={({ pressed }) => ({
+                minHeight: 46, padding: 10, borderRadius: 10, alignItems: "center",
+                justifyContent: "center", opacity: pressed ? 0.7 : 1,
+                backgroundColor: !split?.parts || locked ? p.muted : p.accent,
+              })}
+            >
+              <Text style={{ color: p.onAccent, fontWeight: "700" }}>{t("save")} · {t("assistSplit")}</Text>
+            </Pressable>
+            {!bill.split_draft && <View style={row}>{checkoutControl("arrow-left", t("back"), () => update(i, { splitFields: undefined }), busy)}</View>}
+          </View>
+        ) : bill.allocation ? (
+          <View testID="assist-split-summary" style={{ gap: 8 }}>
+            {Object.entries(bill.allocation).map(([method, value]) => (
+              <View key={method} style={{ ...row, justifyContent: "space-between", flexWrap: "wrap" }}>
+                <Text style={{ color: p.ink }}>{paymentLabel(method)}</Text>
+                <Text style={{ color: p.ink, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
+                  {currency} {value.toFixed(digits)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : bill.credit ? <Text style={{ color: p.ink }}>{t("assistCreditNotice")}</Text> : bill.payment_method ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ color: p.ink, fontWeight: "600" }}
+          >
+            {entry.reply.answer.split("\n")[0]}
+          </Text>
+        ) : (
+          <>
+            <Text style={{ color: p.ink, fontWeight: "600" }}>{label}</Text>
+            <View style={{ ...row, flexWrap: "wrap", gap: 8 }}>
+              <TextInput
+                accessibilityLabel={label}
+                testID="assist-tender"
+                keyboardType="decimal-pad"
+                value={raw}
+                placeholder={entry.tender === "" ? t("cashReceived") : exact}
+                placeholderTextColor={p.muted}
+                editable={!busy && queue.length === 0 && canApplyChanges}
+                onChangeText={editTender}
+                style={{
+                  flexGrow: 1,
+                  flexBasis: 108,
+                  minHeight: 46,
+                  borderWidth: 1,
+                  borderColor: problem ? p.danger : p.line,
+                  borderRadius: 9,
+                  padding: 10,
+                  fontSize: 17,
+                  color: p.ink,
+                  textAlign: "right",
+                }}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || queue.length > 0 || !canApplyChanges}
+                onPress={() => editTender(exact)}
+                style={{
+                  minHeight: 46,
+                  justifyContent: "center",
+                  paddingHorizontal: 10,
+                  borderWidth: 1,
+                  borderRadius: 9,
+                  borderColor: p.line,
+                  backgroundColor: p.soft,
+                }}
+              >
+                <Text style={{ color: p.accent, fontWeight: "600" }}>
+                  {t("exact")}
+                </Text>
+              </Pressable>
+            </View>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ color: problem ? p.danger : p.ink, fontWeight: "600" }}
+            >
+              {problem === "invalidAmount"
+                ? t("assistTenderPrecision").replace("{digits}", String(digits))
+                : (problem ? t("assistBalanceDue") : t("change")) +
+                  " · " +
+                  currency +
+                  " " +
+                  change}
+            </Text>
+          </>
+        )}
+      </View>
+    );
+  }
+  const checkoutControl = (
+    icon: "clock" | "x" | "arrow-left" | "edit-2",
+    label: string,
+    onPress: () => void,
+    disabled: boolean,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        ...row,
+        justifyContent: "center",
+        gap: 6,
+        minHeight: 44,
+        flexGrow: 1,
+        flexBasis: 100,
+        borderColor: p.line,
+        borderWidth: 1,
+        borderRadius: 10,
+        padding: 8,
+        backgroundColor: disabled || pressed ? p.soft : p.paper,
+      })}
+    >
+      <Feather name={icon} color={disabled ? p.muted : p.ink} size={16} />
+      <Text
+        style={{
+          color: disabled ? p.muted : p.ink,
+          fontWeight: "600",
+          flexShrink: 1,
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
   const taxControl = (id?: string | null) => {
@@ -457,19 +3183,30 @@ export function AssistChat({
       </View>
     );
   };
+  const requestedDetails = useRef<number | undefined>(undefined);
   const itemControl = (
     id: string,
     item: AssistItem | undefined,
     show: (value: AssistItem | undefined) => void,
+    turn?: number,
   ) => (
     <>
       <Pressable
         accessibilityRole="button"
+        testID="catalog-item-details"
         disabled={busy}
+        style={({ pressed }) => ({
+          minHeight: 46, borderWidth: 1, borderColor: p.muted, borderRadius: 10,
+          alignItems: "center", justifyContent: "center", paddingHorizontal: 12,
+          backgroundColor: pressed ? p.soft : p.paper,
+        })}
         onPress={() =>
           void run(async () => {
             const value = item ? undefined : await api.item(id);
-            if (mounted.current) show(value);
+            if (mounted.current) {
+              requestedDetails.current = value ? turn : undefined;
+              show(value);
+            }
           })
         }
       >
@@ -479,6 +3216,12 @@ export function AssistChat({
       </Pressable>
       {item && (
         <View
+          testID="catalog-item-summary"
+          onLayout={({ nativeEvent: { layout } }) => {
+            if (turn === undefined || requestedDetails.current !== turn) return;
+            requestedDetails.current = undefined;
+            revealTurn(Math.max(0, (turnOffsets.current[turn] ?? 0) + layout.y - 60));
+          }}
           style={{
             gap: 4,
             padding: 12,
@@ -529,30 +3272,81 @@ export function AssistChat({
     setNotes({});
     setConversation(id);
     receiptContext.current = messages.at(-1)?.payload.receipt_context;
-    setSaved(messages);
+    // Resume only the latest bound selection. Never restore a saved approval.
+    const last = messages.at(-1);
+    const previous = messages.at(-2);
+    const payload = last?.payload;
+    const resumed: Entry[] = [];
+    if (id && last?.role === "assistant" && previous?.role === "user" &&
+        previous.payload.question && payload?.intent === "sale_return" &&
+        payload.receipt_context && payload.refund_turn?.conversation_id === id &&
+        payload.refund_request && payload.answer) {
+      resumed.push({
+        question: previous.payload.question,
+        savedFeedback: payload.feedback_state,
+        reply: {
+          answer: payload.answer,
+          intent: payload.intent,
+          receipt_context: payload.receipt_context,
+          conversation_id: id,
+          exchange_id: payload.exchange_id,
+          refund_request: payload.refund_request,
+          refund_turn: payload.refund_turn,
+        },
+      });
+    }
+    setSaved(resumed.length ? messages.slice(0, -2) : messages);
     setSavedItems({});
     setOpenTaxes({});
     setQueue([]);
     setEditing(undefined);
     setPaused(false);
-    setEntries([]);
+    setCartIndex(undefined);
+    revealedTurn.current = -1;
+    setEntries(resumed);
     setHistory(null);
     setInput("");
     setChoosing(false);
   };
-  const searchHistory = (query: string) =>
+  const searchHistory = (text: string, before?: string) =>
     void run(async () => {
-      const page = await api.history(undefined, query);
-      if (mounted.current) {
+      const query = text.trim();
+      setFailedChat(undefined);
+      setHistoryError(undefined);
+      if (!before) {
         setHistoryQuery(query);
         setAppliedQuery(query);
-        setHistory(page);
+        setHistory({ chats: [], next: null });
+      }
+      try {
+        const page = await api.history(before, query);
+        if (mounted.current) {
+          // A chat can be updated while the previous page is visible.
+          const chats = new Map(
+            (before ? history?.chats : [])?.map((c) => [c.id, c]),
+          );
+          for (const chat of page.chats) chats.set(chat.id, chat);
+          setHistory({ chats: Array.from(chats.values()), next: page.next });
+        }
+      } catch (cause) {
+        if (mounted.current) {
+          setHistoryError(before ? "page" : "search");
+          setFailedQuery(query);
+        }
+        throw cause;
       }
     });
   const openChat = (id?: string) =>
     void run(async () => {
-      const messages = id ? await api.messages(id) : [];
-      if (mounted.current) displayChat(id, messages);
+      setHistoryError(undefined);
+      setFailedChat(undefined);
+      try {
+        const messages = id ? await api.messages(id) : [];
+        if (mounted.current) displayChat(id, messages);
+      } catch (cause) {
+        if (mounted.current) setFailedChat(id);
+        throw cause;
+      }
     });
   const attachFile = () =>
     void run(async () => {
@@ -782,6 +3576,679 @@ export function AssistChat({
       </View>
     );
   }
+  async function clearRefund(raw: string) {
+    await vault.checkoutMarker(checkoutScope, { expected: raw, next: null });
+    pendingPayment.current = false;
+    setRecovery(undefined);
+  }
+  function refundPanel(entry: Entry, index: number) {
+    const sale = entry.reply.receipt_context;
+    if (entry.reply.intent !== "sale_return" || !sale) return null;
+    const { quote, qty, recorded, uncertain, message, reload } =
+      entry.refund ?? {};
+    const selection =
+      quote && qty ? refundLines(quote.available, qty) : undefined;
+    const emptySelection = qty?.every((value) => value === "0");
+    const locked = busy || !!queue.length;
+    const amount = quote
+      ? quote.currency + " " + quote.return_amount.toFixed(quote.currencyDigits)
+      : "";
+    const action = (
+      label: string,
+      click: () => void,
+      off = false,
+      primary = false,
+    ) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={locked || off}
+        onPress={click}
+        style={({ pressed }) => ({
+          borderRadius: 11,
+          minHeight: 46,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 12,
+          borderWidth: 1,
+          borderColor: primary ? p.accent : p.line,
+          backgroundColor: primary ? p.accent : pressed ? p.soft : p.paper,
+          opacity: locked || off ? 0.48 : 1,
+        })}
+      >
+        <Text
+          style={{
+            color: primary ? p.onAccent : p.accent,
+            fontWeight: "700",
+            textAlign: "center",
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+    const failure = (e: unknown) =>
+      e instanceof ApiError ? e.detail || t(e.message) : t("networkError");
+    const preview = (useSelection = false) =>
+      void run(async () => {
+        if (uncertain || (useSelection && !selection)) return;
+        try {
+          // A conflicted receipt must start with no quantities or approval.
+          if (!useSelection && reload) {
+            const fresh = await api.previewRefund(
+              sale,
+              undefined,
+              undefined,
+              true,
+              undefined,
+              entry.reply.refund_turn,
+            );
+            update(index, {
+              refund: {
+                reload: true,
+                quote: { ...fresh, review_id: undefined },
+                qty: fresh.available.map(() => "0"),
+              },
+            });
+            return;
+          }
+          if (!useSelection && entry.reply.refund_request) {
+            update(index, {
+              refund: await api.requestedRefund(
+                sale,
+                entry.reply.refund_request,
+                entry.reply.refund_turn,
+              ),
+            });
+            return;
+          }
+          const next = await api.previewRefund(
+            sale,
+            useSelection ? selection : undefined,
+            quote?.expected_return_count,
+            false,
+            quote?.expected_version ??
+              entry.reply.refund_request?.expected_version,
+            entry.reply.refund_turn,
+          );
+          const selected =
+            useSelection &&
+            quote &&
+            qty &&
+            (!quote.expected_version ||
+              next.expected_version === quote.expected_version) &&
+            next.receipt === quote.receipt &&
+            next.expected_return_count === quote.expected_return_count
+              ? remapRefundDraft(quote.available, qty, next.available)
+              : undefined;
+          if (useSelection && !selected) {
+            update(index, {
+              refund: { reload: true, message: t("assistRefundRange") },
+            });
+            return;
+          }
+          update(index, { refund: { quote: next, selected } });
+        } catch (e) {
+          const transient =
+            e instanceof ApiError && (e.status >= 500 || !e.status);
+          // Preserve the edits on a temporary outage. Never let a failed
+          // preview restore the previous approval when the editor closes.
+          const draft =
+            transient && useSelection && quote && qty
+              ? { quote: { ...quote, review_id: undefined }, qty }
+              : undefined;
+          update(index, {
+            refund: {
+              ...draft,
+              reload: reload || (e instanceof ApiError && e.status === 409),
+              message: failure(e),
+            },
+          });
+        }
+      });
+    const confirm = () =>
+      void run(async () => {
+        if (!canApplyChanges || !quote?.review_id || qty || recorded) return;
+        const raw = JSON.stringify(
+          refundMarker.parse({
+            kind: "refund",
+            sale,
+            review_id: quote.review_id,
+            return_amount: quote.return_amount,
+          }),
+        );
+        try {
+          if (uncertain) {
+            if ((await vault.checkoutMarker(checkoutScope)) !== raw)
+              throw new Error(t("assistRefundPreviewOnly"));
+          } else
+            await vault.checkoutMarker(checkoutScope, {
+              expected: null,
+              next: raw,
+            });
+        } catch (e) {
+          const previous = await vault.checkoutMarker(checkoutScope);
+          if (previous && mounted.current) {
+            pendingPayment.current = true;
+            setRecovery({ raw: previous, state: "unknown" });
+          }
+          throw e;
+        }
+        pendingPayment.current = true;
+        if (!mounted.current) return;
+        try {
+          const saved = await api.recordRefund(sale, quote);
+          if (!mounted.current) return;
+          await clearRefund(raw);
+          const refund = { quote, recorded: saved.return_id };
+          if (index < 0) showRecordedRefund({ ...entry, refund });
+          else update(index, { refund });
+        } catch {
+          if (!mounted.current) return;
+          // A failed response can follow a committed return. Only the
+          // read-only status endpoint may resolve an uncertain submission.
+          setRecovery({ raw, state: "unknown" });
+          await reconcile(raw, false);
+        }
+      });
+    return (
+      <View
+        testID="assist-refund"
+        style={{
+          borderWidth: 1,
+          borderColor: p.line,
+          borderRadius: 14,
+          padding: 14,
+          gap: 12,
+          backgroundColor: p.paper,
+        }}
+      >
+        <View style={[row, { gap: 8 }]}>
+          <Feather
+            name={recorded ? "check-circle" : "rotate-ccw"}
+            size={19}
+            color={p.accent}
+          />
+          <Text
+            accessibilityRole="header"
+            style={{
+              fontSize: 17,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: p.ink,
+            }}
+          >
+            {t(recorded ? "assistRefundSaved" : "assistRefundReview")}
+          </Text>
+        </View>
+        {quote && (
+          <>
+            <Text selectable style={{ color: p.ink }}>
+              {t("receipt")} · {quote.receipt}
+            </Text>
+            {qty ? (
+              <>
+                {quote.available.map((line, i) => (
+                  <View
+                    key={line.key}
+                    style={[
+                      row,
+                      {
+                        gap: 10,
+                        borderTopWidth: 1,
+                        borderColor: p.line,
+                        paddingTop: 10,
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={{ color: p.ink, fontWeight: "600" }}>
+                        {line.name}
+                      </Text>
+                      <Text style={{ color: p.muted }}>
+                        {t("quantity")} · 0–{line.quantity}
+                      </Text>
+                    </View>
+                    <TextInput
+                      testID={"refund-qty-" + i}
+                      accessibilityLabel={t("quantity") + " · " + line.name}
+                      value={qty[i]}
+                      selectTextOnFocus
+                      style={{
+                        borderWidth: 1,
+                        borderRadius: 10,
+                        borderColor: p.line,
+                        color: p.ink,
+                        minHeight: 46,
+                        width: 88,
+                        textAlign: "center",
+                        fontSize: 16,
+                      }}
+                      keyboardType="decimal-pad"
+                      editable={!locked}
+                      onChangeText={(value) =>
+                        update(index, {
+                          refund: {
+                            ...entry.refund,
+                            quote,
+                            qty: qty.map((n, j) => (i === j ? value : n)),
+                          },
+                        })
+                      }
+                    />
+                  </View>
+                ))}
+                {!selection && (
+                  <Text
+                    accessibilityRole={emptySelection ? undefined : "alert"}
+                    style={{ color: emptySelection ? p.ink : p.danger }}
+                  >
+                    {t("assistRefundRange")}
+                  </Text>
+                )}
+                {!!message && (
+                  <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                    {message}
+                  </Text>
+                )}
+                {action(
+                  message
+                    ? t("retry") + " · " + t("assistRefundReview")
+                    : t("assistRefundReview"),
+                  () => preview(true),
+                  !selection,
+                  true,
+                )}
+                {action(t("cancel"), () =>
+                  update(index, {
+                    refund:
+                      reload ||
+                      message ||
+                      (!quote.review_id &&
+                        entry.reply.refund_request?.selection.length === 0)
+                        ? { reload }
+                        : { quote, selected: entry.refund?.selected },
+                  }),
+                )}
+              </>
+            ) : (
+              <>
+                {quote.items.map((item, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      row,
+                      {
+                        justifyContent: "space-between",
+                        gap: 12,
+                        borderTopWidth: 1,
+                        borderColor: p.line,
+                        paddingTop: 10,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{ flexShrink: 1, color: p.ink, fontWeight: "600" }}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text style={{ color: p.ink }}>× {item.quantity}</Text>
+                  </View>
+                ))}
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ fontSize: 18, fontWeight: "700", color: p.ink }}
+                >
+                  {t("total")} · {amount}
+                </Text>
+                {recorded ? (
+                  <Text
+                    selectable
+                    accessibilityLiveRegion="polite"
+                    style={{ color: p.accent, fontWeight: "600" }}
+                  >
+                    {recorded}
+                  </Text>
+                ) : (
+                  <>
+                    {!uncertain &&
+                      action(t("edit") + " · " + t("quantity"), () =>
+                        update(index, {
+                          refund: {
+                            ...entry.refund,
+                            quote,
+                            qty:
+                              entry.refund?.selected ??
+                              quote.available.map((l) => String(l.quantity)),
+                          },
+                        }),
+                      )}
+                    {canApplyChanges && quote.review_id ? (
+                      action(
+                        t("assistRefundConfirm") + " · " + amount,
+                        confirm,
+                        false,
+                        true,
+                      )
+                    ) : (
+                      <>
+                        <Text style={{ color: p.ink }}>
+                          {t(
+                            quote.register_required
+                              ? "assistRefundTill"
+                              : "assistRefundPreviewOnly",
+                          )}
+                        </Text>
+                        {action(t("refresh"), () => preview())}
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {!qty && !!message && (
+          <Text accessibilityRole="alert" style={{ color: p.danger }}>
+            {message}
+          </Text>
+        )}
+        {!quote &&
+          action(
+            reload
+              ? t("refresh") + " · " + t("receipt")
+              : t("assistRefundReview"),
+            () => preview(),
+            false,
+            true,
+          )}
+      </View>
+    );
+  }
+  function receiptItems(summary: AssistTurn["receipt_summary"]) {
+    if (!summary?.lines?.length) return null;
+    const money = (n: number) =>
+      summary.currency + " " + n.toFixed(summary.currencyDigits);
+    return (
+      <View
+        testID="assist-sale-lines"
+        style={{
+          gap: 8,
+          borderTopWidth: 1,
+          borderTopColor: p.line,
+          paddingTop: 10,
+        }}
+      >
+        {summary.lines.map((line, i) => (
+          <View
+            key={i}
+            style={[
+              row,
+              { justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
+            ]}
+          >
+            <Text style={{ color: p.ink, fontWeight: "600", flexShrink: 1 }}>
+              {line.item_name}
+              {line.customer_price ? "\n" + t("assistCustomerPrice") : ""}
+            </Text>
+            <Text style={{ color: p.ink, fontVariant: ["tabular-nums"] }}>
+              {line.qty} × {money(line.unit_price)}
+              {line.discount_amount
+                ? " · " +
+                  t("assistDiscount") +
+                  " " +
+                  money(line.discount_amount)
+                : line.discount_percentage
+                  ? " · " +
+                    t("assistDiscount") +
+                    " " +
+                    line.discount_percentage +
+                    "%"
+                  : ""}
+            </Text>
+          </View>
+        ))}
+        {summary.subtotal !== undefined && (
+          <Text style={{ color: p.ink }}>
+            {t("assistSubtotal")} · {money(summary.subtotal)}
+          </Text>
+        )}
+        {!!summary.discount_percent && (
+          <Text style={{ color: p.ink }}>
+            {t("assistDiscount")} · {summary.discount_percent}%
+            {summary.discount_value !== undefined
+              ? " · −" + money(summary.discount_value)
+              : ""}
+          </Text>
+        )}
+        {summary.tax !== undefined && (
+          <Text style={{ color: p.ink }}>
+            {t("tax")} · {money(summary.tax)}
+          </Text>
+        )}
+      </View>
+    );
+  }
+  if (recovery) {
+    if (recovery.refund)
+      return (
+        <ScrollView testID="assist-recovery" style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 14, padding: 16 }}>
+          <View style={[row, { justifyContent: "space-between" }]}>
+            <Text
+              accessibilityRole="header"
+              style={{ fontSize: 20, fontWeight: "700", color: p.ink }}
+            >
+              AI Assist
+            </Text>
+            {control("x", t("close"), close, busy)}
+          </View>
+          {refundPanel(recovery.refund, -1)}
+          {!!error && (
+            <Text accessibilityRole="alert" style={{ color: p.danger }}>
+              {error}
+            </Text>
+          )}
+        </ScrollView>
+      );
+    const returning = pendingRefund(recovery.raw);
+    const marker = pendingCheckout(recovery.raw);
+    const ready = recovery.state === "ready";
+    const bill = recovery.summary ?? marker;
+    const guidance = ready
+      ? "assistRetrySale"
+      : recovery.state === "processing"
+        ? "assistSavingSale"
+        : recovery.state === "unavailable"
+          ? "assistVerifyTill"
+          : "assistCheckSale";
+    const action = (label: string, callback: () => void, primary = false) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={busy}
+        onPress={callback}
+        style={({ pressed }) => ({
+          padding: 14,
+          minHeight: 46,
+          borderWidth: 1,
+          borderRadius: 12,
+          borderColor: primary ? p.accent : p.line,
+          backgroundColor: primary ? p.accent : p.paper,
+          opacity: pressed || busy ? 0.6 : 1,
+          alignItems: "center",
+        })}
+      >
+        <Text
+          style={{ color: primary ? p.onAccent : p.ink, fontWeight: "600" }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+    return (
+      <ScrollView testID="assist-recovery" style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 14, padding: 16 }}>
+        <View style={[row, { justifyContent: "space-between" }]}>
+          <Text
+            accessibilityRole="header"
+            style={{
+              color: p.ink,
+              fontSize: 20,
+              fontWeight: "700",
+              flexShrink: 1,
+            }}
+          >
+            {t(returning ? "assistRefundReview" : marker?.credit ? "assistCreditReview" : "supplierCheckStatus")}
+          </Text>
+          {control("x", t("close"), close, busy)}
+        </View>
+        <View
+          style={{
+            borderWidth: 1,
+            borderRadius: 14,
+            borderColor: p.line,
+            padding: 16,
+            gap: 12,
+          }}
+        >
+          <View style={[row, { gap: 8 }]}>
+            <Feather name="alert-circle" color={p.accent} size={20} />
+            <Text style={{ color: p.ink, fontWeight: "700" }}>
+              {t("review")}
+            </Text>
+          </View>
+
+          {receiptItems(recovery.summary)}
+          {bill?.total !== undefined && (
+            <Text style={{ fontSize: 19, color: p.ink, fontWeight: "600" }}>
+              {t("total")} · {bill.currency}{" "}
+              {bill.total.toFixed(bill.currencyDigits)}
+            </Text>
+          )}
+          {recovery.summary?.allocation && Object.entries(recovery.summary.allocation).map(([method, paid]) => (
+            <Text key={method} style={{ color: p.ink }}>
+              {paymentLabel(method)} · {recovery.summary?.currency} {paid.toFixed(recovery.summary?.currencyDigits)}
+            </Text>
+          ))}
+          {marker?.cash_received && (
+            <Text style={{ color: p.ink }}>
+              {t("cashReceived")} · {marker.currency} {marker.cash_received}
+            </Text>
+          )}
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ color: p.ink, lineHeight: 21 }}
+          >
+            {t(
+              busy
+                ? "loading"
+                : returning
+                  ? recovery.state === "processing"
+                    ? "availability12"
+                    : "assistRefundUnknown"
+                  : guidance,
+            )}
+          </Text>
+          {returning && !busy && recovery.refundConflict && (
+            <Text accessibilityRole="alert" style={{ color: p.ink, lineHeight: 21 }}>
+              {recovery.refundConflict}
+            </Text>
+          )}
+          {recovery.state === "verify_stock" && (
+            <Text accessibilityRole="alert" style={{ color: p.danger }}>
+              {t("inventory")} · {t("assistVerifyTill")}
+            </Text>
+          )}
+          {marker && recovery.repairBill && canApplyChanges &&
+            action(
+              t("assistRestoreMovement") + " · " + recovery.repairBill,
+              () => void run(() => repairHistory(recovery.raw, recovery.repairBill!)),
+              true,
+            )}
+          {recovery.state === "payment_required" && (
+            <Text accessibilityRole="alert" style={{ color: p.danger }}>
+              {t("assistResumePayment")}
+            </Text>
+          )}
+          {!!error && <Text style={{ color: p.danger }}>{error}</Text>}
+          {returning &&
+            !ready &&
+            action(
+              t("refresh"),
+              () => void run(() => reconcile(recovery.raw, false)),
+              true,
+            )}
+          {marker &&
+            action(
+              ready && canApplyChanges && recovery.summary?.allocation
+                ? t("assistConfirmPayments") + " · " + t("retry")
+                : t(ready && canApplyChanges ? "retry" : "refresh"),
+              () => void run(() => reconcile(recovery.raw, ready && canApplyChanges)),
+              !recovery.repairBill || !canApplyChanges,
+            )}
+
+          {recovery.state === "unavailable" &&
+            action(
+              t("dismiss"),
+              () =>
+                void run(async () => {
+                  await vault.checkoutMarker(checkoutScope, {
+                    expected: recovery.raw,
+                    next: null,
+                  });
+                  pendingPayment.current = false;
+                  displayChat(undefined, []);
+                  setRecovery(undefined);
+                }),
+            )}
+        </View>
+      </ScrollView>
+    );
+  }
+  if (cartIndex !== undefined && !history && !settings) {
+    const entry = entries[cartIndex];
+    const bill = entry?.reply.receipt_summary;
+    if (entry && currentCart(entry) && bill?.lines?.length && canApplyChanges) {
+      return (
+        <CartEditor
+          key={currentCart(entry)}
+          review={entry.reply}
+          rows={bill.lines.map((l) => ({
+            id: l.item_id!,
+            name: l.item_name,
+            price: l.unit_price,
+            qty: String(l.qty),
+          }))}
+          discount={bill.discount_percent ?? 0}
+          method={bill.allocation ? t("assistSplit") : bill.credit ? t("assistCreditSale") : paymentLabel(bill.payment_method)}
+          api={api}
+          palette={p}
+          t={t}
+          currency={bill.currency}
+          disabled={busy}
+          error={error}
+          cancel={() => {
+            setError("");
+            setCartIndex(undefined);
+          }}
+          save={(draft) =>
+            void run(async () => {
+              const preview = await api.reviseCart(entry.reply, draft);
+              if (!mounted.current) return;
+              update(cartIndex, {
+                reply: { ...entry.reply, ...preview },
+                changedSale: undefined,
+                tender: revisedTender(entry.reply, preview, entry.tender),
+                waitingForCash: false,
+              });
+              setCartIndex(undefined);
+            })
+          }
+        />
+      );
+    }
+  }
   if (settings) {
     const loadHistory = (before?: string) =>
       void run(async () => {
@@ -795,7 +4262,12 @@ export function AssistChat({
           }));
       });
     return (
-      <View style={{ gap: 12 }}>
+      <ScrollView
+        ref={scrollRef}
+        testID="screen-scroll"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ gap: 12, padding: 22 }}
+      >
         <View style={row}>
           {control("arrow-left", t("back"), () => {
             setPendingDelete(undefined);
@@ -897,6 +4369,18 @@ export function AssistChat({
           </>
         ) : (
           <>
+            {scheduler && (
+              <ScheduleManager
+                key={checkoutScope}
+                api={api}
+                scope={scheduler}
+                t={t}
+                locale={locale}
+                p={p}
+                busy={busy || !!queue.length}
+                run={run}
+              />
+            )}
             <Pressable
               accessibilityRole="button"
               disabled={busy || !access}
@@ -926,314 +4410,1201 @@ export function AssistChat({
             {error}
           </Text>
         )}
-      </View>
+      </ScrollView>
     );
   }
   return (
-    <View style={{ gap: 14 }}>
-      <View style={[row, { justifyContent: "space-between" }]}>
-        {control(
-          "sidebar",
-          t("assistHistory"),
-          () => {
-            if (history) setHistory(null);
-            else searchHistory("");
-          },
-          busy || !access,
-        )}
-        <Text
-          accessibilityRole="header"
-          style={{ color: p.ink, fontSize: 20, fontWeight: "700" }}
-        >
-          AI Assist
-        </Text>
-        <View style={row}>
-          {control("edit", t("assistNew"), () => openChat(), busy || !access)}
-          {control("x", t("close"), close, false)}
-        </View>
-      </View>
-      {history && (
-        <View style={{ gap: 6 }}>
-          {control("settings", t("settings"), () => setSettings(true))}
-          <View style={row}>
-            <TextInput
-              value={historyQuery}
-              onChangeText={setHistoryQuery}
-              maxLength={120}
-              accessibilityLabel={t("assistSearchHistory")}
-              placeholder={t("assistSearchHistory")}
-              placeholderTextColor={p.muted}
-              style={{ flex: 1, color: p.ink, padding: 10 }}
-              editable={!busy}
-              returnKeyType="search"
-              onSubmitEditing={() => searchHistory(historyQuery)}
-            />
-            {control(
-              "search",
-              t("assistSearchHistory"),
-              () => searchHistory(historyQuery),
-              busy,
-            )}
-          </View>
-          {history.chats.length === 0 && (
-            <Text style={{ color: p.muted }}>{t("assistEmpty")}</Text>
-          )}
-          {history.chats.map((chat) => (
-            <Pressable
-              key={chat.id}
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() => openChat(chat.id)}
-              style={{ padding: 12, backgroundColor: p.soft, borderRadius: 10 }}
-            >
-              <Text numberOfLines={2} style={{ color: p.ink }}>
-                {chat.title}
-              </Text>
-            </Pressable>
-          ))}
-          {history.next && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() =>
-                void run(async () => {
-                  const next = await api.history(history.next!, appliedQuery);
-                  if (mounted.current)
-                    setHistory({
-                      chats: [...history.chats, ...next.chats],
-                      next: next.next,
-                    });
-                })
-              }
-            >
-              <Text style={{ padding: 12, color: p.accent }}>{t("more")}</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-      {!history &&
-        !saved.length &&
-        !entries.length &&
-        !asking &&
-        !queue.length &&
-        !file && (
-          <View style={{ gap: 4 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showStarter }}
-              onPress={() => setShowStarter((open) => !open)}
-              style={{ alignSelf: "flex-start", padding: 8 }}
-            >
-              <Text style={{ color: p.accent }}>{t("assistStarter")}</Text>
-            </Pressable>
-            {showStarter && (
-              <Text style={{ color: p.ink }}>
-                {t("assistStarterSteps").replace("{mode}", () =>
-                  t("assistAsk"),
-                )}
-              </Text>
-            )}
-          </View>
-        )}
-      {!history &&
-        saved.map((message, index) => {
-          const user = message.role === "user",
-            text = user ? message.payload.question : message.payload.answer;
-          return text ? (
-            <View key={index}>
-              <Text
-                selectable
-                style={{
-                  alignSelf: user ? "flex-end" : "stretch",
-                  color: p.ink,
-                  padding: user ? 10 : 0,
-                  borderRadius: 12,
-                  backgroundColor: user ? p.soft : "transparent",
-                }}
-              >
-                {text}
-              </Text>
-              {!user &&
-                access?.cloud &&
-                message.payload.itemId &&
-                itemControl(
-                  message.payload.itemId,
-                  savedItems[index],
-                  (value) =>
-                    setSavedItems((previous) => ({
-                      ...previous,
-                      [index]: value,
-                    })),
-                )}
-              {!user && taxControl(message.payload.taxId)}
-              {!user && cloudOffer(message.payload.cloud_offer)}
-              {!user &&
-                message.payload.kot_lookup &&
-                refreshKot(message.payload.kot_lookup)}
-              {!user &&
-                message.payload.exchange_id &&
-                ratingControls(
-                  message.payload.exchange_id,
-                  message.payload.feedback_state,
-                )}
-            </View>
-          ) : null;
-        })}
-      {!history &&
-        entries.map(
-          (
-            {
-              question,
-              reply,
-              result,
-              savedItemId,
-              savedTaxId,
-              item,
-              canRefreshPrint,
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        ref={scrollRef}
+        testID="screen-scroll"
+        onLayout={(e) => {
+          setTranscriptHeight(e.nativeEvent.layout.height);
+          setTranscriptWidth(e.nativeEvent.layout.width);
+        }}
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{
+          gap: 14,
+          paddingHorizontal: 16,
+          paddingVertical: shortScreen ? 4 : 12,
+        }}
+      >
+        <View style={[row, { justifyContent: "space-between" }]}>
+          {control(
+            "sidebar",
+            t("assistHistory"),
+            () => {
+              if (history) {
+                setHistory(null);
+                setHistoryError(undefined);
+                setError("");
+              } else searchHistory("");
             },
-            i,
-          ) => (
-            <View key={i} style={{ gap: 10 }}>
+            busy || !access,
+          )}
+          <Text
+            accessibilityRole="header"
+            style={{ color: p.ink, fontSize: 20, fontWeight: "700" }}
+          >
+            AI Assist
+          </Text>
+          <View style={row}>
+            {control("edit", t("assistNew"), () => openChat(), busy || !access)}
+            {control("x", t("close"), close, false)}
+          </View>
+        </View>
+        {history && (
+          <View style={{ gap: 10 }} testID="assist-history">
+            <View style={[row, { justifyContent: "space-between" }]}>
               <Text
-                selectable
+                accessibilityRole="header"
+                style={{ color: p.ink, fontSize: 17, fontWeight: "700" }}
+              >
+                {t("assistHistory")}
+              </Text>
+              {control("settings", t("settings"), () => setSettings(true))}
+            </View>
+            <View
+              style={[
+                row,
+                { borderRadius: 12, borderWidth: 1, borderColor: p.line },
+              ]}
+            >
+              <TextInput
+                value={historyQuery}
+                onChangeText={setHistoryQuery}
+                maxLength={120}
+                accessibilityLabel={t("assistSearchHistory")}
+                placeholder={t("assistSearchHistory")}
+                placeholderTextColor={p.muted}
                 style={{
-                  alignSelf: "flex-end",
+                  flex: 1,
+                  minWidth: 0,
                   color: p.ink,
-                  backgroundColor: p.soft,
                   padding: 10,
+                  minHeight: 44,
+                }}
+                editable={!busy}
+                returnKeyType="search"
+                onSubmitEditing={() => searchHistory(historyQuery)}
+              />
+              {!!(historyQuery || appliedQuery) &&
+                control("x", t("clear"), () => searchHistory(""))}
+              {control("search", t("assistSearchHistory"), () =>
+                searchHistory(historyQuery),
+              )}
+            </View>
+            {historyError === "search" && !!error && (
+              <View style={{ gap: 8 }}>
+                <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                  {error}
+                </Text>
+                {control("refresh-cw", t("retry"), () =>
+                  searchHistory(failedQuery),
+                )}
+              </View>
+            )}
+            {history.chats.length === 0 && !busy && !error && (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: p.muted, paddingVertical: 12 }}
+              >
+                {t(appliedQuery ? "assistNoChats" : "assistEmpty")}
+              </Text>
+            )}
+            {history.chats.map((chat) => {
+              const date = chat.updated ? new Date(chat.updated) : null;
+              const stamp =
+                date && Number.isFinite(date.getTime())
+                  ? date.toLocaleString(locale, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })
+                  : "";
+              const offset = appliedQuery
+                ? chat.title.toLowerCase().indexOf(appliedQuery.toLowerCase())
+                : -1;
+              const start =
+                offset <= 36
+                  ? 0
+                  : chat.title.lastIndexOf(" ", offset - 18) + 1 || offset;
+              const failed = failedChat === chat.id && !!error;
+              return (
+                <Pressable
+                  key={chat.id}
+                  testID="assist-history-entry"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    failed ? t("retry") + " · " + chat.title : chat.title
+                  }
+                  accessibilityHint={stamp}
+                  accessibilityState={{ selected: conversation === chat.id }}
+                  disabled={busy}
+                  onPress={() => openChat(chat.id)}
+                  style={({ pressed }) => ({
+                    padding: 12,
+                    gap: 5,
+                    minHeight: 48,
+                    backgroundColor: p.soft,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor:
+                      pressed || conversation === chat.id ? p.accent : p.line,
+                  })}
+                >
+                  {failed && (
+                    <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                      {error} · {t("retry")}
+                    </Text>
+                  )}
+                  {!!stamp && (
+                    <Text style={{ fontSize: 12, color: p.muted }}>
+                      {stamp}
+                    </Text>
+                  )}
+                  <Text
+                    numberOfLines={3}
+                    style={{
+                      color: p.ink,
+                      fontSize: 15,
+                      lineHeight: 21,
+                      fontWeight: "500",
+                    }}
+                  >
+                    {offset < 0 ? (
+                      chat.title
+                    ) : (
+                      <>
+                        {start > 0 ? "…" : ""}
+                        {chat.title.slice(start, offset)}
+                        <Text
+                          style={{
+                            fontWeight: "700",
+                            textDecorationLine: "underline",
+                          }}
+                        >
+                          {chat.title.slice(
+                            offset,
+                            offset + appliedQuery.length,
+                          )}
+                        </Text>
+                        {chat.title.slice(offset + appliedQuery.length)}
+                      </>
+                    )}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {historyError === "page" && !!error && (
+              <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                {error}
+              </Text>
+            )}
+            {history.next && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => searchHistory(appliedQuery, history.next!)}
+                style={{
+                  minHeight: 46,
+                  borderColor: p.accent,
+                  borderWidth: 1,
                   borderRadius: 12,
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                {question}
-              </Text>
-              <Text
-                selectable
-                style={{ color: p.ink, fontSize: 16, lineHeight: 23 }}
-              >
-                {reply.answer}
-              </Text>
-              {reply.kot_lookup && refreshKot(reply.kot_lookup)}
-              {canRefreshPrint &&
-                control(
-                  "refresh-cw",
-                  t("refresh") + " · " + reply.receipt_print?.number,
-                  () => void run(() => printReceipt(reply, "refresh")),
-                )}
-              {reply.receipt_print?.requestId &&
-                !result &&
-                control(
-                  "printer",
-                  t("print") + " " + reply.receipt_print.number,
-                  () => void run(() => printReceipt(reply, true)),
-                  busy || !canApplyChanges,
-                )}
-              {result ? (
-                <Text selectable style={{ color: p.accent }}>
-                  {result}
+                <Text style={{ fontWeight: "600", color: p.accent }}>
+                  {t(historyError === "page" && error ? "retry" : "more")}
                 </Text>
-              ) : (
-                (reply.kitchen_review ||
-                  reply.cash_review ||
-                  reply.proposal ||
-                  reply.sale_review ||
-                  reply.setting_review) && (
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={busy || !canApplyChanges}
-                    onPress={() =>
-                      void run(async () => {
-                        if (reply.kitchen_review) {
-                          const ticket = await api.sendKitchenTicket(
-                            reply.kitchen_review,
-                          );
-                          update(i, { result: "KOT · " + ticket.sales_id });
-                          return;
-                        }
-                        const saved = await api.confirm(reply);
-                        if (saved.sales_id)
-                          receiptContext.current = saved.sales_id;
-                        update(i, {
-                          savedItemId: saved.itemId ?? undefined,
-                          savedTaxId: saved.taxId ?? undefined,
-                          result:
-                            saved.answer ||
-                            (reply.cash_review
-                              ? [t("saved"), saved.sale_number]
-                                  .filter(Boolean)
-                                  .join(" · ")
-                              : t("done")),
-                        });
-                      })
-                    }
+              </Pressable>
+            )}
+          </View>
+        )}
+        {access && !history &&
+          !saved.length &&
+          !entries.length &&
+          !asking &&
+          !queue.length &&
+          !file && (
+            <View style={{ gap: 4 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showStarter }}
+                onPress={() => setShowStarter((open) => !open)}
+                style={{ alignSelf: "flex-start", padding: 8 }}
+              >
+                <Text style={{ color: p.accent }}>{t("assistStarter")}</Text>
+              </Pressable>
+              {showStarter && (
+                <Text style={{ color: p.ink }}>
+                  {t("assistStarterSteps").replace("{mode}", () =>
+                    t("assistAsk"),
+                  )}
+                </Text>
+              )}
+            </View>
+          )}
+        {!history &&
+          saved.map((message, index) => {
+            const user = message.role === "user",
+              text = user ? message.payload.question : message.payload.answer;
+            const snapshot =
+              !user &&
+              (message.payload.presentation ||
+                message.payload.presentations?.length ||
+                message.payload.recent_sales);
+            const previous = saved[index - 1];
+            const prompt =
+              previous?.role === "user"
+                ? previous.payload.question?.trim()
+                : undefined;
+            const locked =
+              busy ||
+              !!input.length ||
+              !!queue.length ||
+              editing !== undefined ||
+              cartIndex !== undefined;
+            return text ? (
+              <View key={index}>
+                {!!snapshot && (
+                  <View
+                    testID="assist-snapshot"
+                    style={{
+                      backgroundColor: p.soft,
+                      borderRadius: 12,
+                      padding: 12,
+                      gap: 8,
+                      marginVertical: 10,
+                    }}
                   >
-                    <Text
+                    <View
                       style={{
-                        color: canApplyChanges ? p.accent : p.muted,
-                        paddingVertical: 10,
-                        fontWeight: "700",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
                       }}
                     >
-                      {reply.kitchen_review
-                        ? t("assistSend") + " KOT"
-                        : t(reply.cash_review ? "cashReceived" : "save")}
-                    </Text>
-                  </Pressable>
-                )
-              )}
-              {reply.cash_review && !result && (
-                <>
-                  {entries[i]?.waitingForCash && (
-                    <Text style={{ color: p.ink }}>
-                      {t("assistWaitingCash")}
-                    </Text>
-                  )}
-                  {control(
-                    "clock",
-                    t("assistNotYet"),
-                    () => update(i, { waitingForCash: true }),
-                    busy,
-                  )}
-                  {control(
-                    "x",
-                    t("cancel"),
-                    () => update(i, { result: t("assistCheckoutCancelled") }),
-                    busy,
-                  )}
-                </>
-              )}
-              {(savedItemId || reply.itemId) &&
-                itemControl((savedItemId || reply.itemId)!, item, (value) =>
-                  update(i, { item: value }),
+                      <Feather name="clock" size={18} color={p.ink} />
+                      <Text
+                        style={{
+                          color: p.ink,
+                          fontWeight: "700",
+                          flexShrink: 1,
+                        }}
+                      >
+                        {t("assistSavedReport")}
+                      </Text>
+                    </View>
+                    {message.at && (
+                      <Text style={{ color: p.ink }}>
+                        {new Date(message.at).toLocaleString(locale, {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                          timeZoneName: "short",
+                        })}
+                      </Text>
+                    )}
+                    {prompt && prompt.length <= 1000 && (
+                      <Pressable
+                        testID="assist-reuse"
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: locked }}
+                        disabled={locked}
+                        onPress={() => {
+                          if (locked) return;
+                          setInput(prompt);
+                          composerRef.current?.focus();
+                          revealInput();
+                        }}
+                        style={({ pressed }) => ({
+                          alignSelf: "flex-start",
+                          minHeight: 44,
+                          justifyContent: "center",
+                          backgroundColor: pressed ? p.soft : p.paper,
+                          borderRadius: 9,
+                          paddingHorizontal: 12,
+                          borderWidth: 1,
+                          borderColor: locked ? p.line : p.accent,
+                        })}
+                      >
+                        <Text
+                          style={{
+                            color: locked ? p.muted : p.accent,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {t("assistReuseQuestion")}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
                 )}
-              {taxControl(savedTaxId || reply.taxId)}
-              {cloudOffer(reply.cloud_offer)}
-              {reply.exchange_id && ratingControls(reply.exchange_id)}
-            </View>
-          ),
+                {!user && message.payload.intent === "cancelled_invoices" ? (
+                  cancelledList(message.payload, false)
+                ) : !user && message.payload.recent_sales ? (
+                  <ReceiptList
+                    viewport={transcriptHeight}
+                    report={message.payload.recent_sales}
+                    p={p}
+                    t={t}
+                  />
+                ) : (
+                  <Text
+                    selectable
+                    style={{
+                      alignSelf: user ? "flex-end" : "stretch",
+                      color: p.ink,
+                      padding: user ? 10 : 0,
+                      borderRadius: 12,
+                      backgroundColor: user ? p.soft : "transparent",
+                    }}
+                  >
+                    {text}
+                  </Text>
+                )}
+                {!user &&
+                  access?.cloud &&
+                  message.payload.itemId &&
+                  itemControl(
+                    message.payload.itemId,
+                    savedItems[index],
+                    (value) =>
+                      setSavedItems((previous) => ({
+                        ...previous,
+                        [index]: value,
+                      })),
+                  )}
+                {!user && !message.payload.recent_sales && (
+                  <AssistReport
+                    checkedCsv={message.payload.intent === "tax_payable"
+                      ? branchId && message.payload.tax_export ? () => api.taxCsv(message.payload, branchId) : null
+                      : undefined}
+                    presentation={message.payload.presentation}
+                    presentations={message.payload.presentations}
+                    p={p}
+                    t={t}
+                  />
+                )}
+                {!user && taxControl(message.payload.taxId)}
+                {!user && cloudOffer(message.payload.cloud_offer)}
+                {!user &&
+                  message.payload.kot_lookup &&
+                  refreshKot(message.payload.kot_lookup)}
+                {!user &&
+                  message.payload.exchange_id &&
+                  ratingControls(
+                    message.payload.exchange_id,
+                    message.payload.feedback_state,
+                  )}
+              </View>
+            ) : null;
+          })}
+        {!history &&
+          entries.map(
+            (
+              {
+                question,
+                reply,
+                result,
+                savedItemId,
+                savedTaxId,
+                item,
+                canRefreshPrint,
+              },
+              i,
+            ) => (
+              <View
+                key={i}
+                style={{ gap: 10 }}
+                testID={
+                  i === entries.length - 1 ? "assist-latest-turn" : undefined
+                }
+                onLayout={(event) => {
+                  turnOffsets.current[i] = event.nativeEvent.layout.y;
+                  // Reveal the start of a new answer once. Editing fields and
+                  // resizing an existing card must leave the reader in place.
+                  if (i !== entries.length - 1 || i <= revealedTurn.current)
+                    return;
+                  revealedTurn.current = i;
+                  if (i > 0 || saved.length)
+                    revealTurn(event.nativeEvent.layout.y);
+                }}
+              >
+                {!!question && (
+                  <Text
+                    selectable
+                    style={{
+                      alignSelf: "flex-end",
+                      color: p.ink,
+                      backgroundColor: p.soft,
+                      padding: 10,
+                      borderRadius: 12,
+                    }}
+                  >
+                    {question}
+                  </Text>
+                )}
+                {reply.intent === "purchase_receive" &&
+                !!reply.deliveries?.length &&
+                !!branchId &&
+                reply.scope?.branch_id === branchId &&
+                (entries[i]?.delivery ||
+                  (i === entries.length - 1 &&
+                    canApplyChanges &&
+                    !queue.length)) ? (
+                  <AssistDelivery
+                    key={checkoutScope + ":" + reply.deliveries[0]?.signature}
+                    instruction={reply.answer}
+                    outcome={entries[i]?.delivery}
+                    record={(delivery) =>
+                      setEntries((old) =>
+                        old.map((e) =>
+                          e.reply === reply ? { ...e, delivery } : e,
+                        ),
+                      )
+                    }
+                    choices={reply.deliveries}
+                    api={api}
+                    p={p}
+                    t={t}
+                    run={run}
+                    busy={busy}
+                  />
+                ) : reply.purchase_groups && reply.purchase_review ? (
+                  <View testID="assist-purchase-review" style={{ gap: 10 }}>
+                    <Text
+                      style={{ color: p.ink, fontSize: 16, fontWeight: "700" }}
+                    >
+                      {t(
+                        result ? "assistPurchaseSaved" : "assistPurchaseReview",
+                      )}
+                    </Text>
+                    {reply.purchase_groups.map((order, n) => (
+                      <View
+                        key={n}
+                        style={{
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: p.line,
+                          padding: 12,
+                          gap: 10,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: p.ink,
+                            fontSize: 16,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {order.supplier_name}
+                        </Text>
+                        {order.items.map((item, j) => (
+                          <View key={j} style={{ gap: 4 }}>
+                            <Text style={{ color: p.ink, fontWeight: "600" }}>
+                              {item.item_name}
+                            </Text>
+                            <View
+                              style={{
+                                flexDirection: "row",
+                                flexWrap: "wrap",
+                                justifyContent: "space-between",
+                                gap: 6,
+                              }}
+                            >
+                              <Text style={{ color: p.muted }}>
+                                {[item.qty_ordered, item.unit]
+                                  .filter(Boolean)
+                                  .join(" ")}{" "}
+                                ×{" "}
+                                {item.unit_cost.toLocaleString(locale, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 8,
+                                })}
+                              </Text>
+                              <Text
+                                style={{
+                                  color: p.ink,
+                                  fontVariant: ["tabular-nums"],
+                                }}
+                              >
+                                {(order.line_totals_cents[j]! / 100).toFixed(2)}
+                              </Text>
+                            </View>
+                          </View>
+                        ))}
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            flexWrap: "wrap",
+                            justifyContent: "space-between",
+                            borderTopColor: p.line,
+                            borderTopWidth: 1,
+                            paddingTop: 8,
+                            gap: 6,
+                          }}
+                        >
+                          <Text style={{ color: p.ink, fontWeight: "700" }}>
+                            {t("total")}
+                          </Text>
+                          <Text style={{ color: p.ink, fontWeight: "700" }}>
+                            {currency}{" "}
+                            {(order.order_total_cents / 100).toFixed(2)}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ) : reply.intent === "cancelled_invoices" ? (
+                  cancelledList(reply, i === entries.length - 1)
+                ) : reply.intent === "quote_invoice_review" || reply.intent === "order_invoice_review" ? (
+                  conversionPanel(i,entries[i]!)
+                ) : reply.intent === "invoice_payment_review" || reply.intent === "invoice_payment_details" ? (
+                  collectionPanel(i, entries[i]!)
+                ) : reply.intent === "sale_return" && reply.receipt_context ? (
+                  refundPanel(entries[i]!, i)
+                ) : reply.review_details && validCataloguePreview(reply) ? (
+                  recordApproval(i, entries[i]!)
+                ) : entries[i]?.supplierOutcome ||
+                  (result && entries[i]?.settled && reply.receipt_summary) ||
+                  (!result &&
+                    structuredReview(reply)) ? null : reply.recent_sales ? (
+                  <ReceiptList
+                    viewport={transcriptHeight}
+                    report={reply.recent_sales}
+                    p={p}
+                    t={t}
+                  />
+                ) : (
+                  <Text
+                    selectable
+                    style={{ color: p.ink, fontSize: 16, lineHeight: 23 }}
+                  >
+                    {reply.answer}
+                  </Text>
+                )}
+                {reply.intent === "clarification" && reply.periods && i === entries.length - 1 && (
+                  <View testID="report-periods" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    {[...new Set(reply.periods)].map(period => {
+                      const label = period[0]!.toUpperCase() + period.slice(1);
+                      const locked = busy || !!queue.length || !!pendingPayment.current;
+                      return <Pressable key={period} accessibilityLabel={label} accessibilityRole="button"
+                        disabled={locked} accessibilityState={{ disabled: locked }}
+                        onPress={() => submitQuestion(period, false, undefined, true)}
+                        style={({pressed}) => ({
+                          minHeight: 46, justifyContent: "center", borderRadius: 12, paddingHorizontal: 14,
+                          borderWidth: 1, borderColor: p.line, backgroundColor: pressed ? p.paper : p.soft,
+                          opacity: locked ? 0.55 : 1,
+                        })}>
+                        <Text style={{ color: p.ink, fontWeight: "600" }}>{label}</Text>
+                      </Pressable>;
+                    })}
+                  </View>
+                )}
+                {reply.intent === "schedule_management" &&
+                  scheduler && reply.schedule_owner &&
+                  matchesOwner(scheduler, reply.schedule_owner) &&
+                  i === entries.length - 1 && (
+                    <ScheduleManager
+                      key={checkoutScope}
+                      api={api}
+                      scope={scheduler}
+                      t={t}
+                      locale={locale}
+                      p={p}
+                      busy={busy || !!queue.length}
+                      run={run}
+                    />
+                  )}
+                {reply.intent === "schedule_setup" &&
+                  scheduler &&
+                  reply.schedule_setup &&
+                  reply.schedule_request_id &&
+                  matchesOwner(scheduler, reply.schedule_setup) &&
+                  (i === entries.length - 1 ||
+                    entries[i]?.scheduleState?.stage === "saved" ||
+                    entries[i]?.scheduleState?.stage === "retry") && (
+                    <SchedulePreview
+                      api={api}
+                      t={t}
+                      locale={locale}
+                      p={p}
+                      busy={busy || !!queue.length}
+                      scope={scheduler}
+                      run={run}
+                      draft={reply.schedule_setup}
+                      requestId={reply.schedule_request_id}
+                      state={entries[i]?.scheduleState}
+                      change={(scheduleState) =>
+                        setEntries((old) =>
+                          old.map((e) =>
+                            e.reply === reply ? { ...e, scheduleState } : e,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                {!reply.recent_sales &&
+                  !reply.invoice_review &&
+                  reply.intent !== "invoice_payment_review" &&
+                  validCataloguePreview(reply) &&
+                  !(reply.catalog_kind === "bundle" && !result && reply.proposal) &&
+                  !(reply.availability_review && !result && reply.proposal &&
+                    (reply.catalog_kind === "restore" || reply.catalog_kind === "archive")) &&
+                  !(reply.intent === "sale_return" && reply.receipt_context) &&
+                  !reply.purchase_review &&
+                  !reply.cash_review &&
+                  (reply.intent === "supplier_balances" &&
+                  !!branchId &&
+                  reply.scope?.branch_id === branchId &&
+                  (entries[i]?.supplierOutcome ||
+                    (i === entries.length - 1 &&
+                      canApplyChanges &&
+                      !queue.length &&
+                      !!reply.scope.signature)) ? (
+                    <AssistSupplierPayment
+                      key={checkoutScope + ":" + reply.scope.signature}
+                      api={api}
+                      reply={reply}
+                      p={p}
+                      t={t}
+                      busy={busy}
+                      run={run}
+                      outcome={entries[i]?.supplierOutcome}
+                      record={(supplierOutcome) =>
+                        setEntries((old) =>
+                          old.map((e) =>
+                            e.reply === reply ? { ...e, supplierOutcome } : e,
+                          ),
+                        )
+                      }
+                      refresh={() =>
+                        submitQuestion("Show pending supplier payments", false)
+                      }
+                    />
+                  ) : (
+                    <AssistReport
+                      reviewFilter={
+                        reply.proposal && !result
+                          ? {
+                              value: entries[i]?.reviewFilter ?? "",
+                              change: (value) =>
+                                update(i, { reviewFilter: value }),
+                            }
+                          : undefined
+                      }
+                      checkedCsv={reply.intent === "tax_payable"
+                        ? branchId && reply.tax_export ? () => api.taxCsv(reply, branchId) : null
+                        : undefined}
+                      presentation={reply.presentation}
+                      presentations={reply.presentations}
+                      revealRow={(y) =>
+                        revealTurn((turnOffsets.current[i] ?? 0) + y)
+                      }
+                      p={p}
+                      t={t}
+                    />
+                  ))}
+                {i === entries.length - 1 &&
+                  !result &&
+                  branchId &&
+                  reply.scope?.branch_id === branchId &&
+                  !!reply.promotion_choices?.length && (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        marginVertical: 8,
+                      }}
+                    >
+                      {promotionOptions(reply).map(({ code, question }) => (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={code}
+                          key={code}
+                          disabled={busy || queue.length > 0}
+                          onPress={() => submitQuestion(question, false)}
+                          style={({ pressed }) => ({
+                            borderWidth: 1,
+                            borderColor: p.accent,
+                            borderRadius: 10,
+                            backgroundColor: pressed ? p.accent : p.paper,
+                            minHeight: 44,
+                            maxWidth: "100%",
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            justifyContent: "center",
+                            opacity: busy || queue.length ? 0.55 : 1,
+                          })}
+                        >
+                          {({ pressed }) => (
+                            <Text
+                              style={{
+                                fontWeight: "700",
+                                color: pressed ? p.onAccent : p.accent,
+                              }}
+                            >
+                              {code}
+                            </Text>
+                          )}
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                {reply.kot_lookup && refreshKot(reply.kot_lookup)}
+                {canRefreshPrint &&
+                  control(
+                    "refresh-cw",
+                    t("refresh") + " · " + reply.receipt_print?.number,
+                    () => void run(() => printReceipt(reply, "refresh")),
+                  )}
+                {reply.receipt_print?.requestId &&
+                  !result &&
+                  control(
+                    "printer",
+                    t("print") + " " + reply.receipt_print.number,
+                    () => void run(() => printReceipt(reply, true)),
+                    busy || !canApplyChanges,
+                  )}
+                {reply.item_picker && i === entries.length - 1 && !result && (
+                  <>
+                    <SaleChoices
+                      currency={currency}
+                      api={api}
+                      palette={p}
+                      t={t}
+                      disabled={busy || queue.length > 0 || !canApplyChanges}
+                      picker={reply.item_picker}
+                      choose={(item) => {
+                        const pick = reply.item_picker!;
+                        submitQuestion(saleSelection(pick, item.id), false, {
+                          label: pick.quantity + " × " + item.name,
+                          cart: pick.cart_review,
+                        });
+                      }}
+                    />
+                    <View style={row}>
+                      {checkoutControl(
+                        entries[i]?.suspendedSale ? "arrow-left" : "x",
+                        entries[i]?.suspendedSale
+                          ? t("assistResumeSale")
+                          : t("cancel"),
+                        () => {
+                          if (active.current || queue.length) return;
+                          const sale = entries[i]?.suspendedSale;
+                          setError("");
+                          if (sale) resumeSale(i);
+                          else
+                            update(i, {
+                              reply: { ...reply, item_picker: undefined },
+                              result: t("cancel"),
+                            });
+                        },
+                        busy || queue.length > 0,
+                      )}
+                    </View>
+                  </>
+                )}
+                {!reply.item_picker &&
+                  i === entries.length - 1 &&
+                  entries[i]?.suspendedSale && (
+                    <View
+                      style={{
+                        ...row,
+                        flexWrap: "wrap",
+                        gap: 10,
+                        alignItems: "stretch",
+                      }}
+                      testID="assist-resume-sale"
+                    >
+                      {checkoutControl(
+                        "arrow-left",
+                        t("assistResumeSale"),
+                        () => resumeSale(i),
+                        busy || queue.length > 0,
+                      )}
+                      {checkoutControl(
+                        "x",
+                        t("assistCancelSale"),
+                        () => cancelPaused(t("assistCancelSale")),
+                        busy || queue.length > 0 || !canApplyChanges,
+                      )}
+                    </View>
+                  )}
+                {reply.cash_review && !result && !entries[i]?.staleSale && cashField(entries[i]!, i)}
+                {reply.cash_review && !result && entries[i]?.changedSale && (
+                  <Text accessibilityLiveRegion="polite" testID="assist-sale-change"
+                    style={{backgroundColor:p.soft,color:p.ink,borderLeftWidth:3,borderColor:p.accent,padding:12,lineHeight:21,fontWeight:"600"}}>
+                    {entries[i]?.changedSale}
+                  </Text>
+                )}
+                {reply.review_details &&
+                validCataloguePreview(reply) ? null : result ? (
+                  entries[i]?.settled && reply.receipt_summary ? (
+                    <View
+                      style={{
+                        gap: 10,
+                        padding: 16,
+                        borderRadius: 14,
+                        borderColor: p.line,
+                        borderWidth: 1,
+                        backgroundColor: p.paper,
+                      }}
+                    >
+                      <View style={[row, { gap: 8 }]}>
+                        <Feather
+                          name="check-circle"
+                          size={20}
+                          color={p.accent}
+                        />
+                        <Text
+                          style={{
+                            fontWeight: "700",
+                            color: p.ink,
+                            fontSize: 17,
+                          }}
+                        >
+                          {t("receipt")}
+                        </Text>
+                      </View>
+                      {receiptItems(reply.receipt_summary)}
+                      <Text
+                        style={{
+                          fontSize: 19,
+                          fontWeight: "700",
+                          color: p.ink,
+                        }}
+                      >
+                        {t("total")} · {reply.receipt_summary.currency}{" "}
+                        {reply.receipt_summary.total.toFixed(
+                          reply.receipt_summary.currencyDigits,
+                        )}
+                      </Text>
+                      <Text
+                        selectable
+                        style={{
+                          color: p.ink,
+                          lineHeight: 24,
+                          borderTopWidth: 1,
+                          borderColor: p.line,
+                          paddingTop: 10,
+                        }}
+                      >
+                        {result}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text selectable style={{ color: p.accent }}>
+                      {result}
+                    </Text>
+                  )
+                ) : reply.proposal ? (
+                  catalogDecision(i, entries[i]!)
+                ) : (
+                  !entries[i]?.splitFields && !reply.receipt_summary?.split_draft &&
+                  (reply.kitchen_review ||
+                    reply.cash_review ||
+                    reply.sale_review ||
+                    (reply.purchase_review &&
+                      reply.purchase_groups &&
+                      reply.purchase_order_count ===
+                        reply.purchase_groups.length) ||
+                    reply.setting_review) && (
+                    <Pressable
+                      testID={
+                        reply.purchase_review
+                          ? "assist-purchase-save"
+                          : reply.cash_review
+                            ? "assist-checkout-confirm"
+                            : undefined
+                      }
+                      accessibilityRole="button"
+                      disabled={
+                        busy ||
+                        !canApplyChanges ||
+                        (!!reply.cash_review &&
+                          (queue.length > 0 ||
+                            !!tenderPreview(
+                              reply.receipt_summary,
+                              entries[i]?.tender,
+                            )?.problem))
+                      }
+                      style={({ pressed }) => ({
+                        minHeight: 46,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderRadius: 10,
+                        backgroundColor:
+                          canApplyChanges &&
+                          !(
+                            reply.cash_review &&
+                            tenderPreview(
+                              reply.receipt_summary,
+                              entries[i]?.tender,
+                            )?.problem
+                          )
+                            ? p.accent
+                            : p.muted,
+                        opacity: busy || pressed ? 0.65 : 1,
+                      })}
+                      onPress={() =>
+                        void run(async () => {
+                          if (reply.kitchen_review) {
+                            const ticket = await api.sendKitchenTicket(
+                              reply.kitchen_review,
+                            );
+                            update(i, { result: "KOT · " + ticket.sales_id });
+                            return;
+                          }
+                          if (entries[i]?.staleSale) return refreshSale(reply, i);
+                          const saved = await confirmReview(reply, entries[i]?.tender, i);
+                          if (!saved) return;
+                          if (saved.sales_id)
+                            receiptContext.current = saved.sales_id;
+                          update(i, {
+                            settled: !!saved.sales_id,
+                            savedItemId: saved.itemId ?? undefined,
+                            savedTaxId: saved.taxId ?? undefined,
+                            result:
+                              (reply.purchase_review
+                                ? [
+                                    t("assistPurchaseSaved"),
+                                    ...saved.output!.purchase_orders!.map(
+                                      (o) => o.po_id,
+                                    ),
+                                  ].join(" · ")
+                                : undefined) ||
+                              saved.answer ||
+                              (reply.cash_review
+                                ? checkoutResult(saved, reply)
+                                : t("done")),
+                          });
+                        })
+                      }
+                    >
+                      <Text
+                        style={{
+                          color: p.onAccent,
+                          paddingVertical: 10,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {entries[i]?.staleSale ? t("assistRefreshSale")
+                          : reply.receipt_summary?.allocation ? t("assistConfirmPayments") + " · " + reply.receipt_summary.currency + " " + reply.receipt_summary.total.toFixed(reply.receipt_summary.currencyDigits)
+                          : reply.receipt_summary?.credit ? t("assistCreditSave")
+                          : reply.purchase_review
+                          ? t(
+                              checkingPurchase(reply)
+                                ? "refresh"
+                                : "assistSavePurchaseDrafts",
+                            )
+                          : reply.kitchen_review
+                            ? t("assistSend") + " KOT"
+                            : reply.receipt_summary?.payment_method
+                              ? t("save") +
+                                " · " +
+                                paymentLabel(
+                                  reply.receipt_summary.payment_method,
+                                ) +
+                                " · " +
+                                reply.receipt_summary.currency +
+                                " " +
+                                reply.receipt_summary.total.toFixed(
+                                  reply.receipt_summary.currencyDigits,
+                                )
+                              : t(
+                                  reply.cash_review &&
+                                    !reply.receipt_summary?.credit &&
+                                    !reply.receipt_summary?.allocation
+                                    ? "cashReceived"
+                                    : "save",
+                                )}
+                      </Text>
+                    </Pressable>
+                  )
+                )}
+                {reply.cash_review && !result && (
+                  <>
+                    {entries[i]?.waitingForCash && (
+                      <Text style={{ color: p.ink }}>
+                        {reply.receipt_summary?.allocation ? t("assistNotYet") + " · " + t("assistSplit") : reply.receipt_summary?.credit ? t("assistCreditNotice")
+                          : reply.receipt_summary?.payment_method
+                          ? t("assistNotYet") +
+                            " · " +
+                            paymentLabel(reply.receipt_summary.payment_method)
+                          : t("assistWaitingCash")}
+                      </Text>
+                    )}
+                    <View style={{ ...row, gap: 10, flexWrap: "wrap" }}>
+                      {checkoutControl(
+                        "clock",
+                        t("assistNotYet"),
+                        () => update(i, { waitingForCash: true }),
+                        busy,
+                      )}
+                      {checkoutControl(
+                        "x",
+                        t("cancel"),
+                        () =>
+                          void run(async () => {
+                            await api.cancelCheckout(reply);
+                            update(i, { result: t("assistCheckoutCancelled") });
+                          }),
+                        busy || !canApplyChanges,
+                      )}
+                    </View>
+                  </>
+                )}
+                {(savedItemId || reply.itemId) &&
+                  itemControl((savedItemId || reply.itemId)!, item, (value) =>
+                    update(i, { item: value }),
+                    i,
+                  )}
+                {taxControl(savedTaxId || reply.taxId)}
+                {cloudOffer(reply.cloud_offer)}
+                {reply.exchange_id && ratingControls(reply.exchange_id, entries[i]?.savedFeedback)}
+              </View>
+            ),
+          )}
+        {!!error && !(history && (historyError || failedChat)) && (
+          <Text
+            accessibilityRole="alert"
+            selectable
+            style={{
+              color: error === t("assistResumePayment") ? p.ink : p.danger,
+            }}
+          >
+            {error}
+          </Text>
         )}
-      {!!error && (
-        <Text accessibilityRole="alert" selectable style={{ color: p.danger }}>
-          {error}
-        </Text>
-      )}
-      {!access &&
-        !busy &&
-        control(
-          "refresh-cw",
-          t("retry"),
-          () => void run(async () => setAccess(await api.access())),
+        {!access && !busy && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("retry")}
+            onPress={() => void openSession()}
+            style={({ pressed }) => ({
+              alignSelf: "flex-start",
+              flexDirection: "row",
+              alignItems: "center",
+              minHeight: 44,
+              gap: 8,
+              paddingHorizontal: 18,
+              borderRadius: 12,
+              backgroundColor: p.accent,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Feather name="refresh-cw" color={p.onAccent} size={18} />
+            <Text style={{ fontWeight: "700", color: p.onAccent }}>{t("retry")}</Text>
+          </Pressable>
         )}
-      {busy && <ActivityIndicator color={p.accent} />}
+        {busy && <ActivityIndicator color={p.accent} />}
+      </ScrollView>
       {access && !history && (
-        <View
+        <ScrollView
+          ref={composerScroll}
+          testID="assist-composer"
+          onContentSizeChange={() => {
+            if (attachments || choosing)
+              composerScroll.current?.scrollToEnd({ animated: false });
+          }}
+          keyboardShouldPersistTaps="handled"
+          scrollsToTop={false}
+          contentContainerStyle={{
+            paddingHorizontal: 10,
+            paddingVertical: shortScreen ? 3 : 7,
+          }}
           style={{
+            flexGrow: 0,
+            maxHeight: shortScreen ? "55%" : "50%",
+            marginHorizontal: 12,
+            marginVertical: shortScreen ? 3 : 8,
             borderColor: p.line,
             borderWidth: 1,
             borderRadius: 16,
-            padding: 10,
             backgroundColor: p.paper,
           }}
         >
+          {access.cloud &&
+            access.mode !== "read" &&
+            !file &&
+            !recovery &&
+            access.recoverableImports?.map((entry) => (
+              <View
+                key={entry.review}
+                style={{
+                  gap: 8,
+                  padding: 12,
+                  marginBottom: 8,
+                  backgroundColor: p.soft,
+                  borderRadius: 12,
+                }}
+              >
+                <Text style={{ color: p.ink, fontWeight: "700" }}>
+                  {entry.name} · {t("items")} ({entry.count})
+                </Text>
+                <Text style={{ color: p.muted }}>
+                  {entry.audit ? t("synced") : t("productSavePending")}
+                </Text>
+                <Text style={{ color: p.ink }}>
+                  <Feather name="clock" color={p.muted} size={14} />{" "}
+                  {new Date(entry.expires).toLocaleTimeString(locale)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  style={{
+                    minHeight: 44,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    borderWidth: 1,
+                    borderColor: p.accent,
+                    borderRadius: 10,
+                    backgroundColor: p.paper,
+                  }}
+                  onPress={() =>
+                    void run(async () => {
+                      const result = await api.recoverImport(entry.review);
+                      if (!mounted.current) return;
+                      if (
+                        result.invoice !== entry.invoice ||
+                        result.changes.length !== entry.count ||
+                        new Set(result.changes.map((r) => r.row)).size !==
+                          entry.count
+                      ) {
+                        setError(t("assistIncompleteReview"));
+                        return;
+                      }
+                      setFile({
+                        name: entry.name,
+                        answer: result.answer,
+                        review: result.review,
+                        recovery: result.recovery,
+                        spreadsheetRows: result.changes.map((r) => ({
+                          ...r,
+                          before: r.priceBefore,
+                          after: r.priceAfter,
+                        })),
+                      });
+                    })
+                  }
+                >
+                  <Text style={{ color: p.accent, fontWeight: "700" }}>
+                    {t("assistCsvItems")}
+                  </Text>
+                </Pressable>
+              </View>
+            ))}
           {access.cloud && file && (
             <View style={{ gap: 6, padding: 8 }}>
               <View style={row}>
@@ -1382,7 +5753,17 @@ export function AssistChat({
                                   setFile({
                                     ...base,
                                     documentReview: {
-                                      sale_review: draft.token,
+                                      ...(draft.purchaseGroups
+                                        ? {
+                                            purchase_review: draft.token,
+                                            purchase_action_id:
+                                              draft.purchaseActionId,
+                                            purchase_groups:
+                                              draft.purchaseGroups,
+                                            purchase_order_count:
+                                              draft.purchaseGroups.length,
+                                          }
+                                        : { sale_review: draft.token }),
                                       answer,
                                     },
                                     answer,
@@ -1453,6 +5834,15 @@ export function AssistChat({
                 <Text selectable style={{ color: p.ink }}>
                   {file.answer}
                 </Text>
+              )}
+              {file.spreadsheetRows && (
+                <SpreadsheetReview
+                  key={file.review}
+                  saved={file.recovery === "audit"}
+                  rows={file.spreadsheetRows}
+                  p={p}
+                  t={t}
+                />
               )}
               {file.tables && access.mode !== "read" && (
                 <View>
@@ -1552,6 +5942,15 @@ export function AssistChat({
                     key={kind}
                     accessibilityRole="button"
                     disabled={busy}
+                    style={({ pressed }) => ({
+                      minHeight: 44,
+                      justifyContent: "center",
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: p.accent,
+                      backgroundColor: pressed ? p.soft : p.paper,
+                      paddingHorizontal: 6,
+                    })}
                     onPress={() =>
                       void run(async () => {
                         const review = await api.previewCsv(
@@ -1559,14 +5958,37 @@ export function AssistChat({
                           file.selection!.encode(kind),
                           file.selection!.rowNumbers,
                         );
+                        const spreadsheetRows =
+                          kind === "prices"
+                            ? review.priceRows
+                            : review.changes?.map((r) => ({
+                                ...r,
+                                before: r.priceBefore,
+                                after: r.priceAfter,
+                              }));
+                        if (
+                          !spreadsheetRows ||
+                          !file.selection!.matchesReview(
+                            spreadsheetRows,
+                            file.selection!.rowNumbers,
+                          )
+                        ) {
+                          if (mounted.current)
+                            setError(t("assistIncompleteReview"));
+                          return;
+                        }
                         if (mounted.current)
-                          setFile({
-                            name: file.name,
-                            answer: review.answer,
-                            review: review.review,
-                            selection:
-                              kind === "prices" ? file.selection : undefined,
-                          });
+                          setFile((current) =>
+                            current === file
+                              ? {
+                                  name: file.name,
+                                  answer: review.answer.split("\n")[0],
+                                  review: review.review,
+                                  spreadsheetRows,
+                                  selection: file.selection,
+                                }
+                              : current,
+                          );
                       })
                     }
                   >
@@ -1583,24 +6005,74 @@ export function AssistChat({
               {file.review && (
                 <Pressable
                   accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    minHeight: 46,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 10,
+                    backgroundColor:
+                      busy || !access.cloud || access.mode === "read"
+                        ? p.soft
+                        : p.accent,
+                    opacity: pressed ? 0.8 : 1,
+                  })}
                   disabled={busy || !access.cloud || access.mode === "read"}
                   onPress={() =>
                     void run(async () => {
                       try {
                         const answer = await api.applyFile(file.review!);
-                        if (mounted.current)
+                        if (mounted.current) {
                           setFile({ name: file.name, answer });
+                          setAccess(
+                            (current) =>
+                              current && {
+                                ...current,
+                                recoverableImports:
+                                  current.recoverableImports?.filter(
+                                    (r) => r.review !== file.review,
+                                  ),
+                              },
+                          );
+                        }
                       } catch (error) {
-                        if (
-                          mounted.current &&
-                          file.selection &&
-                          error instanceof ApiError &&
-                          error.code === "stale_price_review"
-                        )
-                          setFile({
-                            name: file.name,
-                            selection: file.selection,
-                          });
+                        if (mounted.current && error instanceof ApiError) {
+                          if (
+                            error.code === "import_interrupted" ||
+                            error.code === "import_audit_pending"
+                          ) {
+                            setFile({
+                              ...file,
+                              selection: undefined,
+                              answer: error.detail || t("assistDecisionRetry"),
+                              recovery:
+                                error.code === "import_audit_pending"
+                                  ? "audit"
+                                  : "rows",
+                            });
+                            setAccess(await api.access());
+                            return;
+                          }
+                          if (
+                            error.code === "stale_price_review" ||
+                            error.code === "stale_catalog_review" ||
+                            (file.recovery && error.status === 400)
+                          ) {
+                            setFile({
+                              name: file.name,
+                              selection: file.selection,
+                            });
+                            setAccess(
+                              (current) =>
+                                current && {
+                                  ...current,
+                                  recoverableImports:
+                                    current.recoverableImports?.filter(
+                                      (r) => r.review !== file.review,
+                                    ),
+                                },
+                            );
+                          }
+                        }
                         throw error;
                       }
                     })
@@ -1608,11 +6080,21 @@ export function AssistChat({
                 >
                   <Text
                     style={{
-                      color: access.mode === "read" ? p.muted : p.accent,
+                      color:
+                        busy || !access.cloud || access.mode === "read"
+                          ? p.muted
+                          : p.onAccent,
+                      fontWeight: "700",
                       padding: 8,
                     }}
                   >
-                    {t("save")}
+                    {file.recovery
+                      ? t(
+                          file.recovery === "audit"
+                            ? "retry"
+                            : "scheduleResume",
+                        )
+                      : t("save")}
                   </Text>
                 </Pressable>
               )}
@@ -1622,16 +6104,20 @@ export function AssistChat({
                   disabled={busy || access.mode === "read" || !access.cloud}
                   onPress={() =>
                     void run(async () => {
-                      const result = await api.confirm(file.documentReview!);
+                      if (file.staleSale) return refreshSale(file.documentReview!);
+                      const result = await confirmReview(file.documentReview!);
+                      if (!result) return;
                       if (result.sales_id)
                         receiptContext.current = result.sales_id;
                       if (mounted.current)
                         setFile({
                           name: file.name,
                           answer: [
-                            file.documentReview!.cash_review
-                              ? t("saved")
-                              : t("done"),
+                            file.documentReview!.purchase_review
+                              ? t("assistPurchaseSaved")
+                              : file.documentReview!.cash_review
+                                ? t("saved")
+                                : t("done"),
                             result.sale_number,
                             result.output?.quotation?.quote_id,
                             ...(result.output?.purchase_orders?.map(
@@ -1644,9 +6130,29 @@ export function AssistChat({
                     })
                   }
                 >
-                  <Text style={{ color: p.accent, padding: 8 }}>
+                  <Text
+                    style={{
+                      color: p.onAccent,
+                      backgroundColor: p.accent,
+                      textAlign: "center",
+                      fontWeight: "700",
+                      padding: 14,
+                      borderRadius: 10,
+                      opacity:
+                        busy || access.mode === "read" || !access.cloud
+                          ? 0.55
+                          : 1,
+                    }}
+                  >
                     {t(
-                      file.documentReview.cash_review ? "cashReceived" : "save",
+                      file.staleSale ? "assistRefreshSale" : file.documentReview.purchase_review
+                        ? checkingPurchase(file.documentReview)
+                          ? "refresh"
+                          : "assistSavePurchaseDrafts"
+                        : file.documentReview.cash_review &&
+                            !file.documentReview.receipt_summary?.payment_method
+                          ? "cashReceived"
+                          : "save",
                     )}
                   </Text>
                 </Pressable>
@@ -1744,6 +6250,11 @@ export function AssistChat({
               busy || !!editing,
             )}
           <TextInput
+            ref={composerRef}
+            onFocus={revealInput}
+            onLayout={(e) => {
+              inputY.current = e.nativeEvent.layout.y;
+            }}
             testID="assist-question"
             multiline
             maxLength={Math.max(1000, input.length)}
@@ -1753,12 +6264,27 @@ export function AssistChat({
             placeholder={t("assistMessage")}
             accessibilityLabel={t("assistMessage")}
             placeholderTextColor={p.muted}
-            style={{ color: p.ink, minHeight: 48, fontSize: 16 }}
+            style={{
+              color: p.ink,
+              minHeight: 44,
+              maxHeight: shortScreen ? 48 : 112,
+              fontSize: 16,
+            }}
           />
           {input.length > 1000 && (
             <Text accessibilityLiveRegion="polite" style={{ color: p.danger }}>
               {input.length} / 1000
             </Text>
+          )}
+          {choice && (models.length > 1 || !!models[0]?.efforts.length) && (
+            <ModelPicker
+              rows={models}
+              choice={choice}
+              save={setModel}
+              p={p}
+              t={t}
+              disabled={busy && !asking}
+            />
           )}
           <View style={[row, { justifyContent: "space-between" }]}>
             {control(
@@ -1776,12 +6302,18 @@ export function AssistChat({
             <Pressable
               disabled={!access.cloud || busy}
               accessibilityRole="button"
+              style={{
+                flexShrink: 1,
+                minHeight: 44,
+                justifyContent: "center",
+                paddingHorizontal: 2,
+              }}
               onPress={() => {
                 setAttachments(false);
                 setChoosing(!choosing);
               }}
             >
-              <Text style={{ color: p.muted, padding: 6 }}>
+              <Text style={{ color: p.muted, padding: 4 }}>
                 {t(modes[access.mode])}
               </Text>
             </Pressable>
@@ -1850,6 +6382,9 @@ export function AssistChat({
                       key as AssistAccess["mode"],
                     );
                     setAccess({ ...access, mode: value });
+                    if (value === "read" && file?.recovery) setFile(null);
+                    if (value !== "read" && access.mode === "read")
+                      setAccess(await api.access());
                     setChoosing(false);
                   })
                 }
@@ -1857,7 +6392,7 @@ export function AssistChat({
                 <Text style={{ padding: 10, color: p.ink }}>{t(label)}</Text>
               </Pressable>
             ))}
-        </View>
+        </ScrollView>
       )}
     </View>
   );

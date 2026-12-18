@@ -9,6 +9,7 @@ import {
 import { horizontalGesture } from "../domain/gestures";
 
 type Props = ScrollViewProps & {
+  managesScroll?: boolean;
   scrollRef: React.RefObject<ScrollView | null>;
   width: number;
   rtl: boolean;
@@ -20,6 +21,7 @@ type Props = ScrollViewProps & {
 
 export function GestureScroll({
   scrollRef,
+  managesScroll,
   width,
   rtl,
   canGoBack,
@@ -96,17 +98,21 @@ export function GestureScroll({
   );
   return (
     <View style={{ flex: 1 }} {...responder.panHandlers}>
-      <ScrollView
-        {...props}
-        ref={scrollRef}
-        alwaysBounceVertical
-        scrollsToTop
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode={
-          props.keyboardDismissMode ??
-          (Platform.OS === "ios" ? "interactive" : "on-drag")
-        }
-      />
+      {managesScroll ? (
+        props.children
+      ) : (
+        <ScrollView
+          {...props}
+          ref={scrollRef}
+          alwaysBounceVertical
+          scrollsToTop
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={
+            props.keyboardDismissMode ??
+            (Platform.OS === "ios" ? "interactive" : "on-drag")
+          }
+        />
+      )}
     </View>
   );
 }

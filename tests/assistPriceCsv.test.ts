@@ -13,6 +13,28 @@ test("price CSV keeps Unicode and leading zeros, and discards unrelated quoted c
   );
 });
 
+test("the review must identify every selected item, price and worksheet row", () => {
+  const sheet = readAssistCsv(
+    "itemid,selling_price,available_quantity\n003,42,0\n3,80,6",
+  );
+  const rows = [
+    { sku: "003", after: 42, row: 8, stockAfter: 0 },
+    { sku: "3", after: 80, row: 14, stockAfter: 6 },
+  ];
+  assert.ok(sheet.matchesReview(rows, [8, 14]));
+  assert.ok(!sheet.matchesReview(rows));
+  assert.ok(!sheet.matchesReview(rows.slice(0, 1), [8, 14]));
+  for (const patch of [
+    { row: 2 },
+    { sku: "3" },
+    { stockAfter: 1 },
+    { after: 24 },
+  ])
+    assert.ok(
+      !sheet.matchesReview([{ ...rows[0]!, ...patch }, rows[1]!], [8, 14]),
+    );
+});
+
 test("regional Excel prices stay exact and unrelated fields stay local", () => {
   for (const prefix of ["", "\uFEFFsep=;\r\n"]) {
     const sheet = readAssistCsv(

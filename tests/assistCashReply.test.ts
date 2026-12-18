@@ -4,6 +4,23 @@ import { translator } from "../src/i18n";
 import { languages } from "../src/i18n/registry";
 import { cashReply } from "../src/services/assistCashReply";
 
+test("cash acknowledgement never approves a credit sale", () => {
+  for (const { code } of languages) {
+    const t = translator(code);
+    for (const phrase of [
+      "cash received",
+      "yes, cash received",
+      t("cashReceived"),
+    ])
+      assert.equal(cashReply(phrase, t, undefined, true), undefined, code);
+    assert.equal(
+      cashReply(t("assistCreditSave"), t, undefined, true),
+      "yes",
+      code,
+    );
+  }
+});
+
 test("each handset language accepts an explicit cash decision", () => {
   for (const { code } of languages) {
     const t = translator(code);

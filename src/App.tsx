@@ -85,6 +85,10 @@ import {
 import { storageUsage } from "./platform/storageUsage";
 import { imageFiles, imageFetch } from "./platform/imageFiles";
 import { AssistChat } from "./components/AssistChat";
+import {
+  checkoutScope,
+  needsCheckoutReview,
+} from "./services/assistCheckoutMarker";
 import { Brand } from "./components/Brand";
 import { PhotoOrders } from "./components/PhotoOrders";
 import { authorizeAccount } from "./services/accountAuthorization";
@@ -126,6 +130,46 @@ type Screen =
 type IconName = React.ComponentProps<typeof Feather>["name"];
 const uuid = () => Crypto.randomUUID();
 
+function toggleState(selected: boolean) {
+  return Platform.OS === "web"
+    ? { "aria-pressed": selected }
+    : { accessibilityState: { selected } };
+}
+
+// Moving among destinations must not abandon a sale. Pressable activates
+// the focused tab only when the user presses Enter or Space.
+function tabKeys(rtl: boolean) {
+  if (Platform.OS !== "web") return {};
+  return {
+    onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      const tabs = Array.from(
+        event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'),
+      );
+      const current = tabs.indexOf(event.target as HTMLElement);
+      if (current < 0) return;
+      let next;
+      switch (event.key) {
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = tabs.length - 1;
+          break;
+        case "ArrowLeft":
+        case "ArrowRight":
+          next = current + ((event.key === "ArrowRight") !== rtl ? 1 : -1);
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      tabs[(next + tabs.length) % tabs.length]?.focus();
+    },
+  };
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -158,6 +202,7 @@ function Till() {
     state: keyof typeof receiptJobMessage;
   } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const restoreModeFocus = useRef<"sell" | "quick" | null>(null);
   const [receiptDetails, setReceiptDetails] = useState(false);
   const receiptOrder = useRef<string[]>([]);
   const [localSetup, setLocalSetup] = useState(false);
@@ -546,7 +591,16 @@ function Till() {
         });
       stage = "STARTUP-RECORDS";
       const data = await repository.load();
+      // After a cold start or PIN unlock, resolve an interrupted approval
+      // before inviting the operator to take payment again.
+      const interrupted = account
+        ? await needsCheckoutReview(data.shop, vault).catch(() => {
+            if (active) setError("storageUnavailable");
+            return false;
+          })
+        : false;
       if (active) {
+        if (interrupted) setScreen("aiAssist");
         setRepo(repository);
         setWorker(new SyncWorker(repository));
         setState(data);
@@ -1858,8 +1912,13 @@ function Till() {
     )
       return (
         <AssistChat
+          shopId={shop.id}
+          staffId={shop.staffId}
+          branchId={shop.branchId}
           key={[shop.baseUrl, shop.id, shop.branchId, shop.staffId].join("/")}
+          checkoutScope={checkoutScope(shop)}
           initialSettings={screen === "aiAssistSettings"}
+          scrollRef={scrollRef}
           base={shop.baseUrl}
           palette={palette}
           locale={locale}
@@ -1959,28 +2018,62 @@ function Till() {
               {shop.mode === "live" &&
                 shop.capabilities.inventory &&
                 iconButton("package", t("inventory"), () => go("inventory"))}
-              {(["sell", "quick"] as const).map((tab) => (
-                <Pressable
-                  key={tab}
-                  accessibilityRole="tab"
-                  aria-selected={screen === tab}
-                  accessibilityState={{ selected: screen === tab }}
-                  onPress={() => go(tab)}
-                  style={[
-                    styles.segment,
-                    screen === tab && styles.segmentActive,
-                  ]}
-                >
-                  <Text
+              <View
+                accessibilityRole="tablist"
+                accessibilityLabel={t("sell")}
+                style={{ flex: 1, flexDirection: "row", gap: 4 }}
+                {...tabKeys(rtl)}
+              >
+                {(["sell", "quick"] as const).map((tab) => (
+                  <Pressable
+                    key={tab}
+                    accessibilityRole="tab"
+                    tabIndex={
+                      Platform.OS === "web"
+                        ? screen === tab
+                          ? 0
+                          : -1
+                        : undefined
+                    }
+                    aria-selected={screen === tab}
+                    accessibilityState={{ selected: screen === tab }}
+                    ref={(node) => {
+                      if (
+                        node &&
+                        screen === tab &&
+                        restoreModeFocus.current === tab
+                      ) {
+                        restoreModeFocus.current = null;
+                        node.focus();
+                      }
+                    }}
+                    onPress={() => {
+                      // Changing sale mode can remount the scrolling content.
+                      if (
+                        Platform.OS === "web" &&
+                        screen !== tab &&
+                        document.activeElement?.getAttribute("role") === "tab"
+                      ) {
+                        restoreModeFocus.current = tab;
+                      }
+                      go(tab);
+                    }}
                     style={[
-                      styles.buttonText,
-                      screen === tab && { color: palette.accent },
+                      styles.segment,
+                      screen === tab && styles.segmentActive,
                     ]}
                   >
-                    {t(tab === "sell" ? "items" : "quick")}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Text
+                      style={[
+                        styles.buttonText,
+                        screen === tab && { color: palette.accent },
+                      ]}
+                    >
+                      {t(tab === "sell" ? "items" : "quick")}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
             {screen === "sell" ? (
               <>
@@ -2027,7 +2120,7 @@ function Till() {
                     <Pressable
                       testID="favourites-filter"
                       accessibilityRole="button"
-                      accessibilityState={{ selected: favouritesOnly }}
+                      {...toggleState(favouritesOnly)}
                       onPress={() => setFavouritesOnly(!favouritesOnly)}
                       style={[styles.chip, favouritesOnly && styles.chipActive]}
                     >
@@ -2038,8 +2131,7 @@ function Till() {
                         key={cat}
                         onPress={() => setCategory(cat)}
                         accessibilityRole="button"
-                        aria-selected={category === cat}
-                        accessibilityState={{ selected: category === cat }}
+                        {...toggleState(category === cat)}
                         style={[
                           styles.chip,
                           category === cat && styles.chipActive,
@@ -2183,9 +2275,7 @@ function Till() {
                           " · " +
                           item.name
                         }
-                        accessibilityState={{
-                          selected: !!state.favourites?.includes(item.id),
-                        }}
+                        {...toggleState(!!state.favourites?.includes(item.id))}
                         onPress={() =>
                           void run(() => repo.toggleFavourite(item.id))
                         }
@@ -3749,6 +3839,23 @@ function Till() {
     { target: "receipts", label: "receipts", glyph: "file-text" },
     { target: "more", label: "more", glyph: "menu" },
   ];
+  const activeNav =
+    screen === "done" && receiptDetails
+      ? "receipts"
+      : [
+            "cart",
+            "payment",
+            "cash",
+            "card",
+            "upi",
+            "quick",
+            "code",
+            "done",
+            "scanner",
+            "customer",
+          ].includes(screen)
+        ? "sell"
+        : navs.find((nav) => nav.target === screen)?.target;
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />
@@ -3782,10 +3889,7 @@ function Till() {
                       " · " +
                       t(local ? "connectionWifi" : "connectionInternet")
                     }
-                    accessibilityState={{
-                      selected: isLocalServer(shop.baseUrl!) === local,
-                    }}
-                    aria-pressed={isLocalServer(shop.baseUrl!) === local}
+                    {...toggleState(isLocalServer(shop.baseUrl!) === local)}
                     onPress={() => {
                       if (
                         isLocalServer(shop.baseUrl!) === local &&
@@ -3917,6 +4021,13 @@ function Till() {
             </View>
           )}
           <GestureScroll
+            managesScroll={
+              !locked &&
+              (screen === "aiAssist" || screen === "aiAssistSettings") &&
+              shop?.mode === "live" &&
+              !!shop.baseUrl &&
+              shop.capabilities.aiAssist
+            }
             testID="screen-scroll"
             keyboardDismissMode={
               screen === "externalScanner" ? "none" : undefined
@@ -4023,56 +4134,52 @@ function Till() {
               <ActivityIndicator color={palette.accent} />
             </View>
           )}
-          {shop && !locked && (
-            <View style={styles.nav}>
-              {navs.map((nav) => {
-                const selected =
-                  screen === nav.target ||
-                  (nav.target === "receipts" &&
-                    screen === "done" &&
-                    receiptDetails) ||
-                  (nav.target === "sell" &&
-                    !(screen === "done" && receiptDetails) &&
-                    [
-                      "cart",
-                      "payment",
-                      "cash",
-                      "card",
-                      "upi",
-                      "quick",
-                      "code",
-                      "done",
-                      "scanner",
-                      "customer",
-                    ].includes(screen));
-                return (
-                  <Pressable
-                    key={nav.target}
-                    accessibilityRole="tab"
-                    aria-selected={selected}
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={t(nav.label)}
-                    onPress={() => go(nav.target)}
-                    style={[styles.navItem, selected && styles.chipActive]}
-                  >
-                    <Feather
-                      name={nav.glyph}
-                      size={20}
-                      color={selected ? palette.accent : palette.muted}
-                    />
-                    <Text
-                      style={[
-                        styles.navLabel,
-                        selected && { color: palette.accent },
-                      ]}
+          {shop &&
+            !locked &&
+            (screen !== "aiAssist" || dimensions.height >= 480) && (
+              <View
+                style={styles.nav}
+                accessibilityRole="tablist"
+                accessibilityLabel="Posnic"
+                {...tabKeys(rtl)}
+              >
+                {navs.map((nav, index) => {
+                  const selected = activeNav === nav.target;
+                  return (
+                    <Pressable
+                      key={nav.target}
+                      accessibilityRole="tab"
+                      tabIndex={
+                        Platform.OS === "web"
+                          ? selected || (!activeNav && index === 0)
+                            ? 0
+                            : -1
+                          : undefined
+                      }
+                      aria-selected={selected}
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={t(nav.label)}
+                      onPress={() => go(nav.target)}
+                      style={[styles.navItem, selected && styles.chipActive]}
                     >
-                      {t(nav.label)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
+                      <Feather
+                        name={nav.glyph}
+                        size={20}
+                        color={selected ? palette.accent : palette.muted}
+                      />
+                      <Text
+                        style={[
+                          styles.navLabel,
+                          selected && { color: palette.accent },
+                        ]}
+                      >
+                        {t(nav.label)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -1,7 +1,8 @@
 import type { CloudAuthorization } from "./cloudGrant";
 import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { gcm } from "@noble/ciphers/aes.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 export interface SecretStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
@@ -74,6 +75,22 @@ export class SessionVault {
     const next = this.tail.then(fn);
     this.tail = next.catch(() => {});
     return next;
+  }
+  // Never overwrite another unresolved confirmation or let a late reply
+  // clear a newer checkout. Native storage is secure, web preview is in-memory.
+  checkoutMarker(
+    scope: string,
+    change?: { expected: string | null; next: string | null },
+  ) {
+    return this.serial(async () => {
+      const key = "posnic.assist." + bytesToHex(sha256(utf8ToBytes(scope)));
+      const current = await this.store.get(key);
+      if (!change) return current;
+      if (current !== change.expected) throw new Error("availability4");
+      if (change.next === null) await this.store.remove(key);
+      else await this.store.set(key, change.next);
+      return change.next;
+    });
   }
   async hasPin() {
     return !!(await this.store.get("posnic.pin"));

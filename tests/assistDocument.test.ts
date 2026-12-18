@@ -153,6 +153,16 @@ test("text and catalog attachments enforce their respective local size limits", 
   );
 });
 
+test("report page numbers do not start a local document read", () => {
+  for (const prompt of ["Show cancelled invoices page 2", "Find sales yesterday page 3", "Show open orders page 2"]) {
+    assert.equal(documentExcerpt(prompt, "", undefined, false), undefined);
+  }
+  for (const prompt of ["Read page 2", "Show attached invoice page 2", "Show invoices in the PDF page 2"]) {
+    assert.equal(documentExcerpt(prompt, "", undefined, false), "");
+  }
+  assert.notEqual(documentExcerpt("Show invoices page 2", "test", ["one", "invoices"], true), undefined);
+});
+
 test("local reading requests preserve the requested PDF page across handset languages", () => {
   for (const { code } of languages) {
     const prompt = documentReadingPrompt(code);

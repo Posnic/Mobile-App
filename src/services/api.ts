@@ -11,6 +11,7 @@ export class ApiError extends Error {
     public status = 0,
     public detail?: string,
     public code?: string,
+    public salePicker?: unknown,
   ) {
     super(message);
   }
@@ -21,6 +22,7 @@ export class PosnicApi {
     readonly base: string,
     private fetcher: typeof fetch = fetch,
     private timeoutMs = 15000,
+    private pairing?: Pick<Shop, "id" | "branchId" | "staffId">,
   ) {}
   async request(
     path: string,
@@ -38,6 +40,15 @@ export class PosnicApi {
         method: method ?? (body === undefined ? "GET" : "POST"),
         headers: {
           Accept: "application/json",
+          ...(this.pairing && path.startsWith("/ask-posnic/")
+            ? {
+                "X-Posnic-Assist-Scope": [
+                  this.pairing.id,
+                  this.pairing.branchId,
+                  this.pairing.staffId,
+                ].join("."),
+              }
+            : {}),
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           ...(token ? { Authorization: "Bearer " + token } : {}),
           ...(!token && body !== undefined && this.csrfToken
@@ -56,7 +67,22 @@ export class PosnicApi {
       this.csrfToken = response.headers?.get("X-CSRF-TOKEN") || this.csrfToken;
       if (!response.ok) {
         const details = await response.json().catch(() => null);
+        if (
+          path.startsWith("/ask-posnic/") &&
+          response.status === 403 &&
+          details?.code === "ASSIST_PAIRING_CHANGED"
+        ) {
+          throw new ApiError("connectionWrongShop", 403, undefined, details.code);
+        }
         const serverMessage = details?.error?.message ?? details?.message;
+        const fileConfirmation =
+          /^\/ask-posnic\/files\/[a-f\d]{24}\/confirm$/i.test(path);
+        const interrupted =
+          fileConfirmation &&
+          response.status === 503 &&
+          ["import_interrupted", "import_audit_pending"].includes(
+            details?.code,
+          );
         throw new ApiError(
           path.startsWith("/mobile/v1/inventory/") && response.status === 409
             ? "inventoryConflict"
@@ -79,14 +105,27 @@ export class PosnicApi {
           response.status,
           path.startsWith("/ask-posnic/") &&
             response.status >= 400 &&
-            response.status < 500 &&
+            (response.status < 500 || interrupted) &&
             typeof serverMessage === "string"
             ? serverMessage.slice(
                 0,
                 path === "/ask-posnic/files/preview" ? 4096 : 400,
               )
             : undefined,
-          details?.code === "stale_price_review" ? details.code : undefined,
+          interrupted ||
+            (response.status === 400 &&
+              /^\/ask-posnic\/cash-sales\/[a-f\d]{24}\/confirm$/i.test(path) &&
+              details?.code === "CHECKOUT_REVIEW_CHANGED") ||
+            (fileConfirmation &&
+              response.status === 400 &&
+              ["stale_catalog_review", "stale_price_review"].includes(
+                details?.code,
+              ))
+            ? details.code
+            : undefined,
+          path === "/ask-posnic/ask" && response.status === 400
+            ? details?.item_picker
+            : undefined,
         );
       }
       return await response.json();
