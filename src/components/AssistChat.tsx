@@ -246,6 +246,7 @@ type Entry = {
   supplierOutcome?: SupplierOutcome;
   delivery?: DeliveryOutcome;
   refund?: {
+    retired?: boolean;
     quote?: RefundQuote;
     qty?: string[];
     selected?: string[];
@@ -2314,6 +2315,13 @@ export function AssistChat({
           }
           return;
         }
+        // The server can supersede a bound review even if its reply is lost.
+        setEntries((rows) => rows.map((row) =>
+          row.reply.refund_turn && !row.refund?.recorded && !row.refund?.uncertain &&
+          !row.refund?.retired
+            ? { ...row, refund: { retired: true } }
+            : row,
+        ));
         const reply = await api.ask(
           question,
           locale,
@@ -3644,6 +3652,13 @@ export function AssistChat({
   function refundPanel(entry: Entry, index: number) {
     const sale = entry.reply.receipt_context;
     if (entry.reply.intent !== "sale_return" || !sale) return null;
+    if (entry.refund?.retired) {
+      return (
+        <Text testID="previous-refund" style={{ color: p.muted }}>
+          {t("previous")} · {t("assistRefundReview")}
+        </Text>
+      );
+    }
     const { quote, qty, recorded, uncertain, message, reload } =
       entry.refund ?? {};
     const damaged = entry.refund?.damaged ?? (quote?.damage_requested
