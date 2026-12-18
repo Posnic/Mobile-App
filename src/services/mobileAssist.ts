@@ -174,7 +174,11 @@ const splitName = z.string().trim().min(1).refine(
   name => !/^(?:mixed|__proto__|constructor|prototype)$/i.test(name),
 );
 const shares = z.record(splitName, z.number().finite().positive());
+import { reconcilesPricing } from "./assistPricing";
 const checkoutSummary = z.object({
+  pricing_version: z.literal(1).optional(),
+  rounding: z.number().finite().optional(),
+  line_adjustment: z.number().finite().optional(),
   customer_id: id.optional(),
   customer: z.string().optional(),
   bundle_offer: z.boolean().optional(),
@@ -186,6 +190,9 @@ const checkoutSummary = z.object({
     .array(
       z.object({
         item_id: id.optional(),
+        unit: z.string().nullish(),
+        line_total: z.number().finite().optional(),
+        line_tax: z.number().finite().optional(),
         customer_price: z.boolean().optional(),
         discount_amount: z.number().nullish(),
         discount_percentage: z.number().nullish(),
@@ -205,7 +212,7 @@ const checkoutSummary = z.object({
   split_choices: z.array(splitName).optional(),
   payment_method: z.enum(["Card", "Upi"]).optional(),
   payment_choices: z.array(z.enum(["Cash", "Card", "Upi"])).optional(),
-}).refine(bill => {
+}).refine(reconcilesPricing).refine(bill => {
   if (!bill.allocation && !bill.split_draft) return true;
   if (bill.credit || bill.payment_method || bill.proposed_cash !== undefined) return false;
   return bill.allocation
@@ -1262,28 +1269,12 @@ export class MobileAssist {
   async checkoutBasket(lines_text: string) {
     const { data } = z.object({ data: z.object({
       scope: z.object({ branch_id: id, user_id: id }),
-      payload: z.object({
-        currency: z.string().min(1),
-        currencyDigits: checkoutSummary.shape.currencyDigits,
-        total: checkoutSummary.shape.total,
-        lines: z.array(z.object({
-          item_id: id,
-          item_name: z.string().min(1),
-          unit: z.string().nullish(),
-          qty: z.number().finite().positive(),
-          unit_price: z.number().finite().nonnegative(),
-        })).nonempty(),
-      }),
+      receipt_summary: checkoutSummary.refine(bill =>
+        bill.pricing_version === 1 && !!bill.lines?.every(line => line.item_id && line.item_name)),
     }) }).parse(await this.request("/checkout/preview", { lines_text }));
     if (!this.api.matchesOperator(data.scope.branch_id, data.scope.user_id))
       throw new Error("Checkout scope mismatch");
-    return {
-      ...data.payload,
-      lines: data.payload.lines.map(line => ({
-        ...line,
-        item_name: line.unit ? line.item_name + " · " + line.unit : line.item_name,
-      })),
-    };
+    return data.receipt_summary;
   }
 
   async ask(

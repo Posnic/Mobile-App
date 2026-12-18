@@ -582,5 +582,7 @@
   "assistSplitEven": "Split evenly",
   "assistSplitFill": "Allocate the remaining amount",
   "assistSplitPositive": "Enter an amount above zero or leave this field blank.",
-  "assistUnverifiedDraft": "Could not verify this draft. Request a new review before saving."
+  "assistUnverifiedDraft": "Could not verify this draft. Request a new review before saving.",
+  "assistRounding": "Rounding",
+  "assistLineRounding": "Line rounding"
 }

@@ -4153,7 +4153,7 @@ export function AssistChat({
             ]}
           >
             <Text style={{ color: p.ink, fontWeight: "600", flexShrink: 1 }}>
-              {line.item_name}
+              {line.item_name}{line.unit ? " · " + line.unit : ""}
               {line.customer_price ? "\n" + t("assistCustomerPrice") : ""}
             </Text>
             <Text style={{ color: p.ink, fontVariant: ["tabular-nums"] }}>
@@ -4171,8 +4171,16 @@ export function AssistChat({
                     "%"
                   : ""}
             </Text>
+            {line.line_total !== undefined && (
+              <Text style={{ width: "100%", textAlign: "right", color: p.ink, fontWeight: "600" }}>
+                {money(line.line_total)}
+              </Text>
+            )}
           </View>
         ))}
+        {!!summary.line_adjustment && (
+          <Text style={{ color: p.ink }}>{t("assistLineRounding")} · {money(summary.line_adjustment)}</Text>
+        )}
         {summary.subtotal !== undefined && (
           <Text style={{ color: p.ink }}>
             {t("assistSubtotal")} · {money(summary.subtotal)}
@@ -4185,6 +4193,9 @@ export function AssistChat({
               ? " · −" + money(summary.discount_value)
               : ""}
           </Text>
+        )}
+        {!!summary.rounding && (
+          <Text style={{ color: p.ink }}>{t("assistRounding")} · {money(summary.rounding)}</Text>
         )}
         {summary.tax !== undefined && (
           <Text style={{ color: p.ink }}>
