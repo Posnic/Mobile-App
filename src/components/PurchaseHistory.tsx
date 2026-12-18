@@ -33,6 +33,10 @@ export function PurchaseHistory({
   const [page, setPage] = useState(initial);
   const [selected, setSelected] = useState<string>();
   const [status, setStatus] = useState<SavedProgress>();
+  // Retain confirmed receipts across read failures and list refreshes in this
+  // scoped history only. Never use cached progress to enable an approval.
+  const [confirmed, setConfirmed] = useState(new Map<string, SavedProgress>());
+  const [conflict, setConflict] = useState(false);
   const [review, setReview] = useState<FreshReview>();
   const mounted = useRef(true);
   useEffect(() => {
@@ -97,8 +101,10 @@ export function PurchaseHistory({
     setReview(undefined);
     setStatus(undefined);
   }
-  async function inspect(action: string, previous?: SavedProgress) {
+  async function inspect(action: string) {
+    const previous = confirmed.get(action);
     setSelected(action);
+    setConflict(false);
     setStatus(undefined);
     setReview(undefined);
     const current = await api.orderProgress(action);
@@ -112,9 +118,13 @@ export function PurchaseHistory({
                 n.id === row.id && n.po_id === row.po_id && n.step === row.step,
             ),
         ))
-    )
-      throw Error("invalidServer");
-    if (mounted.current) setStatus(current);
+    ) {
+      if (mounted.current) setConflict(true);
+      return;
+    }
+    if (!mounted.current) return;
+    setConfirmed((known) => new Map(known).set(action, current));
+    setStatus(current);
   }
   if (!page) return button("open", t("assistOpenOrders"), () => list());
   return (
@@ -139,7 +149,8 @@ export function PurchaseHistory({
       {page.entries.map((entry, i) => {
         const focused = entry.id === selected;
         const current = focused ? status : undefined;
-        const done = current?.status === "completed";
+        const receipts = confirmed.get(entry.id);
+        const done = receipts?.status === "completed";
         return (
           <View
             key={entry.id}
@@ -156,19 +167,21 @@ export function PurchaseHistory({
               {new Date(entry.created_at).toLocaleString()} · #
               {entry.id.slice(-6)}
             </Text>
-            {!!current?.saved.length && (
+            {!!receipts?.saved.length && (
               <Text
                 style={{ color: p.accent, fontWeight: "700" }}
                 accessibilityLiveRegion="polite"
               >
-                {t("assistPurchaseSaved")} · {current.saved.length}/
-                {current.expected}
+                {t("assistPurchaseSaved")} · {receipts.saved.length}/
+                {receipts.expected}
                 {"\n"}
-                {current.saved.map((r) => r.po_id).join(" · ")}
+                {receipts.saved.map((r) => r.po_id).join(" · ")}
               </Text>
             )}
             {focused && !done && (!current || !current.reviewable) && !busy && (
-              <Text style={{ color: p.ink }}>{t("inventoryUncertain")}</Text>
+              <Text accessibilityRole="alert" style={{ color: p.ink }}>
+                {t(conflict ? "scheduleUnknown" : "inventoryUncertain")}
+              </Text>
             )}
             {entry.status === "expired" && (
               <Text style={{ color: p.muted }}>{t("assistOrderExpired")}</Text>
@@ -179,7 +192,7 @@ export function PurchaseHistory({
                 button(
                   "check-" + i,
                   focused
-                    ? t("refresh")
+                    ? t("refresh") + " · #" + entry.id.slice(-6)
                     : entry.status === "completed"
                       ? t("assistPurchaseSaved")
                       : t("assistPurchaseReview"),
@@ -233,7 +246,7 @@ export function PurchaseHistory({
                       } catch {
                         /* A lost response is reconciled with a read, never another approval. */
                       }
-                      if (mounted.current) await inspect(entry.id, current);
+                      if (mounted.current) await inspect(entry.id);
                     },
                     true,
                   )}
@@ -248,7 +261,9 @@ export function PurchaseHistory({
         );
       })}
       {page.next && button("next", t("loadMore"), () => list(page.next!))}
-      {button("reload", t("refresh"), () => list())}
+      {button("reload", t("refresh") + " · " + t("assistOrderHistory"), () =>
+        list(),
+      )}
     </View>
   );
 }

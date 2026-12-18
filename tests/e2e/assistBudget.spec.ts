@@ -23,6 +23,9 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
   const lost = process.env.ASSIST_BUDGET_RECOVERY === "lost";
   const restart = process.env.ASSIST_BUDGET_RECOVERY === "restart";
   const partial = restart || process.env.ASSIST_BUDGET_RECOVERY === "partial";
+  const stale = restart && process.env.ASSIST_STALE_READ === "1";
+  let afterApproval = false;
+  let snapshot: Record<string, unknown> | undefined;
   let writes = 0;
   let reads = 0;
   const requests: string[] = [];
@@ -30,11 +33,40 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     page.on("pageerror", (e) => console.log(e.message));
     await page.route("https://assist.example/api/**", async (route) => {
       const path = new URL(route.request().url());
+      const progress = /\/actions\/[a-f0-9]{24}$/.test(path.pathname);
+      if (stale && afterApproval && progress) {
+        reads++;
+        if (reads === 1) {
+          requests.push("Simulated status timeout after approval");
+          return route.fulfill({ status: 504, json: {} });
+        }
+        if (reads === 2) {
+          requests.push("Simulated stale status missing confirmed order");
+          return route.fulfill({
+            json: {
+              data: {
+                ...snapshot,
+                saved: [],
+                remaining: 2,
+                status: "pending",
+                resumable: false,
+                reopenable: true,
+              },
+            },
+          });
+        }
+      }
       const response = await route.fetch({
         url: url + path.pathname + path.search,
         maxRedirects: 0,
       });
       requests.push(path.pathname + " " + response.status());
+      if (stale && progress && !afterApproval)
+        snapshot = (await response.json()).data;
+      if (stale && path.pathname.endsWith("/actions/confirm") && snapshot) {
+        afterApproval = true;
+        writes++;
+      }
       if (lost && path.pathname.endsWith("/actions/confirm")) {
         writes++;
         if (response.ok()) {
@@ -183,6 +215,32 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       await expect.poll(() => existsSync(file("approvedCheck"))).toBeTruthy();
       await approve.click();
       await expect(approve).toHaveCount(0);
+      if (stale) {
+        const retry = page.getByTestId("assist-orders-check-0");
+        for (const state of ["timeout", "stale"]) {
+          await expect(retry).toBeEnabled();
+          await expect(retry).toHaveText(/^Refresh · #[a-f0-9]{6}$/);
+          await expect(output).toContainText("PO-000001");
+          await expect(output).not.toContainText("PO-000002");
+          await expect(page.getByTestId("assist-orders-prepare")).toHaveCount(
+            0,
+          );
+          await expect(approve).toHaveCount(0);
+          if (state === "stale") {
+            await expect(output).toContainText(
+              "Save unconfirmed. Retry this request to check it.",
+            );
+            await expect(
+              page.getByText(/Cannot reach the shop server/),
+            ).toHaveCount(0);
+          }
+          await retry.scrollIntoViewIfNeeded();
+          await screen(state);
+          await retry.click();
+          await expect.poll(() => reads).toBe(state === "timeout" ? 2 : 3);
+        }
+        expect(writes).toBe(1);
+      }
       await expect(output).toContainText("PO-000002");
       const result = await output.innerText();
       expect(new Set(result.match(/PO-\d+/g)).size).toBe(2);
