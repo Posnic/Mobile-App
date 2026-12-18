@@ -106,6 +106,7 @@ const choices = z.array(
     id,
     name: z.string().min(1),
     code: z.string().optional(),
+    unit: z.string().optional(),
     selling_price: z.number().positive().optional(),
   }),
 );
@@ -332,7 +333,27 @@ function checkTurn(raw: unknown) {
       ? data.suggestions : undefined };
 }
 
+const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
+export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
+
 const turn = z.object({
+  basket_picker: z.object({
+    enquiry, choices, query: z.string(),
+    lines: z.array(z.string()),
+    line: z.number().int().nonnegative(),
+    quantity: z.number().finite().positive(),
+  }).refine(p => p.line < p.lines.length).optional(),
+  replacements: z.object({
+    basket: z.array(z.object({ id, qty: z.number().finite().positive() })).min(1),
+    options: z.array(z.object({
+      original: id, id, from: z.string().min(1), to: z.string().min(1),
+      qty: z.number().finite().positive(),
+    })).min(1),
+  }).refine(({ basket, options }) =>
+    new Set(basket.map(row => row.id)).size === basket.length &&
+    options.every(o => o.original !== o.id &&
+      basket.some(row => row.id === o.original && row.qty === o.qty))
+  ).optional(),
   action: z.object({
     type: z.literal("sale_checkout"),
     lines_text: z.string().trim().min(1),
@@ -1138,10 +1159,10 @@ export class MobileAssist {
     }
     return data;
   }
-  async searchSaleItems(query: string) {
+  async searchSaleItems(query: string, enquiryOnly = false) {
     return z
       .object({ data: z.object({ choices }) })
-      .parse(await this.request("/cash-sales/search", { query })).data.choices;
+      .parse(await this.request(enquiryOnly ? "/reports/item-options" : "/cash-sales/search", { query })).data.choices;
   }
   async reviewSupplierPayment(
     invoice: SupplierInvoice,
@@ -1273,13 +1294,15 @@ export class MobileAssist {
     receiptContext?: string,
     cartReview?: string,
     model?: ModelChoice,
+    check?: BasketCheck,
   ) {
     const reply = z.object({ data: z.preprocess(checkTurn, turn) }).parse(
       await this.request("/ask", {
         question,
         conversation_id: conversation,
         receipt_context: receiptContext,
-        cart_review: cartReview,
+        cart_review: check ? undefined : cartReview,
+        basket_selection: check,
         ...modelFields(model),
         client: {
           surface: "mobile",

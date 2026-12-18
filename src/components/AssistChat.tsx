@@ -62,6 +62,7 @@ import {
   type AssistAccess,
   type KotLookup,
   type AssistTurn,
+  type BasketCheck,
   type RefundQuote,
   type AssistItem,
   type AssistTax,
@@ -289,7 +290,7 @@ function currentCart(entry?: Pick<Entry, "reply" | "result">) {
 }
 type QueuedQuestion = {
   model?: ModelChoice;
-  selection?: { label: string; cart?: string };
+  selection?: { label: string; cart?: string; check?: BasketCheck };
   cashReview?: string;
   pausedCart?: string;
   tender?: string;
@@ -501,6 +502,7 @@ function ReceiptList({
 
 function SaleChoices({
   picker,
+  enquiryOnly = false,
   currency,
   api,
   palette: p,
@@ -508,6 +510,7 @@ function SaleChoices({
   disabled,
   choose,
 }: Pick<Props, "palette" | "t" | "currency"> & {
+  enquiryOnly?: boolean;
   picker: Pick<SalePicker, "query" | "choices" | "quantity" | "quoted">;
   api: MobileAssist;
   disabled: boolean;
@@ -524,7 +527,7 @@ function SaleChoices({
     if (!term || term === picker.query || disabled) return;
     let active = true;
     const timer = setTimeout(() => {
-      void api.searchSaleItems(term).then(
+      void api.searchSaleItems(term, enquiryOnly).then(
         (items) => {
           if (active) setResult({ query: term, items });
         },
@@ -537,7 +540,7 @@ function SaleChoices({
       active = false;
       clearTimeout(timer);
     };
-  }, [api, term, picker, disabled, attempt]);
+  }, [api, term, picker, disabled, attempt, enquiryOnly]);
   const items = term === picker.query ? picker.choices : result.items;
   return (
     <View style={{ gap: 8 }}>
@@ -600,7 +603,7 @@ function SaleChoices({
           <Pressable
             key={item.id}
             accessibilityRole="button"
-            accessibilityLabel={[item.name, item.code]
+            accessibilityLabel={[item.name, item.unit, item.code]
               .filter(Boolean)
               .join(" · ")}
             disabled={disabled}
@@ -619,7 +622,7 @@ function SaleChoices({
           >
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ fontWeight: "600", color: p.ink }}>
-                {item.name}
+                {item.name}{item.unit ? " · " + item.unit : ""}
               </Text>
               {item.selling_price !== undefined && (
                 <Text
@@ -642,7 +645,7 @@ function SaleChoices({
             <Text style={{ color: p.accent, fontWeight: "600" }}>
               {picker.quantity} ×
             </Text>
-            <Feather name="plus-circle" size={20} color={p.accent} />
+            <Feather name={enquiryOnly ? "search" : "plus-circle"} size={20} color={p.accent} />
           </Pressable>
         ))
       )}
@@ -2344,6 +2347,7 @@ export function AssistChat({
               ? entry.pausedCart
               : undefined),
           entry.model,
+          entry.selection?.check,
         );
         const basket = reply.intent === "sale_checkout_action" && reply.action &&
           canApplyChanges && !currentCart(pending) && !pending?.suspendedSale
@@ -5366,6 +5370,60 @@ export function AssistChat({
                     t("print") + " " + reply.receipt_print.number,
                     () => void run(() => printReceipt(reply, true)),
                     busy || !canApplyChanges,
+                  )}
+                {i === entries.length - 1 && reply.conversation_id === conversation &&
+                  reply.intent === "price_estimate_help" && reply.basket_picker && (
+                    <SaleChoices key={i} enquiryOnly picker={reply.basket_picker}
+                      api={api} currency={currency} palette={p} t={t}
+                      disabled={busy || queue.length > 0}
+                      choose={item => {
+                        const picker = reply.basket_picker!;
+                        const lines = picker.lines.map((text, index) => index === picker.line
+                          ? picker.quantity + " x @item:" + item.id : text).join("\n");
+                        const label = picker.quantity + " × " + item.name;
+                        submitQuestion(label, false, { label, check: { enquiry: picker.enquiry, lines } });
+                      }}
+                    />
+                  )}
+                {i === entries.length - 1 && reply.conversation_id === conversation &&
+                  reply.scope?.branch_id === branchId && reply.intent === "item_availability" &&
+                  reply.replacements && (
+                    <View testID="assist-replacements" style={{ gap: 8 }}>
+                      {reply.replacements.options.map((option, index) => {
+                        const details = reply.presentations?.[1]?.rows[index];
+                        const terms = details?.length === 4 && details[0] === option.from && details[1] === option.to
+                          ? t("inventoryOnHand") + " " + details[2] + " · " + reply.presentations![1]!.columns[3] + " " + details[3]
+                          : "";
+                        const label = option.from + " → " + option.qty + " × " + option.to;
+                        const disabled = busy || queue.length > 0;
+                        return (
+                          <Pressable key={index} accessibilityRole="button"
+                            accessibilityLabel={[t("availabilityStock"), label, terms].filter(Boolean).join(" · ")}
+                            testID={"assist-replace-" + index} disabled={disabled}
+                            onPress={() => {
+                              const lines = reply.replacements!.basket.map(row =>
+                                row.qty + " x @item:" + (row.id === option.original ? option.id : row.id)
+                              ).join("\n");
+                              submitQuestion(label, false, { label, check: { enquiry: "availability", lines } });
+                            }}
+                            style={({ pressed }) => ({
+                              ...row, gap: 10, padding: 12, minHeight: 48, borderWidth: 1,
+                              borderColor: p.line, borderRadius: 12, backgroundColor: p.soft,
+                              opacity: disabled || pressed ? 0.55 : 1,
+                            })}>
+                            <Feather name="repeat" size={18} color={p.accent} />
+                            <View style={{ flex: 1, gap: 4 }}>
+                              <Text style={{ color: p.muted }}>{option.from} →</Text>
+                              <Text style={{ color: p.ink, fontWeight: "700" }}>
+                                {option.qty} × {option.to}
+                              </Text>
+                              {!!terms && <Text style={{ color: p.muted }}>{terms}</Text>}
+                            </View>
+                            <Feather name="search" size={18} color={p.accent} />
+                          </Pressable>
+                        );
+                      })}
+                    </View>
                   )}
                 {entries[i]?.basket && i === entries.length - 1 && canApplyChanges && (() => {
                   const basket = entries[i]!.basket!;
