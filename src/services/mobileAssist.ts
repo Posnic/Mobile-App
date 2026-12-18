@@ -654,7 +654,9 @@ const importRows = z
   )
   .min(1)
   .max(500);
+const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const access = z.object({
+  accessRevision: revision.optional(),
   recoverableImports: z
     .array(
       z.object({
@@ -988,6 +990,10 @@ export class MobileAssist {
     if (action === "delete") await this.request(path, body, "DELETE");
     else await this.request(path + "/" + action, body);
     return this.schedules(scope);
+  }
+  async accessRevision() {
+    return z.object({ data: z.object({ accessRevision: revision }) })
+      .parse(await this.request("/access?check=revision")).data.accessRevision;
   }
   async access() {
     return z.object({ data: access }).parse(await this.request("/access")).data;

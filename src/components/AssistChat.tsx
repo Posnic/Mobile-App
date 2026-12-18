@@ -1,3 +1,4 @@
+import { watchAssistAccess, type AccessState } from "../services/assistAccessWatch";
 import { quotationLines } from "../services/assistQuotation";
 import {
   deliveryLines,
@@ -28,6 +29,7 @@ import React, {
   useState,
 } from "react";
 import {
+  AppState,
   ActivityIndicator,
   ScrollView,
   useWindowDimensions,
@@ -1295,6 +1297,29 @@ export function AssistChat({
   const turnOffsets = useRef<number[]>([]);
   const lastReview = useRef<string | undefined>(undefined);
   const [access, setAccess] = useState<AssistAccess>();
+  const [initialRevision, setInitialRevision] = useState<string>();
+  const [accessState, setAccessState] = useState<AccessState>("ready");
+  const watch = useRef<ReturnType<typeof watchAssistAccess> | undefined>(undefined);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!initialRevision) return;
+    const current = watchAssistAccess(initialRevision, () => api.accessRevision(), state => {
+      setAccessState(state);
+      if (state === "denied") closeRef.current();
+    });
+    watch.current = current;
+    const listener = AppState.addEventListener("change", state => {
+      if (state === "active") void current.resume();
+      else current.suspend();
+    });
+    if (AppState.currentState && AppState.currentState !== "active") current.suspend();
+    return () => {
+      current.stop();
+      listener.remove();
+      watch.current = undefined;
+    };
+  }, [api, initialRevision]);
   const [model, setModel] = useState<ModelChoice>();
   const models = useMemo(() => chatModels(access), [access]);
   const choice = selectedModel(models, model, access?.models?.defaultModel);
@@ -1404,6 +1429,14 @@ export function AssistChat({
       const value = await api.access();
       const raw = await vault.checkoutMarker(checkoutScope);
       if (!mounted.current) return;
+      // A wording or shop refresh can run openSession again without
+      // unmounting this transcript. Never adopt changed rights in place.
+      if (initialRevision && initialRevision !== value.accessRevision) {
+        setAccessState("denied");
+        closeRef.current();
+        return;
+      }
+      setInitialRevision(previous => previous ?? value.accessRevision);
       setAccess(value);
       if (raw) {
         pendingPayment.current = true;
@@ -2216,6 +2249,7 @@ export function AssistChat({
     const entry = queue[0];
     if (
       !entry ||
+      accessState !== "ready" ||
       pendingPayment.current ||
       active.current ||
       busy ||
@@ -3617,6 +3651,27 @@ export function AssistChat({
             {control("send", t("assistSend"), () => submit(false))}
           </View>
         )}
+      </View>
+    );
+  }
+  if (accessState !== "ready") {
+    return (
+      <View style={{ padding: 20, gap: 16 }}>
+        {accessState === "offline" ? (
+          <>
+            <Text accessibilityRole="alert" style={{ color: p.ink }}>{t("networkError")}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void watch.current?.resume()}
+              style={{ padding: 14, borderRadius: 12, backgroundColor: p.soft }}
+            >
+              <Text style={{ color: p.ink }}>{t("retry")}</Text>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator color={p.accent} />
+        )}
+        {control("x", t("close"), close, false)}
       </View>
     );
   }
