@@ -98,6 +98,7 @@ export function ModelPicker({
           <Pressable
             key={level ?? "default"}
             accessibilityRole="radio"
+            aria-checked={draft.effort === level}
             accessibilityState={{
               checked: draft.effort === level,
             }}
@@ -268,6 +269,7 @@ export function ModelPicker({
                     <Pressable
                       key={r.id}
                       accessibilityRole="radio"
+                      aria-checked={active?.id === r.id}
                       accessibilityLabel={r.label + " · " + info(r)}
                       accessibilityState={{ checked: active?.id === r.id }}
                       onPress={() => {

@@ -186,12 +186,12 @@ function Timeline({
   const [side, setSide] = useState(false);
   const { height: screenHeight } = useWindowDimensions();
   const height = side
-    ? scatter && screenHeight < 420
+    ? screenHeight < 420
       ? 72
       : 102
     : scatter
       ? 112
-      : 138;
+      : screenHeight < 610 ? 114 : 138;
   const overlaps =
     scatter && point
       ? points.filter((dot) => dot.x === point.x && dot.y === point.y)
@@ -719,7 +719,7 @@ function ReportBody({
   const month = calendar?.months[monthIndex];
   const day = month?.days.find((d) => d.date === picked) ?? month?.days.at(-1);
   const [availableWidth, setAvailableWidth] = useState(0);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height: screenHeight } = useWindowDimensions();
   const compactDates = availableWidth < 7 * Math.max(44, 32 * fontScale);
   const columns = compactDates ? 4 : 7;
   const lead = compactDates ? 0 : (month?.offset ?? 0);
@@ -1754,7 +1754,8 @@ function ReportBody({
                       borderRadius: 10,
                       borderColor: p.accent,
                       backgroundColor: p.soft,
-                      padding: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: screenHeight < 420 ? 4 : 10,
                     }
                   : {
                       borderTopWidth: 1,

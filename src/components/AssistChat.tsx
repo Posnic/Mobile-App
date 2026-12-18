@@ -261,6 +261,7 @@ type Entry = {
     reply: AssistTurn;
     tender?: string;
     waitingForCash?: boolean;
+    tenderError?: string;
   };
   canRefreshPrint?: boolean;
   question: string;
@@ -271,6 +272,7 @@ type Entry = {
   changedSale?: string;
   splitFields?: Record<string, string>;
   waitingForCash?: boolean;
+  tenderError?: string;
   tender?: string;
   decisionStatus?: "saved" | "cancelled";
   savedItemId?: string;
@@ -1470,6 +1472,7 @@ export function AssistChat({
               reply: source.reply,
               tender: source.tender,
               waitingForCash: source.waitingForCash,
+              tenderError: source.tenderError,
             }
           : undefined;
       return [
@@ -2277,6 +2280,10 @@ export function AssistChat({
         ) {
           if (choice === "yes") {
             if (!canApplyChanges) throw new Error(t("assistRead"));
+            if (pending.tenderError) {
+              setError(pending.tenderError);
+              return;
+            }
             if (pending.splitFields || pending.reply.receipt_summary?.split_draft ||
                 pending.reply.receipt_summary?.allocation) {
               setError(t("assistConfirmPayments"));
@@ -2959,14 +2966,26 @@ export function AssistChat({
                   testID={"assist-pay-" + method}
                   disabled={disabled}
                   onPress={() => {
-                    if (chosen || disabled) return;
+                    if ((chosen && !entry.tenderError) || disabled) return;
                     void run(async () => {
                       const preview = await api.reviseCart(entry.reply, {
                         payment_method: method,
+                      }).catch((error: unknown) => {
+                        const reason = error instanceof ApiError
+                          ? error.detail || t(error.message)
+                          : t("networkError");
+                        const label = paymentLabel(method) ?? method;
+                        update(i, {
+                          tenderError: reason.toLowerCase().includes(label.toLowerCase())
+                            ? reason
+                            : label + " · " + reason,
+                        });
                       });
+                      if (!preview) return;
                       if (mounted.current)
                         update(i, {
                           reply: { ...entry.reply, ...preview },
+                          tenderError: undefined,
                           splitFields: undefined,
                           tender: undefined,
                           waitingForCash: false,
@@ -2988,7 +3007,7 @@ export function AssistChat({
                   })}
                 >
                   {chosen && (
-                    <Feather name="check" size={16} color={p.accent} />
+                    <Feather name={entry.tenderError ? "refresh-cw" : "check"} size={16} color={p.accent} />
                   )}
                   <Text
                     style={{
@@ -3002,6 +3021,12 @@ export function AssistChat({
               );
             })}
           </View>
+        )}
+        {entry.tenderError && (
+          <Text testID="assist-tender-error" accessibilityRole="alert"
+            accessibilityLiveRegion="assertive" style={{ color: p.danger, fontWeight: "600" }}>
+            {entry.tenderError}
+          </Text>
         )}
         {fields && bill.split_choices ? (
           <View style={{ gap: 10, borderTopWidth: 1, borderColor: p.line, paddingTop: 12 }} testID="assist-split-editor">
@@ -3083,7 +3108,7 @@ export function AssistChat({
                   const preview = await api.reviseCart(entry.reply, { split_payments: parts });
                   if (mounted.current) update(i, {
                     reply: { ...entry.reply, ...preview }, tender: undefined,
-                    splitFields: undefined, waitingForCash: false,
+                    splitFields: undefined, tenderError: undefined, waitingForCash: false,
                   });
                 });
               }}
@@ -3108,7 +3133,7 @@ export function AssistChat({
               </View>
             ))}
           </View>
-        ) : bill.credit ? <Text style={{ color: p.ink }}>{t("assistCreditNotice")}</Text> : bill.payment_method ? (
+        ) : entry.tenderError ? null : bill.credit ? <Text style={{ color: p.ink }}>{t("assistCreditNotice")}</Text> : bill.payment_method ? (
           <Text
             accessibilityLiveRegion="polite"
             style={{ color: p.ink, fontWeight: "600" }}
@@ -5461,7 +5486,7 @@ export function AssistChat({
                         busy ||
                         !canApplyChanges ||
                         (!!reply.cash_review &&
-                          (queue.length > 0 ||
+                          (queue.length > 0 || !!entries[i]?.tenderError ||
                             !!tenderPreview(
                               reply.receipt_summary,
                               entries[i]?.tender,
@@ -5473,7 +5498,7 @@ export function AssistChat({
                         justifyContent: "center",
                         borderRadius: 10,
                         backgroundColor:
-                          canApplyChanges &&
+                          canApplyChanges && !entries[i]?.tenderError &&
                           !(
                             reply.cash_review &&
                             tenderPreview(
