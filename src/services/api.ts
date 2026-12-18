@@ -24,6 +24,9 @@ export class PosnicApi {
     private timeoutMs = 15000,
     private pairing?: Pick<Shop, "id" | "branchId" | "staffId">,
   ) {}
+  matchesOperator(branch: string, user: string) {
+    return this.pairing?.branchId === branch && this.pairing.staffId === user;
+  }
   async request(
     path: string,
     body?: unknown,

@@ -361,39 +361,70 @@ for (const edition of [
               lines_text:
                 type === "purchase_order" ? "2 x 0007 @ 45" : "2 x 0007",
             });
-            data = {
-              data: {
-                token: type,
-                payload:
-                  type === "purchase_order"
-                    ? {
-                        orders: [
-                          {
-                            supplier_name: "City Drinks",
-                            items: [
-                              {
-                                item_name: "Cola",
-                                qty_ordered: 2,
-                                unit_cost: 45,
-                              },
-                            ],
-                          },
+            if (type === "sale_draft") {
+              const expires = Date.now() + 600000;
+              const payload = {
+                customer_name: "Walk-in",
+                lines: [
+                  {
+                    item_id: sale,
+                    qty: 2,
+                    item_name: "Cola",
+                    unit_price: 70,
+                    tax_type: "inclusive",
+                    tax_value: 0,
+                  },
+                ],
+                total: 140,
+                tax_total: 0,
+              };
+              const body = {
+                type,
+                payload,
+                expires,
+                branch_id: trainingShop.branchId,
+                user_id: trainingShop.staffId,
+              };
+              data = {
+                data: {
+                  id: sale,
+                  type,
+                  payload,
+                  expires_at: new Date(expires).toISOString(),
+                  token:
+                    Buffer.from(JSON.stringify(body)).toString("base64url") +
+                    "." +
+                    "a".repeat(43),
+                },
+              };
+            } else {
+              data = {
+                data: {
+                  token: type,
+                  payload: {
+                    orders: [
+                      {
+                        supplier_name: "City Drinks",
+                        items: [
+                          { item_name: "Cola", qty_ordered: 2, unit_cost: 45 },
                         ],
-                      }
-                    : {
-                        lines: [{ qty: 2, item_name: "Cola", unit_price: 70 }],
-                        total: 140,
                       },
-              },
-            };
+                    ],
+                  },
+                },
+              };
+            }
           } else if (path.endsWith("/actions/confirm")) {
-            savedDrafts.push(req.postDataJSON().token);
+            const quote = req.postDataJSON().token !== "purchase_order";
+            savedDrafts.push(quote ? "sale_draft" : "purchase_order");
             data = {
               data: {
-                output:
-                  req.postDataJSON().token === "sale_draft"
-                    ? { quotation: { quote_id: "Q-104" } }
-                    : { purchase_orders: [{ po_id: "PO-115" }] },
+                ...(quote
+                  ? { id: sale, type: "sale_draft", status: "completed" }
+                  : {}),
+                output: quote
+                  ? { quotation: { id: sale, quote_id: "Q-104" } }
+                  : { purchase_orders: [{ po_id: "PO-115" }] },
               },
             };
           } else if (path.endsWith("/cash-sales/preview")) {

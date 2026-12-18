@@ -1,3 +1,4 @@
+import { quotationReview, quotationLines, verifyQuotation, savedQuotation } from "./assistQuotation";
 import {
   deliveryChoices,
   pendingDelivery,
@@ -418,6 +419,8 @@ const turn = z.object({
   purchase_groups: purchaseGroups.optional(),
   purchase_action_id: id.optional(),
   purchase_order_count: z.number().int().positive().optional(),
+  quotation_review: quotationReview.optional(),
+  quotation_draft_id: id.optional(),
   sale_review: z.string().min(1).max(16384).optional(),
   setting_review: z
     .discriminatedUnion("route", [
@@ -1222,7 +1225,7 @@ export class MobileAssist {
     cartReview?: string,
     model?: ModelChoice,
   ) {
-    return z.object({ data: z.preprocess(checkTurn, turn) }).parse(
+    const reply = z.object({ data: z.preprocess(checkTurn, turn) }).parse(
       await this.request("/ask", {
         question,
         conversation_id: conversation,
@@ -1254,6 +1257,16 @@ export class MobileAssist {
         throw error;
       }),
     ).data;
+    if (reply.sale_review || reply.quotation_review || reply.intent === "sale_draft_action")
+      this.checkedQuote(reply);
+    return reply;
+  }
+  private checkedQuote(reply: AssistTurn, recovery = false) {
+    return verifyQuotation(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+  }
+  async recoverQuotation(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
+    const review = this.checkedQuote(turn.parse(reply), true);
+    return savedQuotation(await this.request("/actions/" + review.id), review.id, true);
   }
   async printReceipt(
     receipt: NonNullable<AssistTurn["receipt_print"]>,
@@ -1358,6 +1371,8 @@ export class MobileAssist {
   }
   async confirm(reply: AssistTurn, tender?: string) {
     const checked = turn.parse(reply);
+    if (checked.sale_review || checked.quotation_review || checked.intent === "sale_draft_action")
+      this.checkedQuote(checked);
     if (!validCataloguePreview(checked)) throw new ApiError("invalidServer");
     let path: string;
     let body = {};
@@ -1415,6 +1430,7 @@ export class MobileAssist {
       body = checked.setting_review.payload;
       method = "PATCH";
     } else throw new Error("invalidServer");
+    const response = await this.request(path, body, method);
     const saved = z
       .object({
         data: z.object({
@@ -1445,7 +1461,9 @@ export class MobileAssist {
             .optional(),
         }),
       })
-      .parse(await this.request(path, body, method)).data;
+      .parse(checked.sale_review
+        ? { data: savedQuotation(response, checked.quotation_draft_id!) }
+        : response).data;
     if (
       (checked.catalog_kind === "restore" || checked.catalog_kind === "archive") &&
       (saved.confirmed_review !== checked.proposal ||
@@ -1615,6 +1633,8 @@ export class MobileAssist {
             .min(1)
             .max(type === "purchase_order" ? 2 * 1024 * 1024 : 16384),
           id: id.optional(),
+          type: z.string().optional(),
+          expires_at: z.string().optional(),
           payload: z.unknown(),
         }),
       })
@@ -1648,31 +1668,23 @@ export class MobileAssist {
         })),
       };
     }
-    const quote = z
-      .object({
-        total: decimal,
-        lines: z
-          .array(
-            z.object({
-              qty: decimal,
-              item_name: z.string(),
-              unit_price: decimal,
-            }),
-          )
-          .min(1),
-      })
-      .parse(result.payload);
+    const review = quotationReview.parse(result);
+    const quotation = {
+      intent: "sale_draft_action",
+      quotation_draft_id: review.id,
+      quotation_review: review,
+      sale_review: result.token,
+    };
+    this.checkedQuote({ ...quotation, answer: "" });
+    const quote = review.payload;
     return {
-      token: result.token,
-      groups: [
-        {
-          name: "",
-          lines: quote.lines.map(
-            (row) => row.qty + " × " + row.item_name + " @ " + row.unit_price,
-          ),
-          total: quote.total,
-        },
-      ],
+      quotation, token: result.token,
+      groups: [{
+        name: quote.customer_name,
+        lines: quotationLines(quote).map(({item, amount}) =>
+          item.qty + " × " + item.item_name + " @ " + item.unit_price + " = " + amount.toFixed(2)),
+        total: quote.total,
+      }],
     };
   }
   async previewItemPhoto(target: string, data: string) {

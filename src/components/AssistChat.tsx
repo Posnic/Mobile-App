@@ -1,3 +1,4 @@
+import { quotationLines } from "../services/assistQuotation";
 import {
   deliveryLines,
   type DeliveryLine,
@@ -2521,10 +2522,9 @@ export function AssistChat({
       <Feather name={name} color={disabled ? p.muted : p.accent} size={20} />
     </Pressable>
   );
-  const [pendingPurchases, setPendingPurchases] = useState<string[]>([]);
-  const checkingPurchase = (reply: AssistTurn) =>
-    !!reply.purchase_action_id &&
-    pendingPurchases.includes(reply.purchase_action_id);
+  const [pendingDrafts, setPendingDrafts] = useState<string[]>([]);
+  const checkingDraft = (reply: AssistTurn) =>
+    pendingDrafts.includes(reply.quotation_draft_id ?? reply.purchase_action_id ?? "");
   async function refreshSale(reply: AssistTurn, index?: number) {
     const preview = await api.reviseCart(reply, { refresh: true });
     if (!mounted.current) return;
@@ -2548,9 +2548,9 @@ export function AssistChat({
     });
   }
   async function confirmReview(reply: AssistTurn, tender?: string, index?: number) {
-    if (reply.purchase_review) {
-      const action = reply.purchase_action_id;
-      if (!checkingPurchase(reply)) {
+    if (reply.sale_review || reply.purchase_review) {
+      const action = reply.quotation_draft_id ?? reply.purchase_action_id;
+      if (!checkingDraft(reply)) {
         try {
           return await api.confirm(reply, tender);
         } catch (error) {
@@ -2561,13 +2561,13 @@ export function AssistChat({
           )
             throw error;
           if (!action) throw new ApiError("inventoryUncertain");
-          setPendingPurchases((ids) => [...ids, action]);
+          setPendingDrafts((ids) => [...ids, action]);
         }
       }
       try {
-        const saved = await api.recoverPurchase(reply);
+        const saved = reply.sale_review ? await api.recoverQuotation(reply) : await api.recoverPurchase(reply);
         if (mounted.current)
-          setPendingPurchases((ids) => ids.filter((n) => n !== action));
+          setPendingDrafts((ids) => ids.filter((n) => n !== action));
         return saved;
       } catch {
         throw new ApiError("inventoryUncertain");
@@ -5055,7 +5055,7 @@ export function AssistChat({
                   refundPanel(entries[i]!, i)
                 ) : reply.review_details && validCataloguePreview(reply) ? (
                   recordApproval(i, entries[i]!)
-                ) : entries[i]?.supplierOutcome ||
+                ) : reply.quotation_review || entries[i]?.supplierOutcome ||
                   (result && entries[i]?.settled && reply.receipt_summary) ||
                   (!result &&
                     structuredReview(reply)) ? null : reply.recent_sales ? (
@@ -5072,6 +5072,20 @@ export function AssistChat({
                   >
                     {reply.answer}
                   </Text>
+                )}
+                {reply.quotation_review && (
+                  <View testID="quotation-review" style={{gap:8,padding:12,borderRadius:14,borderWidth:1,borderColor:p.muted}}>
+                    <Text style={{color:p.ink,fontSize:17,fontWeight:"700"}}>{t("assistQuoteReview")} · {reply.quotation_review.payload.customer_name}</Text>
+                    {quotationLines(reply.quotation_review.payload).map(({item,tax,amount},index) => (
+                      <View key={index} style={{gap:4}}>
+                        <Text style={{color:p.ink,fontWeight:"600"}}>{item.item_name}</Text>
+                        <Text style={{color:p.muted}}>{item.qty} × {item.unit_price}{reply.quotation_review!.payload.lines.length > 1 ? " · "+t("tax")+" "+tax.toFixed(2) : ""} · {currency} {amount.toFixed(2)}</Text>
+                      </View>
+                    ))}
+                    <Text style={{color:p.muted}}>{t("tax")} · {currency} {reply.quotation_review.payload.tax_total.toFixed(2)}</Text>
+                    <Text style={{color:p.ink,fontWeight:"700",fontSize:18}}>{t("total")} · {currency} {reply.quotation_review.payload.total.toFixed(2)}</Text>
+                    <Text style={{color:p.muted}}>{t("assistDraftOnly")}</Text>
+                  </View>
                 )}
                 {reply.intent === "clarification" && reply.periods && i === entries.length - 1 && (
                   <View testID="report-periods" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -5456,6 +5470,7 @@ export function AssistChat({
                             savedItemId: saved.itemId ?? undefined,
                             savedTaxId: saved.taxId ?? undefined,
                             result:
+                              reply.sale_review ? t("done") + " · " + saved.output!.quotation!.quote_id :
                               (reply.purchase_review
                                 ? [
                                     t("assistPurchaseSaved"),
@@ -5482,9 +5497,10 @@ export function AssistChat({
                         {entries[i]?.staleSale ? t("assistRefreshSale")
                           : reply.receipt_summary?.allocation ? t("assistConfirmPayments") + " · " + reply.receipt_summary.currency + " " + reply.receipt_summary.total.toFixed(reply.receipt_summary.currencyDigits)
                           : reply.receipt_summary?.credit ? t("assistCreditSave")
+                          : reply.sale_review ? t(checkingDraft(reply) ? "refresh" : "save")
                           : reply.purchase_review
                           ? t(
-                              checkingPurchase(reply)
+                              checkingDraft(reply)
                                 ? "refresh"
                                 : "assistSavePurchaseDrafts",
                             )
@@ -5823,6 +5839,7 @@ export function AssistChat({
                                     [
                                       group.name,
                                       ...group.lines,
+                                      draft.quotation && t("tax") + " · " + amount.format(draft.quotation.quotation_review.payload.tax_total),
                                       t("total") +
                                         " · " +
                                         amount.format(group.total),
@@ -5843,7 +5860,7 @@ export function AssistChat({
                                             purchase_order_count:
                                               draft.purchaseGroups.length,
                                           }
-                                        : { sale_review: draft.token }),
+                                        : draft.quotation),
                                       answer,
                                     },
                                     answer,
@@ -6225,10 +6242,8 @@ export function AssistChat({
                     }}
                   >
                     {t(
-                      file.staleSale ? "assistRefreshSale" : file.documentReview.purchase_review
-                        ? checkingPurchase(file.documentReview)
-                          ? "refresh"
-                          : "assistSavePurchaseDrafts"
+                      file.staleSale ? "assistRefreshSale" : checkingDraft(file.documentReview) ? "refresh" : file.documentReview.purchase_review
+                        ? "assistSavePurchaseDrafts"
                         : file.documentReview.cash_review &&
                             !file.documentReview.receipt_summary?.payment_method
                           ? "cashReceived"
