@@ -576,6 +576,10 @@ test("switch branches on one cloud server with fresh approval and the same staff
     .getByRole("button", { name: "Choose a branch", exact: true })
     .click();
   await expect(picker).toContainText(current.name);
+  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  for (const name of ["1", "5", "0", "Add item"])
+    await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await picker.click();
   await page
     .getByRole("radio", { name: "Market Hardware East, East", exact: true })
@@ -590,6 +594,10 @@ test("switch branches on one cloud server with fresh approval and the same staff
   await expect(page.getByText(/This connection belongs/)).toBeVisible();
   wrong = false;
   await confirm.click();
+  await page
+    .getByRole("button", { name: /Save baskets and switch.*Internet/ })
+    .click();
+  await expect(page.getByText(/150/)).toHaveCount(0);
   await expect(picker).toContainText(branches[1]!.name);
   expect(requested).toBe(branches[1]!.id);
   await picker.click();
@@ -603,6 +611,7 @@ test("switch branches on one cloud server with fresh approval and the same staff
   await confirm.click();
   await expect(picker).toContainText(/^.*Market Hardware(?! East)/);
   expect(approvals).toBe(before);
+  await expect(page.getByText(/150/).first()).toBeVisible();
 });
 
 function trustRecord(branchId: string) {

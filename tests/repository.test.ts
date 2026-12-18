@@ -1005,6 +1005,31 @@ test("route baskets restore exactly once, separately by server, even after a fai
   await change(localConnection);
   assert.deepEqual((await repo.load()).held, original.held);
 });
+test("approved cloud branches save and restore current and held baskets separately", async () => {
+  const { repo } = setup();
+  const a = internetConnection,
+    b = { ...a, branchId: "other" };
+  await repo.pair(a, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  await repo.hold();
+  await repo.addItem(trainingItems[1]!);
+  const original = await repo.load();
+  await assert.rejects(
+    repo.switchConnection(b, trainingItems, b.branchId),
+    /connectionCart/,
+  );
+  await repo.checkBranchSwitch(true);
+  await repo.switchConnection(b, trainingItems, b.branchId, undefined, true);
+  assert.equal(await repo.hasBaskets(), false);
+  await repo.addItem(trainingItems[2]!);
+  const other = await repo.load();
+  await repo.switchConnection(a, trainingItems, a.branchId, undefined, true);
+  assert.deepEqual((await repo.load()).cart, original.cart);
+  assert.deepEqual((await repo.load()).held, original.held);
+  await repo.switchConnection(b, trainingItems, b.branchId, undefined, true);
+  assert.deepEqual((await repo.load()).cart, other.cart);
+  assert.equal((await repo.load()).held.length, 0);
+});
 test("parking never bypasses pending sales", async () => {
   const { repo } = setup();
   await repo.pair(localConnection, trainingItems);
