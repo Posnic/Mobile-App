@@ -460,6 +460,11 @@ const turn = z.object({
   review_details: singleReview.nullable().catch(null).optional(),
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
+  ranking_export: z.object({
+    count: z.number().int().positive(),
+    check: z.string().regex(/^[a-f0-9]{64}$/),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+  }).optional().catch(undefined),
   pageHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional().catch(undefined),
   catalog_branch: id.optional(),
   purchase_review: z
@@ -701,6 +706,7 @@ const savedMessage = z.object({
       complete: turn.shape.complete,
       health_export: turn.shape.health_export,
       catalog_branch: turn.shape.catalog_branch,
+      ranking_export: turn.shape.ranking_export,
       pageHashes: turn.shape.pageHashes,
       tax_export: turn.shape.tax_export,
       refund_turn: turn.shape.refund_turn,
@@ -786,6 +792,27 @@ export class MobileAssist {
       check: ticket.check,
     });
     return verifiedHealthCsv(result, ticket.check, presentations);
+  }
+
+  async rankingCsv(report: Pick<Partial<AssistTurn>, "ranking_export" | "scope" | "intent">, branch: string) {
+    const { ranking_export: ticket, scope, intent } = report;
+    const changed = () => new ApiError("assistReportChanged", 409);
+    if (!ticket || !intent || scope?.branch_id !== branch || !scope.from || !scope.to) throw changed();
+    const { data } = z.object({ data: z.object({
+      check: z.string(), columns: z.array(z.string()).min(2),
+      rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),
+    }) }).parse(await this.request("/reports/product-ranking", {
+      intent, report_branch: branch, from: scope.from, to: scope.to, check: ticket.check,
+    }));
+    if (data.check !== ticket.check || data.rows.length !== ticket.count ||
+        data.rows.some(row => row.length !== data.columns.length) ||
+        bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, data.rows])))) !== ticket.digest)
+      throw changed();
+    const cell = (value: string | number) => {
+      const prefix = typeof value === "string" && /^\s*[=+\-@]/.test(value) ? "'" : "";
+      return '"' + prefix + String(value).replace(/"/g, '""') + '"';
+    };
+    return "\ufeff" + [data.columns, ...data.rows].map(row => row.map(cell).join(",")).join("\r\n");
   }
 
   async stockCsv(report: Pick<Partial<AssistTurn>, "catalog_branch" | "presentation" | "intent" | "pageHashes">, branch: string) {

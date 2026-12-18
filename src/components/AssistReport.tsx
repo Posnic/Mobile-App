@@ -40,6 +40,7 @@ const colors = [
 ];
 type Props = {
   outletZone?: string;
+  fullRanking?: boolean;
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -62,6 +63,7 @@ type Props = {
 
 export function AssistReport({
   outletZone,
+  fullRanking,
   checkedCsv,
   reviewFilter,
   revealRow,
@@ -136,6 +138,7 @@ export function AssistReport({
       )}
       <ReportBody
         outletZone={outletZone}
+        fullRanking={fullRanking}
         checkedCsv={checkedCsv}
         presentations={presentations}
         key={index}
@@ -656,6 +659,7 @@ function snapshotTime(at: string, zone = "UTC") {
 
 function ReportBody({
   outletZone,
+  fullRanking,
   checkedCsv,
   presentations,
   reviewFilter,
@@ -670,7 +674,7 @@ function ReportBody({
   const selectedContent = useRef<View | null>(null);
   const returning = useRef<ReportView["rows"][number] | null>(null);
   const pendingRow = useRef<ReportView["rows"][number] | null>(null);
-  const fullReport = !!checkedCsv && (!!v.stockCount || presentations?.some(part => part.snapshot_at));
+  const fullReport = !!checkedCsv && (fullRanking || !!v.stockCount || presentations?.some(part => part.snapshot_at));
   const mismatch = unverifiedShares(v);
   const scale = barScale(v);
   const paired = comparisonScale(v);
