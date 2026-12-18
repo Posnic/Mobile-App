@@ -8,14 +8,14 @@ function invalid(): never {
 // content being submitted, including optional fields, on both native and web.
 export function draftEnvelope(
   token: string,
-  type: "purchase_order" | "sale_draft",
+  type: "purchase_order" | "sale_draft" | "purchase_return",
   id: string,
   matches: (branch: string, user: string) => boolean,
   recovery: boolean,
 ) {
   if (
     !/^[\w-]+\.[\w-]{43}$/.test(token) ||
-    token.length > (type === "purchase_order" ? 2097152 : 16384)
+    token.length > (type === "sale_draft" ? 16384 : 2097152)
   )
     invalid();
   const alphabet =

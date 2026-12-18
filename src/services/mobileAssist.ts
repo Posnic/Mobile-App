@@ -1,3 +1,4 @@
+import {verifySupplierReturn,savedSupplierReturn} from "./assistPurchaseReturn";
 import { quotationReview, quotationLines, verifyQuotation, savedQuotation } from "./assistQuotation";
 import {
   deliveryChoices,
@@ -419,6 +420,8 @@ const turn = z.object({
     .optional(),
   purchase_groups: purchaseGroups.optional(),
   purchase_action_id: id.optional(),
+  purchase_return_token: z.string().min(1).max(2097152).optional(),
+  link: z.string().optional().catch(undefined),
   purchase_order_count: z.number().int().positive().optional(),
   quotation_review: quotationReview.optional(),
   quotation_draft_id: id.optional(),
@@ -1260,6 +1263,7 @@ export class MobileAssist {
     ).data;
     if (reply.sale_review || reply.quotation_review || reply.intent === "sale_draft_action")
       this.checkedQuote(reply);
+    if (reply.purchase_return_token) this.checkedSupplierReturn(reply);
     if (reply.purchase_review) this.checkedPurchase(reply);
     return reply;
   }
@@ -1318,6 +1322,17 @@ export class MobileAssist {
     );
     z.object({ data: z.object({ cancelled: z.literal(true) }) }).parse(data);
   }
+  private checkedSupplierReturn(reply: AssistTurn, recovery = false) {
+    try {
+      return verifySupplierReturn(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+    } catch {
+      throw new ApiError("assistUnverifiedDraft", 409);
+    }
+  }
+  async recoverSupplierReturn(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
+    const expected = this.checkedSupplierReturn(turn.parse(reply), true);
+    return savedSupplierReturn(await this.request("/actions/" + expected.action), expected, true);
+  }
   private checkedPurchase(reply: AssistTurn, recovery = false) {
     try {
       return verifyPurchase(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
@@ -1333,6 +1348,7 @@ export class MobileAssist {
     const checked = turn.parse(reply);
     if (
       !checked.proposal ||
+      checked.purchase_return_token ||
       checked.purchase_review ||
       checked.cash_review ||
       checked.sale_review ||
@@ -1370,7 +1386,11 @@ export class MobileAssist {
         checked.purchase_review)
     )
       throw new ApiError("invalidServer");
-    if (checked.purchase_review) {
+    const supplierReturn = checked.purchase_return_token ? this.checkedSupplierReturn(checked) : undefined;
+    if (supplierReturn) {
+      path = "/actions/confirm";
+      body = { token: checked.purchase_return_token };
+    } else if (checked.purchase_review) {
       this.checkedPurchase(checked);
       path = "/actions/confirm";
       body = { token: checked.purchase_review };
@@ -1426,6 +1446,8 @@ export class MobileAssist {
           change_due: z.number().finite().optional(),
           output: z
             .object({
+              purchase_id: id.optional(),
+              return_id: id.optional(),
               quotation: z
                 .object({ quote_id: z.union([z.string(), z.number()]) })
                 .optional(),
@@ -1436,7 +1458,7 @@ export class MobileAssist {
             .optional(),
         }),
       })
-      .parse(checked.sale_review
+      .parse(supplierReturn ? { data: savedSupplierReturn(response, supplierReturn) } : checked.sale_review
         ? { data: savedQuotation(response, checked.quotation_draft_id!) }
         : checked.purchase_review
           ? { data: savedPurchase(response, checked.purchase_action_id!, checked.purchase_order_count!) }

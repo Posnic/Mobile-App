@@ -2548,7 +2548,7 @@ export function AssistChat({
     });
   }
   async function confirmReview(reply: AssistTurn, tender?: string, index?: number) {
-    if (reply.sale_review || reply.purchase_review) {
+    if (reply.purchase_return_token || reply.sale_review || reply.purchase_review) {
       const action = reply.quotation_draft_id ?? reply.purchase_action_id;
       if (!checkingDraft(reply)) {
         try {
@@ -2565,7 +2565,7 @@ export function AssistChat({
         }
       }
       try {
-        const saved = reply.sale_review ? await api.recoverQuotation(reply) : await api.recoverPurchase(reply);
+        const saved = reply.purchase_return_token ? await api.recoverSupplierReturn(reply) : reply.sale_review ? await api.recoverQuotation(reply) : await api.recoverPurchase(reply);
         if (mounted.current)
           setPendingDrafts((ids) => ids.filter((n) => n !== action));
         return saved;
@@ -5073,6 +5073,24 @@ export function AssistChat({
                     {reply.answer}
                   </Text>
                 )}
+                {reply.purchase_return_token && reply.presentation && (
+                  <View testID="supplier-return-review" style={{gap:12,padding:14,borderRadius:14,borderWidth:1,borderColor:p.muted}}>
+                    <Text style={{color:p.ink,fontSize:17,fontWeight:"700"}}>{reply.presentation.title}</Text>
+                    {reply.presentation.rows.map(([name,qty,amount],index) => (
+                      <View key={index} style={{gap:4}}>
+                        <Text style={{color:p.ink,fontWeight:"600"}}>{name}</Text>
+                        <Text style={{color:p.muted}}>{reply.presentation!.columns[1]} · {qty}</Text>
+                        <Text style={{color:p.ink}}>{reply.presentation!.columns[2]} · {amount}</Text>
+                      </View>
+                    ))}
+                    {reply.presentation.stats?.map(([name,value],index) => (
+                      <View key={name} style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",gap:6}}>
+                        <Text style={{color:p.ink,fontWeight:index ? "400" : "700"}}>{name}</Text>
+                        <Text style={{color:p.ink,fontWeight:"700"}}>{value}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
                 {reply.quotation_review && (
                   <View testID="quotation-review" style={{gap:8,padding:12,borderRadius:14,borderWidth:1,borderColor:p.muted}}>
                     <Text style={{color:p.ink,fontSize:17,fontWeight:"700"}}>{t("assistQuoteReview")} · {reply.quotation_review.payload.customer_name}</Text>
@@ -5156,7 +5174,7 @@ export function AssistChat({
                   !(reply.availability_review && !result && reply.proposal &&
                     (reply.catalog_kind === "restore" || reply.catalog_kind === "archive")) &&
                   !(reply.intent === "sale_return" && reply.receipt_context) &&
-                  !reply.purchase_review &&
+                  !reply.purchase_return_token && !reply.purchase_review &&
                   !reply.cash_review &&
                   (reply.intent === "supplier_balances" &&
                   !!branchId &&
@@ -5409,6 +5427,7 @@ export function AssistChat({
                   (reply.kitchen_review ||
                     reply.cash_review ||
                     reply.sale_review ||
+                    reply.purchase_return_token ||
                     (reply.purchase_review &&
                       reply.purchase_groups &&
                       reply.purchase_order_count ===
@@ -5416,7 +5435,7 @@ export function AssistChat({
                     reply.setting_review) && (
                     <Pressable
                       testID={
-                        reply.purchase_review
+                        reply.purchase_return_token ? "assist-return-confirm" : reply.purchase_review
                           ? "assist-purchase-save"
                           : reply.cash_review
                             ? "assist-checkout-confirm"
@@ -5470,6 +5489,7 @@ export function AssistChat({
                             savedItemId: saved.itemId ?? undefined,
                             savedTaxId: saved.taxId ?? undefined,
                             result:
+                              reply.purchase_return_token ? t("done") + " · " + reply.presentation!.title :
                               reply.sale_review ? t("done") + " · " + saved.output!.quotation!.quote_id :
                               (reply.purchase_review
                                 ? [
@@ -5490,6 +5510,8 @@ export function AssistChat({
                       <Text
                         style={{
                           color: p.onAccent,
+                          paddingHorizontal: 12,
+                          textAlign: "center",
                           paddingVertical: 10,
                           fontWeight: "700",
                         }}
@@ -5497,6 +5519,9 @@ export function AssistChat({
                         {entries[i]?.staleSale ? t("assistRefreshSale")
                           : reply.receipt_summary?.allocation ? t("assistConfirmPayments") + " · " + reply.receipt_summary.currency + " " + reply.receipt_summary.total.toFixed(reply.receipt_summary.currencyDigits)
                           : reply.receipt_summary?.credit ? t("assistCreditSave")
+                          : reply.purchase_return_token
+                            ? checkingDraft(reply) ? t("refresh")
+                              : t("inventoryApprove") + " · " + reply.presentation!.title.replace(/^Return purchase /, "")
                           : reply.sale_review ? t(checkingDraft(reply) ? "refresh" : "save")
                           : reply.purchase_review
                           ? t(
