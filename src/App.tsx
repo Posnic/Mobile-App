@@ -3861,7 +3861,13 @@ function Till() {
       <StatusBar style={dark ? "light" : "dark"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={
+          Platform.OS === "ios"
+            ? "padding"
+            : Platform.OS === "android" && (screen === "aiAssist" || screen === "aiAssistSettings")
+              ? "height"
+              : undefined
+        }
       >
         <View style={[styles.shell, rtl && { direction: "rtl" }]}>
           <View style={styles.header}>
