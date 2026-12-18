@@ -4,6 +4,7 @@ const scalar = z.union([z.string().max(16000), z.number().finite(), z.null()]);
 const rawView = z
   .object({
     version: z.literal(1),
+    snapshot_at: z.string().datetime().optional(),
     orderIds: z.array(z.string()).max(1000).optional().catch(undefined),
     paymentRows: z.array(z.boolean()).max(50).optional().catch(undefined),
     reference: z
@@ -677,10 +678,136 @@ function verifiedAgeBands(v: z.infer<typeof ageingView>) {
   );
 }
 
+// Health reports combine completed or current reporting windows with a
+// separate live inventory and accounts snapshot from the same outlet.
+function healthReview(r: Record<string, unknown>) {
+  const parsed = z.array(view).min(1).max(20).safeParse(r.presentations);
+  if (
+    !parsed.success ||
+    r.presentation != null ||
+    !z.string().datetime().safeParse(r.snapshot_at).success
+  )
+    return null;
+  const parts = parsed.data;
+  const first = parts.findIndex((v) => v.snapshot_at !== undefined);
+  const historical = first < 0 ? parts : parts.slice(0, first);
+  const live = parts.slice(historical.length);
+  if (!reviewCharts(historical, r.scope)) return null;
+  const seen = new Set<string>();
+  for (const section of live) {
+    if (
+      section.snapshot_at !== r.snapshot_at ||
+      section.layout !== "visitHistory" ||
+      section.waterfall ||
+      section.projection ||
+      section.chartColumn !== undefined ||
+      section.groupColumns ||
+      section.timeAxis ||
+      section.composition
+    )
+      return null;
+    const columns = section.columns.join("|");
+    if (seen.has(columns)) return null;
+    seen.add(columns);
+    if (columns === "Measure|Value") {
+      if (
+        section.title !== "Current inventory" ||
+        section.rows.length !== 4 ||
+        !section.rows.every(
+          ([key, value]) =>
+            typeof key === "string" &&
+            typeof value === "string" &&
+            !!value.trim(),
+        ) ||
+        section.rows[2]?.[0] !== "Excluded from cost" ||
+        section.rows[3]?.[0] !== "Excluded from retail" ||
+        section.rows
+          .slice(2)
+          .some(
+            ([, count]) =>
+              !/^\d+$/.test(String(count)) ||
+              (r.complete === true && count !== "0"),
+          )
+      )
+        return null;
+    } else if (
+      columns === "Age|Currency|Sales bills|Receivable|Purchases|Payable"
+    ) {
+      if (!validOpenBalances(section)) return null;
+    } else return null;
+  }
+  if (
+    r.complete === true &&
+    (!historical.length ||
+      !seen.has("Age|Currency|Sales bills|Receivable|Purchases|Payable"))
+  )
+    return null;
+  return parts;
+}
+
+function validOpenBalances(section: ReportView) {
+  const totals = new Map<string, { units: bigint; digits: number }>();
+  const bands = new Set<string>();
+  for (const [age, code, bills, due, purchases, owed] of section.rows) {
+    if (
+      typeof age !== "string" ||
+      !age.trim() ||
+      typeof code !== "string" ||
+      !code.trim() ||
+      ![bills, purchases].every(
+        (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0,
+      ) ||
+      bands.has(age + "|" + code)
+    )
+      return false;
+    bands.add(age + "|" + code);
+    for (const [name, value, count] of [
+      ["Receivable", due, bills],
+      ["Payable", owed, purchases],
+    ] as const) {
+      if (typeof value !== "string" || !/^\d{1,16}(?:\.\d{1,4})?$/.test(value))
+        return false;
+      const digits = value.split(".")[1]?.length ?? 0;
+      const key = name + " · " + code,
+        previous = totals.get(key);
+      const units = BigInt(value.replace(".", ""));
+      if (
+        (previous && previous.digits !== digits) ||
+        (!count && units !== BigInt(0))
+      )
+        return false;
+      totals.set(key, {
+        digits,
+        units: (previous?.units ?? BigInt(0)) + units,
+      });
+    }
+  }
+  if (!section.stats) return totals.size > 8;
+  if (section.stats.length !== totals.size) return false;
+  for (const [name, value] of section.stats) {
+    const total = totals.get(name);
+    if (!total) return false;
+    const str = total.units.toString().padStart(total.digits + 1, "0");
+    if (
+      value !==
+      (total.digits
+        ? str.slice(0, -total.digits) + "." + str.slice(-total.digits)
+        : str)
+    )
+      return false;
+    totals.delete(name);
+  }
+  return !totals.size;
+}
+
 // Validate the complete reply before optional fields can discard a malformed half of a report.
 export function checkReportReply(raw: unknown) {
   if (!raw || typeof raw !== "object") return raw;
   const r = raw as Record<string, unknown>;
+  if (r.intent === "business_health") {
+    const parts = healthReview(r);
+    return parts ? {...r,presentations:parts} : unavailableReport(r);
+  }
   const many = Array.isArray(r.presentations) ? r.presentations : [];
   const views = [r.presentation, ...many];
   if (r.intent === "stock_ageing") {

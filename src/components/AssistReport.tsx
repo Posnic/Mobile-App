@@ -39,6 +39,7 @@ const colors = [
   "#657887",
 ];
 type Props = {
+  outletZone?: string;
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -60,6 +61,7 @@ type Props = {
 };
 
 export function AssistReport({
+  outletZone,
   checkedCsv,
   reviewFilter,
   revealRow,
@@ -133,7 +135,9 @@ export function AssistReport({
         </View>
       )}
       <ReportBody
+        outletZone={outletZone}
         checkedCsv={checkedCsv}
+        presentations={presentations}
         key={index}
         reviewFilter={reviewFilter}
         revealRow={(y) => revealRow?.(reportTop.current + y)}
@@ -638,8 +642,22 @@ function Timeline({
   );
 }
 
+function snapshotTime(at: string, zone = "UTC") {
+  const date = new Date(at);
+  try {
+    return date.toLocaleString(undefined, {
+      timeZone: zone, day: "numeric", month: "short", year: "numeric",
+      hour: "numeric", minute: "2-digit",
+    }) + " · " + zone;
+  } catch {
+    return date.toISOString();
+  }
+}
+
 function ReportBody({
+  outletZone,
   checkedCsv,
+  presentations,
   reviewFilter,
   revealRow,
   view: v,
@@ -652,6 +670,7 @@ function ReportBody({
   const selectedContent = useRef<View | null>(null);
   const returning = useRef<ReportView["rows"][number] | null>(null);
   const pendingRow = useRef<ReportView["rows"][number] | null>(null);
+  const fullReport = !!checkedCsv && presentations?.some(part => part.snapshot_at);
   const mismatch = unverifiedShares(v);
   const scale = barScale(v);
   const paired = comparisonScale(v);
@@ -934,6 +953,11 @@ function ReportBody({
       >
         {v.title}
       </Text>
+      {v.snapshot_at && (
+        <Text selectable style={muted} testID="report-snapshot">
+          {snapshotTime(v.snapshot_at, outletZone)}
+        </Text>
+      )}
       {!!paired && !!v.note && (
         <Text selectable style={muted}>
           {v.note}
@@ -1797,10 +1821,10 @@ function ReportBody({
         </View>
       )}
       {!mismatch && checkedCsv !== null &&
-        (!checkedCsv || rows.length === v.rows.length) && !!rows.length &&
+        (fullReport || ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
         button(
-          (saving ? t("loading") : t("save") + " CSV") + " · " +
-            (rows.length + (!checkedCsv && v.projection && rows === v.rows ? 1 : 0)),
+          saving ? t("loading") : fullReport ? t("assistFullReportCsv") :
+            t("save") + " CSV · " + (rows.length + (!checkedCsv && v.projection && rows === v.rows ? 1 : 0)),
           () => void exportRows(),
           saving,
           undefined,

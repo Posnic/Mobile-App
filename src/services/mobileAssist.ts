@@ -36,6 +36,7 @@ import {
 } from "./assistSchedule";
 import { bundleApproval, verifiedBundle } from "./assistBundle";
 import { mergeApproval, verifiedMerge } from "./assistMerge";
+import { healthTicket, verifiedHealthCsv } from "./assistHealthCsv";
 import { reportFields, checkReportReply } from "./assistReport";
 import {
   documentOrders,
@@ -355,6 +356,8 @@ const turn = z.object({
   ...reportFields,
   intent: z.string().optional(),
   period: z.string().optional().catch(undefined),
+  complete: z.boolean().optional().catch(undefined),
+  health_export: healthTicket.optional().catch(undefined),
   tax_export: z.string().regex(/^[a-f0-9]{64}$/).optional().catch(undefined),
   promotion_choices: z.array(z.string().regex(/^[A-Z0-9_-]{2,32}$/)).max(4).optional().catch(undefined),
   item_picker: picker.optional(),
@@ -639,6 +642,8 @@ const savedMessage = z.object({
       intent: turn.shape.intent,
       scope: turn.shape.scope,
       period: turn.shape.period,
+      complete: turn.shape.complete,
+      health_export: turn.shape.health_export,
       tax_export: turn.shape.tax_export,
       refund_turn: turn.shape.refund_turn,
       refund_request: turn.shape.refund_request,
@@ -693,6 +698,38 @@ export class MobileAssist {
     if (!token) throw new ApiError("signInFailed", 401);
     return this.api.request("/ask-posnic" + path, body, token, method);
   }
+  async healthCsv(
+    report: Pick<
+      Partial<AssistTurn>,
+      | "scope"
+      | "health_export"
+      | "complete"
+      | "period"
+      | "presentations"
+      | "intent"
+    >,
+    branch: string,
+  ) {
+    const { scope, health_export: ticket, period, presentations } = report;
+    if (
+      report.intent !== "business_health" ||
+      !report.complete ||
+      !ticket ||
+      !period ||
+      !presentations?.length ||
+      !branch ||
+      scope?.branch_id !== branch
+    )
+      throw new ApiError("invalidServer");
+    const result = await this.request("/reports/business-health", {
+      report_branch: branch,
+      period,
+      at: ticket.at,
+      check: ticket.check,
+    });
+    return verifiedHealthCsv(result, ticket.check, presentations);
+  }
+
   async taxCsv(report: Pick<Partial<AssistTurn>, "scope" | "tax_export" | "period" | "presentation" | "intent">, branch: string) {
     const { scope, tax_export: check, period, presentation } = report;
     if (report.intent !== "tax_payable" || !check || !period || !presentation?.rows.length ||
@@ -847,11 +884,14 @@ export class MobileAssist {
   async removeChat(chatId: string) {
     await this.request("/history/" + id.parse(chatId), undefined, "DELETE");
   }
-  async messages(chatId: string) {
+  async messages(chatId: string, branchId: string) {
     const row = z
       .object({ data: z.object({ _id: id, messages: z.array(savedMessage) }) })
       .parse(await this.request("/history/" + id.parse(chatId))).data;
     if (row._id !== chatId) throw new ApiError("invalidServer");
+    if (row.messages.some(({ payload }) =>
+      payload.intent === "business_health" && (!branchId || payload.scope?.branch_id !== branchId)
+    )) throw new ApiError("connectionWrongShop", 403);
     return row.messages;
   }
   async setMode(value: AssistMode) {

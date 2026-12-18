@@ -2329,9 +2329,8 @@ export function AssistChat({
         if (mounted.current) {
           answered = true;
           if (
-            reply.proposal &&
-            reply.catalog_branch &&
-            reply.catalog_branch !== branchId
+            (reply.intent === "business_health" && (!branchId || reply.scope?.branch_id !== branchId)) ||
+            (reply.proposal && reply.catalog_branch && reply.catalog_branch !== branchId)
           ) {
             appendTurn({
               question,
@@ -2406,6 +2405,24 @@ export function AssistChat({
       ];
     });
   };
+  function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
+    if (reply.intent === "business_health") {
+      if (
+        !branchId ||
+        reply.scope?.branch_id !== branchId ||
+        !reply.complete ||
+        !reply.health_export
+      )
+        return null;
+      return () => api.healthCsv(reply, branchId);
+    }
+    if (reply.intent === "tax_payable")
+      return branchId && reply.tax_export
+        ? () => api.taxCsv(reply, branchId)
+        : null;
+    return undefined;
+  }
+
   function cancelledList(reply: AssistTurn | SavedMessage["payload"], latest: boolean) {
     const list = reply.invoice_list;
     if (!list || !branchId || reply.scope?.branch_id !== branchId)
@@ -3384,7 +3401,7 @@ export function AssistChat({
       setHistoryError(undefined);
       setFailedChat(undefined);
       try {
-        const messages = id ? await api.messages(id) : [];
+        const messages = id ? await api.messages(id, branchId) : [];
         if (mounted.current) displayChat(id, messages);
       } catch (cause) {
         if (mounted.current) setFailedChat(id);
@@ -4372,7 +4389,7 @@ export function AssistChat({
                     t("assistSupport") + " · " + chat.title,
                     () =>
                       void run(async () => {
-                        const messages = await api.messages(chat.id);
+                        const messages = await api.messages(chat.id, branchId);
                         if (!mounted.current) return;
                         setSupportChat({
                           id: chat.id,
@@ -4850,9 +4867,8 @@ export function AssistChat({
                   )}
                 {!user && !message.payload.recent_sales && (
                   <AssistReport
-                    checkedCsv={message.payload.intent === "tax_payable"
-                      ? branchId && message.payload.tax_export ? () => api.taxCsv(message.payload, branchId) : null
-                      : undefined}
+                    outletZone={message.payload.scope?.timezone}
+                    checkedCsv={reportExport(message.payload)}
                     presentation={message.payload.presentation}
                     presentations={message.payload.presentations}
                     p={p}
@@ -5167,9 +5183,8 @@ export function AssistChat({
                             }
                           : undefined
                       }
-                      checkedCsv={reply.intent === "tax_payable"
-                        ? branchId && reply.tax_export ? () => api.taxCsv(reply, branchId) : null
-                        : undefined}
+                      outletZone={reply.scope?.timezone}
+                      checkedCsv={reportExport(reply)}
                       presentation={reply.presentation}
                       presentations={reply.presentations}
                       revealRow={(y) =>

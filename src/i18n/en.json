@@ -569,6 +569,7 @@
   "assistFilterRows": "Filter rows",
   "assistNoRows": "No matching rows",
   "assistReportSaved": "Report saved",
+  "assistFullReportCsv": "Save full report as CSV",
   "assistReportChanged": "The figures changed. Ask for a new report before exporting.",
   "assistExportFailed": "Could not export this report.",
   "assistShareMismatch": "Could not verify payment shares. Check the source amounts.",
