@@ -29,6 +29,7 @@ function draft(expires = Date.now() + 60000) {
   const body = Buffer.from(
     JSON.stringify({
       type,
+      draft_id: id,
       branch_id: "shop",
       user_id: "staff",
       payload,

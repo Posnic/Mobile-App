@@ -1,4 +1,28 @@
+import { draftEnvelope } from "./assistDraft";
 import { z } from "zod";
+
+// Match POS rounding once per line, including scientific notation and
+// fractional quantities such as 1.005 kg. Never round the unit cost first.
+function decimal(value: number) {
+  const [base, exponent = "0"] = String(value).split("e");
+  const [whole, fraction = ""] = base!.split(".");
+  return {
+    units: BigInt(whole! + fraction),
+    scale: fraction.length - Number(exponent),
+  };
+}
+function lineCents(qty: number, cost: number) {
+  if (!Number.isFinite(qty) || !Number.isFinite(cost) || qty <= 0 || cost < 0)
+    return NaN;
+  const q = decimal(qty),
+    p = decimal(cost);
+  const scale = q.scale + p.scale - 2;
+  const product = q.units * p.units;
+  const ten = BigInt(10);
+  if (scale <= 0) return Number(product * ten ** BigInt(-scale));
+  const divisor = ten ** BigInt(scale);
+  return Number((product + divisor / BigInt(2)) / divisor);
+}
 
 const cents = z.number().int().safe().nonnegative();
 const line = z.object({
@@ -17,6 +41,11 @@ const group = z
   .refine(
     (order) =>
       order.line_totals_cents.length === order.items.length &&
+      order.items.every(
+        (item, i) =>
+          order.line_totals_cents[i] ===
+          lineCents(item.qty_ordered, item.unit_cost),
+      ) &&
       order.line_totals_cents.reduce((sum, n) => sum + n, 0) ===
         order.order_total_cents,
   );
@@ -44,7 +73,7 @@ export function documentOrders(value: unknown) {
       )
         return order;
       const amounts = order.items.map((row) =>
-        Math.round(row.qty_ordered * row.unit_cost * 100),
+        lineCents(row.qty_ordered, row.unit_cost),
       );
       return {
         ...order,
@@ -68,4 +97,93 @@ export function savedPurchaseNumbers(
   )
     return null;
   return numbers;
+}
+
+const id = z.string().regex(/^[a-f0-9]{24}$/i);
+export function verifyPurchase(
+  reply: {
+    purchase_action_id?: string;
+    purchase_review?: string;
+    purchase_groups?: PurchaseGroups;
+    purchase_order_count?: number;
+  },
+  matches: (branch: string, user: string) => boolean,
+  recovery = false,
+) {
+  const action = id.parse(reply.purchase_action_id);
+  if (
+    !reply.purchase_review ||
+    !reply.purchase_groups ||
+    reply.purchase_order_count !== reply.purchase_groups.length ||
+    Object.entries(reply).some(
+      ([key, value]) =>
+        value != null &&
+        ((key.endsWith("_review") && key !== "purchase_review") ||
+          [
+            "proposal",
+            "receipt_summary",
+            "conversion",
+            "collection",
+            "schedule_setup",
+          ].includes(key)),
+    )
+  )
+    throw new Error("invalidServer");
+  const draft = draftEnvelope(
+    reply.purchase_review,
+    "purchase_order",
+    action,
+    matches,
+    recovery,
+  );
+  const { orders } = z.object({ orders: purchaseGroups }).parse(draft.payload);
+  if (
+    JSON.stringify(orders) !==
+    JSON.stringify(purchaseGroups.parse(reply.purchase_groups))
+  )
+    throw new Error("invalidServer");
+  return action;
+}
+const record = z.object({ id, po_id: z.string().trim().min(1) });
+export function savedPurchase(
+  response: unknown,
+  action: string,
+  count: number,
+  recovery = false,
+) {
+  const { data } = z
+    .object({
+      data: z
+        .object({
+          id: z.literal(id.parse(action)),
+          status: z.literal("completed"),
+          type: z.literal("purchase_order"),
+        })
+        .passthrough(),
+    })
+    .parse(response);
+  const orders = recovery
+    ? z
+        .object({
+          expected: z.literal(count),
+          remaining: z.literal(0),
+          resumable: z.literal(false),
+          saved: z
+            .array(record.extend({ step: z.number().int() }))
+            .refine((rows) => rows.every((row, i) => row.step === i)),
+        })
+        .parse(data).saved
+    : z
+        .object({
+          purchase_orders: z.array(record),
+          skipped_without_supplier: z.array(z.unknown()).optional(),
+        })
+        .strict()
+        .parse(data.output).purchase_orders;
+  if (
+    !savedPurchaseNumbers(count, orders) ||
+    new Set(orders.map((row) => row.id)).size !== count
+  )
+    throw new Error("invalidServer");
+  return { output: { purchase_orders: orders } };
 }

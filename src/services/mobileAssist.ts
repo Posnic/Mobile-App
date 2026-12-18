@@ -42,7 +42,8 @@ import { reportFields, checkReportReply } from "./assistReport";
 import {
   documentOrders,
   purchaseGroups,
-  savedPurchaseNumbers,
+  savedPurchase,
+  verifyPurchase,
 } from "./assistPurchase";
 import { Platform } from "react-native";
 import { ApiError, PosnicApi } from "./api";
@@ -918,7 +919,7 @@ export class MobileAssist {
     );
     if (!draft) return { quote };
     if (draft.damage && (!quote.damage_requested || !quote.can_mark_damaged))
-      throw new ApiError("assistIncompleteReview", 409);
+      throw new ApiError("assistUnverifiedDraft", 409);
     const selected = quote.available.map((line) =>
       String(draft.selection.find((s) => s.key === line.key)?.quantity ?? 0),
     );
@@ -942,7 +943,7 @@ export class MobileAssist {
         refund_turn: turn,
       }),
     ).data;
-    if (!damageMatches(selection ?? [],quote.items)) throw new ApiError("assistIncompleteReview", 409);
+    if (!damageMatches(selection ?? [],quote.items)) throw new ApiError("assistUnverifiedDraft", 409);
     return quote;
   }
   async refundStatus(input: RefundMarker) {
@@ -1259,10 +1260,15 @@ export class MobileAssist {
     ).data;
     if (reply.sale_review || reply.quotation_review || reply.intent === "sale_draft_action")
       this.checkedQuote(reply);
+    if (reply.purchase_review) this.checkedPurchase(reply);
     return reply;
   }
   private checkedQuote(reply: AssistTurn, recovery = false) {
-    return verifyQuotation(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+    try {
+      return verifyQuotation(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+    } catch {
+      throw new ApiError("assistUnverifiedDraft", 409);
+    }
   }
   async recoverQuotation(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
     const review = this.checkedQuote(turn.parse(reply), true);
@@ -1312,38 +1318,16 @@ export class MobileAssist {
     );
     z.object({ data: z.object({ cancelled: z.literal(true) }) }).parse(data);
   }
-  async recoverPurchase(reply: AssistTurn) {
-    const action = id.parse(reply.purchase_action_id);
-    const { data } = z
-      .object({
-        data: z.object({
-          id,
-          type: z.literal("purchase_order"),
-          status: z.literal("completed"),
-          expected: z.number().int().positive(),
-          remaining: z.literal(0),
-          saved: z.array(
-            z.object({
-              id,
-              step: z.number().int().nonnegative(),
-              po_id: z.string().min(1),
-            }),
-          ),
-        }),
-      })
-      .parse(await this.request("/actions/" + action));
-    if (
-      data.id !== action ||
-      data.expected !== reply.purchase_groups?.length ||
-      data.expected !== reply.purchase_order_count ||
-      !savedPurchaseNumbers(data.expected, data.saved) ||
-      new Set(data.saved.map((row) => row.id)).size !== data.expected ||
-      data.saved.some((row, i) => row.step !== i)
-    )
-      throw new ApiError("inventoryUncertain");
-    return { output: { purchase_orders: data.saved } } as Awaited<
-      ReturnType<MobileAssist["confirm"]>
-    >;
+  private checkedPurchase(reply: AssistTurn, recovery = false) {
+    try {
+      return verifyPurchase(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+    } catch {
+      throw new ApiError("assistUnverifiedDraft", 409);
+    }
+  }
+  async recoverPurchase(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
+    const action = this.checkedPurchase(turn.parse(reply), true);
+    return savedPurchase(await this.request("/actions/" + action), action, reply.purchase_order_count!, true);
   }
   async cancelProposal(reply: AssistTurn) {
     const checked = turn.parse(reply);
@@ -1387,16 +1371,7 @@ export class MobileAssist {
     )
       throw new ApiError("invalidServer");
     if (checked.purchase_review) {
-      if (
-        !checked.purchase_groups ||
-        checked.purchase_groups.length !== checked.purchase_order_count ||
-        checked.cash_review ||
-        checked.proposal ||
-        checked.sale_review ||
-        checked.setting_review ||
-        checked.kitchen_review
-      )
-        throw new ApiError("invalidServer");
+      this.checkedPurchase(checked);
       path = "/actions/confirm";
       body = { token: checked.purchase_review };
     } else if (checked.cash_review) {
@@ -1463,7 +1438,9 @@ export class MobileAssist {
       })
       .parse(checked.sale_review
         ? { data: savedQuotation(response, checked.quotation_draft_id!) }
-        : response).data;
+        : checked.purchase_review
+          ? { data: savedPurchase(response, checked.purchase_action_id!, checked.purchase_order_count!) }
+          : response).data;
     if (
       (checked.catalog_kind === "restore" || checked.catalog_kind === "archive") &&
       (saved.confirmed_review !== checked.proposal ||
@@ -1476,14 +1453,6 @@ export class MobileAssist {
     if (checked.catalog_kind === "bundle" && !verifiedBundle(checked, saved))
       throw new ApiError("invalidServer");
     if (checked.catalog_kind === "merge_items" && !verifiedMerge(checked, saved))
-      throw new ApiError("invalidServer");
-    if (
-      checked.purchase_review &&
-      !savedPurchaseNumbers(
-        checked.purchase_order_count!,
-        saved.output?.purchase_orders,
-      )
-    )
       throw new ApiError("invalidServer");
     if (
       checked.proposal &&
@@ -1648,6 +1617,10 @@ export class MobileAssist {
       const orders = documentOrders(
         z.object({ orders: z.unknown() }).parse(result.payload).orders,
       );
+      this.checkedPurchase({
+        answer: "", purchase_action_id: result.id, purchase_review: result.token,
+        purchase_groups: orders, purchase_order_count: orders.length,
+      });
       return {
         token: result.token,
         purchaseGroups: orders,

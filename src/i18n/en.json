@@ -581,5 +581,6 @@
   "assistSplitMinimum": "Enter positive amounts for at least two payment methods.",
   "assistSplitEven": "Split evenly",
   "assistSplitFill": "Allocate the remaining amount",
-  "assistSplitPositive": "Enter an amount above zero or leave this field blank."
+  "assistSplitPositive": "Enter an amount above zero or leave this field blank.",
+  "assistUnverifiedDraft": "Could not verify this draft. Request a new review before saving."
 }

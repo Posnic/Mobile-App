@@ -361,70 +361,73 @@ for (const edition of [
               lines_text:
                 type === "purchase_order" ? "2 x 0007 @ 45" : "2 x 0007",
             });
-            if (type === "sale_draft") {
-              const expires = Date.now() + 600000;
-              const payload = {
-                customer_name: "Walk-in",
-                lines: [
-                  {
-                    item_id: sale,
-                    qty: 2,
-                    item_name: "Cola",
-                    unit_price: 70,
-                    tax_type: "inclusive",
-                    tax_value: 0,
-                  },
-                ],
-                total: 140,
-                tax_total: 0,
-              };
-              const body = {
-                type,
-                payload,
-                expires,
-                branch_id: trainingShop.branchId,
-                user_id: trainingShop.staffId,
-              };
-              data = {
-                data: {
-                  id: sale,
-                  type,
-                  payload,
-                  expires_at: new Date(expires).toISOString(),
-                  token:
-                    Buffer.from(JSON.stringify(body)).toString("base64url") +
-                    "." +
-                    "a".repeat(43),
-                },
-              };
-            } else {
-              data = {
-                data: {
-                  token: type,
-                  payload: {
+            const expires = Date.now() + 600000;
+            const payloadBody =
+              type === "sale_draft"
+                ? {
+                    customer_name: "Walk-in",
+                    lines: [
+                      {
+                        item_id: sale,
+                        qty: 2,
+                        item_name: "Cola",
+                        unit_price: 70,
+                        tax_type: "inclusive",
+                        tax_value: 0,
+                      },
+                    ],
+                    total: 140,
+                    tax_total: 0,
+                  }
+                : {
                     orders: [
                       {
                         supplier_name: "City Drinks",
                         items: [
                           { item_name: "Cola", qty_ordered: 2, unit_cost: 45 },
                         ],
+                        order_total_cents: 9000,
+                        line_totals_cents: [9000],
                       },
                     ],
-                  },
-                },
-              };
-            }
+                  };
+            const body = {
+              type,
+              draft_id: sale,
+              payload: payloadBody,
+              expires,
+              branch_id: trainingShop.branchId,
+              user_id: trainingShop.staffId,
+            };
+            data = {
+              data: {
+                id: sale,
+                type,
+                payload: payloadBody,
+                expires_at: new Date(expires).toISOString(),
+                token:
+                  Buffer.from(JSON.stringify(body)).toString("base64url") +
+                  "." +
+                  "a".repeat(43),
+              },
+            };
           } else if (path.endsWith("/actions/confirm")) {
-            const quote = req.postDataJSON().token !== "purchase_order";
+            const quote =
+              JSON.parse(
+                Buffer.from(
+                  req.postDataJSON().token.split(".")[0],
+                  "base64url",
+                ).toString(),
+              ).type === "sale_draft";
             savedDrafts.push(quote ? "sale_draft" : "purchase_order");
             data = {
               data: {
-                ...(quote
-                  ? { id: sale, type: "sale_draft", status: "completed" }
-                  : {}),
+                id: sale,
+                type: quote ? "sale_draft" : "purchase_order",
+                status: "completed",
                 output: quote
                   ? { quotation: { id: sale, quote_id: "Q-104" } }
-                  : { purchase_orders: [{ po_id: "PO-115" }] },
+                  : { purchase_orders: [{ id: sale, po_id: "PO-115" }] },
               },
             };
           } else if (path.endsWith("/cash-sales/preview")) {

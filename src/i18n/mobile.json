@@ -546,7 +546,8 @@
     "assistSplitMinimum": "குறைந்தது இரண்டு கட்டண முறைகளுக்கு நேர்மறையான தொகைகளை உள்ளிடவும்.",
     "assistSplitEven": "சமமாக பிரிக்கவும்",
     "assistSplitFill": "மீதமுள்ள தொகையை ஒதுக்கவும்",
-    "assistSplitPositive": "பூச்சியத்திற்கு மேலான தொகையை உள்ளிடவும் அல்லது இந்த புலத்தை காலியாக விடுங்கள்."
+    "assistSplitPositive": "பூச்சியத்திற்கு மேலான தொகையை உள்ளிடவும் அல்லது இந்த புலத்தை காலியாக விடுங்கள்.",
+    "assistUnverifiedDraft": "இந்த வரைவை சரிபார்க்க முடியவில்லை. சேமிப்பதற்கு முன் புதிய மதிப்பாய்வைக் கோருங்கள்."
   },
   "hi": {
     "assistSplit": "भुगतान बाँटें",
@@ -1093,7 +1094,8 @@
     "assistSplitMinimum": "कम से कम दो भुगतान विधियों के लिए सकारात्मक राशि दर्ज करें।",
     "assistSplitEven": "समान रूप से विभाजित करें",
     "assistSplitFill": "शेष राशि आवंटित करें",
-    "assistSplitPositive": "शून्य से ऊपर की राशि दर्ज करें या इस फ़ील्ड को खाली छोड़ दें।"
+    "assistSplitPositive": "शून्य से ऊपर की राशि दर्ज करें या इस फ़ील्ड को खाली छोड़ दें।",
+    "assistUnverifiedDraft": "इस ड्राफ़्ट की पुष्टि नहीं हो सकी। सहेजने से पहले दोबारा समीक्षा का अनुरोध करें।"
   },
   "ml": {
     "assistSplit": "പേയ്മെന്റ് വിഭജിക്കുക",
@@ -1640,7 +1642,8 @@
     "assistSplitMinimum": "കുറഞ്ഞത് രണ്ട് പേയ്മെന്റ് രീതികൾക്കായി പോസിറ്റീവ് തുകകൾ നൽകുക.",
     "assistSplitEven": "തുല്യമായി വിഭജിക്കുക",
     "assistSplitFill": "ബാക്കി തുക അനുവദിക്കുക",
-    "assistSplitPositive": "പൂജ്യത്തിന് മുകളിലുള്ള ഒരു തുക നൽകുക അല്ലെങ്കിൽ ഈ ഫീൽഡ് ശൂന്യമായി വിടുക."
+    "assistSplitPositive": "പൂജ്യത്തിന് മുകളിലുള്ള ഒരു തുക നൽകുക അല്ലെങ്കിൽ ഈ ഫീൽഡ് ശൂന്യമായി വിടുക.",
+    "assistUnverifiedDraft": "ഈ ഡ്രാഫ്റ്റ് പരിശോധിക്കാനായില്ല. സംരക്ഷിക്കുന്നതിന് മുമ്പ് ഒരു പുതിയ അവലോകനം അഭ്യർത്ഥിക്കുക."
   },
   "kn": {
     "assistSplit": "ಪಾವತಿ ವಿಭಜಿಸಿ",
@@ -2187,7 +2190,8 @@
     "assistSplitMinimum": "ಕನಿಷ್ಠ ಎರಡು ಪಾವತಿ ವಿಧಾನಗಳಿಗೆ ಧನಾತ್ಮಕ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ.",
     "assistSplitEven": "ಸಮವಾಗಿ ವಿಭಜಿಸಿ",
     "assistSplitFill": "ಉಳಿದ ಮೊತ್ತವನ್ನು ನಿಯೋಜಿಸಿ",
-    "assistSplitPositive": "ಶೂನ್ಯಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಈ ಕ್ಷೇತ್ರವನ್ನು ಖಾಲಿ ಬಿಡಿ."
+    "assistSplitPositive": "ಶೂನ್ಯಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಈ ಕ್ಷೇತ್ರವನ್ನು ಖಾಲಿ ಬಿಡಿ.",
+    "assistUnverifiedDraft": "ಈ ಕರಡನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಉಳಿಸುವ ಮೊದಲು ಹೊಸ ವಿಮರ್ಶೆಯನ್ನು ವಿನಂತಿಸಿ."
   },
   "te": {
     "assistSplit": "చెల్లింపును విభజించండి",
@@ -2734,7 +2738,8 @@
     "assistSplitMinimum": "కనీసం రెండు చెల్లింపు పద్ధతుల కోసం సానుకూల మొత్తాలను నమోదు చేయండి.",
     "assistSplitEven": "సమానంగా విభజించండి",
     "assistSplitFill": "మిగిలిన మొత్తాన్ని కేటాయించండి",
-    "assistSplitPositive": "సున్నా పైన ఉన్న మొత్తాన్ని నమోదు చేయండి లేదా ఈ ఫీల్డ్ను ఖాళీగా ఉంచండి."
+    "assistSplitPositive": "సున్నా పైన ఉన్న మొత్తాన్ని నమోదు చేయండి లేదా ఈ ఫీల్డ్ను ఖాళీగా ఉంచండి.",
+    "assistUnverifiedDraft": "ఈ ముసాయిదాను ధృవీకరించలేకపోయాం. సేవ్ చేయడానికి ముందు మళ్లీ సమీక్షించమని కోరండి."
   },
   "si": {
     "assistSplit": "ගෙවීම බෙදන්න",
@@ -3281,7 +3286,8 @@
     "assistSplitMinimum": "අවම වශයෙන් ගෙවීම් ක්රම දෙකක් සඳහා ධනාත්මක මුදල ඇතුළත් කරන්න.",
     "assistSplitEven": "ඒකාකාරව බෙදන්න",
     "assistSplitFill": "ඉතිරි මුදල වෙන් කරන්න",
-    "assistSplitPositive": "ශුන්යයට වඩා වැඩි මුදලක් ඇතුළත් කරන්න හෝ මෙම ක්ෂේත්රය හිස් තබන්න."
+    "assistSplitPositive": "ශුන්යයට වඩා වැඩි මුදලක් ඇතුළත් කරන්න හෝ මෙම ක්ෂේත්රය හිස් තබන්න.",
+    "assistUnverifiedDraft": "මෙම කෙටුම්පත තහවුරු කළ නොහැකි විය. සුරැකීමට පෙර නැවත සමාලෝචනයක් ඉල්ලන්න."
   },
   "ne": {
     "assistSplit": "भुक्तानी विभाजन",
@@ -3828,7 +3834,8 @@
     "assistSplitMinimum": "कम्तीमा दुई भुक्तानी विधिका लागि शून्यभन्दा बढी रकम प्रविष्ट गर्नुहोस्।",
     "assistSplitEven": "बराबर बाँड्नुहोस्",
     "assistSplitFill": "बाँकी रकम बाँड्नुहोस्",
-    "assistSplitPositive": "शून्यभन्दा बढी रकम प्रविष्ट गर्नुहोस् वा यो ठाउँ खाली छोड्नुहोस्।"
+    "assistSplitPositive": "शून्यभन्दा बढी रकम प्रविष्ट गर्नुहोस् वा यो ठाउँ खाली छोड्नुहोस्।",
+    "assistUnverifiedDraft": "यो मस्यौदा पुष्टि गर्न सकिएन। सुरक्षित गर्नुअघि फेरि समीक्षा अनुरोध गर्नुहोस्।"
   },
   "ar": {
     "assistSplit": "تقسيم الدفع",
@@ -4376,7 +4383,8 @@
     "assistSplitMinimum": "أدخل مبالغ إيجابية لطريقتين للدفع على الأقل.",
     "assistSplitEven": "تقسيم المبلغ بالتساوي",
     "assistSplitFill": "قم بتخصيص المبلغ المتبقي",
-    "assistSplitPositive": "أدخل مبلغًا أعلى من الصفر أو اترك هذا الحقل فارغًا."
+    "assistSplitPositive": "أدخل مبلغًا أعلى من الصفر أو اترك هذا الحقل فارغًا.",
+    "assistUnverifiedDraft": "تعذر التحقق من هذه المسودة. اطلب مراجعة جديدة قبل الحفظ."
   },
   "fr": {
     "assistSplit": "Fractionner le paiement",
@@ -4923,7 +4931,8 @@
     "assistSplitMinimum": "Entrez des montants positifs pour au moins deux modes de paiement.",
     "assistSplitEven": "Répartir uniformément",
     "assistSplitFill": "Allouez le montant restant",
-    "assistSplitPositive": "Entrez un montant supérieur à zéro ou laissez ce champ vide."
+    "assistSplitPositive": "Entrez un montant supérieur à zéro ou laissez ce champ vide.",
+    "assistUnverifiedDraft": "Impossible de vérifier ce brouillon. Demandez une nouvelle vérification avant d’enregistrer."
   },
   "es": {
     "assistSplit": "Dividir pago",
@@ -5470,7 +5479,8 @@
     "assistSplitMinimum": "Introduce importes positivos para al menos dos métodos de pago.",
     "assistSplitEven": "Dividir uniformemente",
     "assistSplitFill": "Asigne la cantidad restante",
-    "assistSplitPositive": "Introduce un importe superior a cero o deja este campo en blanco."
+    "assistSplitPositive": "Introduce un importe superior a cero o deja este campo en blanco.",
+    "assistUnverifiedDraft": "No se pudo verificar este borrador. Solicita una nueva revisión antes de guardar."
   },
   "pt": {
     "assistSplit": "Dividir pagamento",
@@ -6017,7 +6027,8 @@
     "assistSplitMinimum": "Insira valores positivos para pelo menos duas formas de pagamento.",
     "assistSplitEven": "Dividir uniformemente",
     "assistSplitFill": "Aloque o valor restante",
-    "assistSplitPositive": "Insira um valor acima de zero ou deixe esse campo em branco."
+    "assistSplitPositive": "Insira um valor acima de zero ou deixe esse campo em branco.",
+    "assistUnverifiedDraft": "Não foi possível verificar este rascunho. Solicite uma nova revisão antes de salvar."
   },
   "id": {
     "assistSplit": "Bagi pembayaran",
@@ -6564,7 +6575,8 @@
     "assistSplitMinimum": "Masukkan jumlah positif untuk setidaknya dua metode pembayaran.",
     "assistSplitEven": "Pisahkan secara merata",
     "assistSplitFill": "Alokasikan jumlah yang tersisa",
-    "assistSplitPositive": "Masukkan jumlah di atas nol atau biarkan bidang ini kosong."
+    "assistSplitPositive": "Masukkan jumlah di atas nol atau biarkan bidang ini kosong.",
+    "assistUnverifiedDraft": "Draf ini tidak dapat diverifikasi. Minta peninjauan ulang sebelum menyimpan."
   },
   "th": {
     "assistSplit": "แบ่งชำระ",
@@ -7111,7 +7123,8 @@
     "assistSplitMinimum": "ป้อนจำนวนเงินบวกสำหรับวิธีการชำระเงินอย่างน้อยสองวิธี",
     "assistSplitEven": "แบ่งอย่างสม่ำเสมอ",
     "assistSplitFill": "จัดสรรจำนวนเงินที่เหลือ",
-    "assistSplitPositive": "ป้อนจำนวนสูงกว่าศูนย์หรือปล่อยให้ฟิลด์นี้ว่างเปล่า"
+    "assistSplitPositive": "ป้อนจำนวนสูงกว่าศูนย์หรือปล่อยให้ฟิลด์นี้ว่างเปล่า",
+    "assistUnverifiedDraft": "ไม่สามารถตรวจสอบฉบับร่างนี้ได้ โปรดขอให้ตรวจสอบอีกครั้งก่อนบันทึก"
   },
   "de": {
     "assistSplit": "Zahlung aufteilen",
@@ -7658,7 +7671,8 @@
     "assistSplitMinimum": "Geben Sie positive Beträge für mindestens zwei Zahlungsmethoden ein.",
     "assistSplitEven": "Gleichmäßig aufteilen",
     "assistSplitFill": "Ordnen Sie den verbleibenden Betrag zu",
-    "assistSplitPositive": "Geben Sie einen Betrag über Null ein oder lassen Sie dieses Feld leer."
+    "assistSplitPositive": "Geben Sie einen Betrag über Null ein oder lassen Sie dieses Feld leer.",
+    "assistUnverifiedDraft": "Dieser Entwurf konnte nicht verifiziert werden. Fordern Sie vor dem Speichern eine erneute Prüfung an."
   },
   "sw": {
     "assistSplit": "Gawa malipo",
@@ -8205,7 +8219,8 @@
     "assistSplitMinimum": "Ingiza kiasi chanya kwa angalau njia mbili za malipo.",
     "assistSplitEven": "Gawa kiasi sawa",
     "assistSplitFill": "Tenga kiasi kilichobaki",
-    "assistSplitPositive": "Ingiza kiasi juu ya sifuri au acha uwanja huu tupu."
+    "assistSplitPositive": "Ingiza kiasi juu ya sifuri au acha uwanja huu tupu.",
+    "assistUnverifiedDraft": "Rasimu hii haikuweza kuthibitishwa. Omba ukaguzi mpya kabla ya kuhifadhi."
   },
   "nl": {
     "assistSplit": "Betaling splitsen",
@@ -8752,7 +8767,8 @@
     "assistSplitMinimum": "Voer positieve bedragen in voor minstens twee betaalmethoden.",
     "assistSplitEven": "Gelijkmatig verdelen",
     "assistSplitFill": "Wijs het resterende bedrag toe",
-    "assistSplitPositive": "Voer een bedrag boven nul in of laat dit veld leeg."
+    "assistSplitPositive": "Voer een bedrag boven nul in of laat dit veld leeg.",
+    "assistUnverifiedDraft": "Dit concept kon niet worden geverifieerd. Vraag voor het opslaan een nieuwe controle aan."
   },
   "it": {
     "assistSplit": "Dividi pagamento",
@@ -9299,6 +9315,7 @@
     "assistSplitMinimum": "Inserisci importi positivi per almeno due metodi di pagamento.",
     "assistSplitEven": "Dividi in modo uniforme",
     "assistSplitFill": "Assegna l'importo residuo",
-    "assistSplitPositive": "Inserisci un importo superiore a zero o lascia vuoto questo campo."
+    "assistSplitPositive": "Inserisci un importo superiore a zero o lascia vuoto questo campo.",
+    "assistUnverifiedDraft": "Impossibile verificare questa bozza. Richiedi una nuova verifica prima di salvare."
   }
 }

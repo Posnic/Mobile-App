@@ -1,3 +1,4 @@
+import { draftEnvelope } from "./assistDraft";
 import { z } from "zod";
 
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
@@ -34,34 +35,6 @@ export const quotationReview = z.object({
 type Review = z.infer<typeof quotationReview>;
 function invalid(): never {
   throw new Error("invalidServer");
-}
-
-// The server authenticates the signature. Compare the preview with the exact
-// content being submitted, including optional fields, on both native and web.
-function envelope(token: string) {
-  if (!/^[\w-]+\.[\w-]{43}$/.test(token) || token.length > 16384) invalid();
-  const alphabet =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-  let bits = 0,
-    value = 0,
-    encoded = "";
-  for (const char of token.split(".")[0]!) {
-    value = (value << 6) | alphabet.indexOf(char);
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      encoded += "%" + ((value >>> bits) & 255).toString(16).padStart(2, "0");
-    }
-  }
-  return z
-    .object({
-      branch_id: text,
-      user_id: text,
-      type: z.literal("sale_draft"),
-      payload,
-      expires: z.number().int(),
-    })
-    .parse(JSON.parse(decodeURIComponent(encoded)));
 }
 
 export function quotationLines(quote: Review["payload"]) {
@@ -126,12 +99,17 @@ export function verifyQuotation(
     )
   )
     invalid();
-  const draft = envelope(reply.sale_review);
+  const draft = draftEnvelope(
+    reply.sale_review,
+    "sale_draft",
+    review.id,
+    matches,
+    recovery,
+  );
   if (
-    !matches(draft.branch_id, draft.user_id) ||
     Date.parse(review.expires_at) !== draft.expires ||
-    (!recovery && draft.expires <= Date.now()) ||
-    JSON.stringify(review.payload) !== JSON.stringify(draft.payload)
+    JSON.stringify(review.payload) !==
+      JSON.stringify(payload.parse(draft.payload))
   )
     invalid();
   quotationLines(review.payload);
