@@ -44,6 +44,21 @@ export function ModelPicker({
   const [draft, setDraft] = useState<ModelChoice>();
   const [query, setQuery] = useState("");
   const current = rows.find((r) => r.id === choice.id);
+  const trigger = React.useRef<View>(null);
+  const open = !!draft && !!current;
+  React.useLayoutEffect(() => {
+    if (!open || Platform.OS !== "web") return;
+    // React Native Web portals the picker into a separate body child.
+    // Its focus trap alone leaves the underlying shop in the accessibility tree.
+    const button = trigger.current as unknown as HTMLElement | null;
+    const shop = button?.closest("body > *");
+    if (!(shop instanceof HTMLElement) || shop.inert) return;
+    shop.inert = true;
+    return () => {
+      shop.inert = false;
+      if (button?.isConnected) button.focus({ preventScroll: true });
+    };
+  }, [open]);
   if (!current) return null;
   const account = (r: ChatModel) =>
     r.account === "shop" ? t("assistShopAccount") : "Posnic";
@@ -132,6 +147,7 @@ export function ModelPicker({
   return (
     <>
       <Pressable
+        ref={trigger}
         testID="assist-model"
         accessibilityRole="button"
         accessibilityLabel={t("assistModel") + " · " + caption}
@@ -161,6 +177,7 @@ export function ModelPicker({
       {!!draft && (
         <Modal
           visible
+          accessibilityLabel={t("assistModel")}
           transparent
           animationType={Platform.OS === "web" ? "none" : "fade"}
           onRequestClose={close}
@@ -226,6 +243,7 @@ export function ModelPicker({
                   testID="assist-model-search"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoFocus
                   accessibilityLabel={t("assistModelSearch")}
                   placeholder={t("assistModelSearch")}
                   placeholderTextColor={p.muted}
