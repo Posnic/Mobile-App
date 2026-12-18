@@ -90,7 +90,14 @@ export function Connections({
     null,
   );
   const apply: Props["apply"] = async (...args) => {
-    const [data, , signal, grant, , proof] = args;
+    const [data, , signal, grant, approved, proof] = args;
+    const cloudBranch =
+      !!approved &&
+      approved === data.shop.branchId &&
+      approved !== shop.branchId &&
+      data.shop.baseUrl === shop.baseUrl &&
+      !!shop.baseUrl?.startsWith("https://") &&
+      grant?.baseUrl === shop.baseUrl;
     if (
       !travelIntent &&
       // A manually entered server claiming the same identifiers is insufficient.
@@ -99,8 +106,9 @@ export function Connections({
         saved.includes(data.shop.baseUrl!)) &&
       data.shop.id === shop.id &&
       data.shop.staffId === shop.staffId &&
-      data.shop.branchId === shop.branchId &&
-      data.shop.baseUrl !== shop.baseUrl &&
+      (cloudBranch ||
+        (data.shop.branchId === shop.branchId &&
+          data.shop.baseUrl !== shop.baseUrl)) &&
       (await repo.hasBaskets())
     ) {
       if (!signal.aborted && alive.current) setParking(args);
@@ -307,7 +315,9 @@ export function Connections({
   async function resume(v: Visit, signal: AbortSignal) {
     if (!sameOwner(v, shop)) throw Error("connectionWrongShop");
     if (travelIntent || v.branchId !== shop.branchId)
-      await repo.checkBranchSwitch();
+      await repo.checkBranchSwitch(
+        !travelIntent && !!v.cloud && v.server === shop.baseUrl,
+      );
     if (signal.aborted) return;
     const data = await new PosnicApi(v.server).resume(v, signal);
     if (signal.aborted || !alive.current) return;
@@ -469,7 +479,10 @@ export function Connections({
     if (!signal.aborted) setChoices(rows);
   }
   async function cloud(signal: AbortSignal, switching = false) {
-    if (switching && target !== shop.branchId) await repo.checkBranchSwitch();
+    if (switching && target !== shop.branchId)
+      await repo.checkBranchSwitch(
+        !!authorization && authorization.baseUrl === shop.baseUrl,
+      );
     if (switching && target) {
       const saved = visits.find(
         (v) =>
@@ -572,6 +585,11 @@ export function Connections({
           )}
         </Text>
         <Text style={text}>{t("keepBaskets")}</Text>
+        {data.shop.branchId !== shop.branchId && (
+          <Text style={text}>
+            {shop.branchName} → {data.shop.branchName}
+          </Text>
+        )}
         <Text style={{ color: c.muted }}>{new URL(shop.baseUrl!).host}</Text>
         {!!error && (
           <Text accessibilityRole="alert" style={text}>

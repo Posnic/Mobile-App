@@ -108,8 +108,8 @@ export class Repository {
     if (occupied && !park) throw Error("connectionCart");
     return { sales, prints, cart, held, occupied };
   }
-  async checkBranchSwitch() {
-    await this.serial(() => this.checkTransition());
+  async checkBranchSwitch(allowParking = false) {
+    await this.serial(() => this.checkTransition(allowParking));
   }
   async switchConnection(
     shop: Shop,
@@ -150,7 +150,12 @@ export class Repository {
         return;
       }
       const { sales, prints, cart, held, occupied } =
-        await this.checkTransition(parkBaskets && !branchChanged);
+        await this.checkTransition(
+          parkBaskets &&
+            (!branchChanged ||
+              (current.baseUrl === shop.baseUrl &&
+                shop.baseUrl.startsWith("https://"))),
+        );
       const changes: Change[] = [];
       // Catalogue grants and customer references belong to the issuing server.
       // Keep them with the original route, even within one branch.
