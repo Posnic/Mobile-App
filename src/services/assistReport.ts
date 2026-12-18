@@ -433,7 +433,11 @@ function validBalances(views: ReportView[], scope: unknown) {
       b.columns.length !== 4 ||
       b.layout !== "profitReconciliation" ||
       b.groupColumns?.join(",") !== "1,2" ||
-      ![2, 3].includes(a.rows.length) ||
+      ![2, 3, 4].includes(a.rows.length) ||
+      (a.rows.length === 4 &&
+        (b.rows[2]?.[0] !== "Damaged returns" ||
+          b.rows[3]?.[0] !== "Operating expenses" ||
+          b.rows[4]?.[0] !== "Net profit")) ||
       b.rows.length !== a.rows.length + 1 ||
       !a.stats ||
       a.stats.length < 3 ||
@@ -530,8 +534,13 @@ function reviewCharts(views: ReportView[], scope: unknown) {
     )
       return null;
     const components = ["Sales before tax", "Cost of goods"];
-    if (rows.has("Operating expenses")) components.push("Operating expenses");
-    const expected = ["Revenue", "Goods cost", "Operating expenses"];
+    const expected = ["Revenue", "Goods cost"];
+    for (const label of ["Damaged returns", "Operating expenses"]) {
+      if (rows.has(label)) {
+        components.push(label);
+        expected.push(label);
+      }
+    }
     const amounts: ReportView["rows"] = [];
     for (const [j, label] of [...components, "Net profit"].entries()) {
       const row = rows.get(label),

@@ -226,3 +226,66 @@ test("performance summaries reconcile table-first currencies with and without mi
   });
   rejected({ ...profit, presentations: [summary] });
 });
+
+test("profit comparisons and business summaries keep damaged returns separate from expenses", () => {
+  const impact = {
+    ...chart,
+    rows: [
+      ["Sales before tax", 1.005],
+      ["Cost of goods sold", -2.005],
+      ["Damaged returns", -0.125],
+      ["Operating expenses", 0.125],
+    ],
+  };
+  const detail = {
+    ...table,
+    rows: [
+      ["Sales before tax", 1, 2.005, 1.005],
+      ["Cost of goods sold", 0.5, 2.505, -2.005],
+      ["Damaged returns", 0, 0.125, -0.125],
+      ["Operating expenses", 0.125, 0, 0.125],
+      ["Net profit", 0.375, -0.625, -1],
+    ],
+  };
+  const drivers = {
+    ...impact,
+    waterfall: { ...chart.waterfall, start: 0.375, end: -0.625 },
+    stats: [
+      ["Previous", "0.375"],
+      ["Current", "-0.625"],
+      ["Change", "-1.000"],
+    ],
+  };
+  const pair = { ...profit, presentations: [drivers, detail] };
+  assert.deepEqual(checkReportReply(pair), pair);
+  const summary = {
+    ...table,
+    layout: "performanceReview",
+    groupColumns: undefined,
+    rows: [
+      ["Sales before tax", "1.000", "2.005", "+1.005"],
+      ["Cost of goods", "0.500", "2.505", "+2.005"],
+      ["Damaged returns", "0.000", "0.125", "+0.125"],
+      ["Operating expenses", "0.125", "0.000", "-0.125"],
+      ["Net profit", "0.375", "-0.625", "-1.000"],
+    ],
+    stats: [
+      ["Sales before tax", "2.005"],
+      ["Net profit", "-0.625"],
+    ],
+  };
+  const bridge = {
+    ...drivers,
+    stats: undefined,
+    rows: [["Revenue", 1.005], ["Goods cost", -2.005], ...impact.rows.slice(2)],
+  };
+  const review = checkReportReply({
+    ...profit,
+    presentations: [summary, bridge],
+  }) as any;
+  assert.equal(review.presentations[1].stats[1][1], "-0.625");
+  detail.rows[2]![3] = -0.124;
+  rejected(pair);
+  summary.rows[2]![2] = "0.124";
+  rejected({ ...profit, presentations: [summary, bridge] });
+});
