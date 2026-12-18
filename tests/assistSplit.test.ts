@@ -19,3 +19,27 @@ test("split tenders balance exactly at the outlet precision", () => {
   assert.ok(splitPreview({total: 92, currencyDigits: 0}, {Cash:"51", Card:"41"})?.parts);
   assert.ok(splitPreview({total: 1, currencyDigits: 4}, {Cash:"0.0001", Card:"0.9999"})?.parts);
 });
+
+test("split remainders use minor units and preserve local entries", () => {
+  const bill = { currencyDigits: 2, total: 90.02, currency: "INR" };
+  for (const [Cash, expected] of [["", ["30.01", "30.01", "30.00"]], ["20,25", ["34.89", "34.88"]]] as const) {
+    const fields = { Cash, Card: "", Upi: "" };
+    const preview = splitPreview(bill, fields)!;
+    assert.equal(preview.parts, undefined);
+    assert.deepEqual(preview.suggestion.map(p => p.amount), expected);
+    const filled = Object.fromEntries(preview.suggestion.map(p => [p.method, p.amount]));
+    assert.ok(splitPreview(bill, { ...fields, ...filled })?.parts);
+  }
+  for (const start of [0xde6, 0x1040, 0x17e0]) {
+    const Cash = String.fromCodePoint(start + 2, start);
+    assert.equal(tenderPreview(bill, Cash)?.amount, "20.00");
+    assert.deepEqual(splitPreview(bill, { Cash, Card: "30", Upi: "" })?.suggestion, [{method:"Upi", amount:"40.02"}]);
+  }
+  for (const Cash of ["0", "90.01", "91", "5,0.0", "1.999", "1e2"]) {
+    assert.ok(!splitPreview(bill, { Cash, Card: "", Upi: "" })?.suggestion.length);
+  }
+  assert.equal(splitPreview({ currencyDigits: 2, total: 90071992547409.9 }, {Cash:"0.01",Card:""})?.remaining, "90071992547409.89");
+  for (const currencyDigits of [-1, 1.5, 5, Infinity]) {
+    assert.equal(splitPreview({ ...bill, currencyDigits }, { Cash: "", Card: "" }), undefined);
+  }
+});

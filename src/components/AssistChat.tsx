@@ -3005,6 +3005,32 @@ export function AssistChat({
             <Text accessibilityLiveRegion="polite" style={{ color: split && !split.over ? p.ink : p.danger }}>
               {split ? t(split.over ? "assistReduceSplit" : "assistRemaining") + " · " + currency + " " + split.remaining : t("assistShareMismatch")}
             </Text>
+            {split && split.suggestion.length > 0 && (
+              <Pressable
+                testID="assist-split-allocate"
+                accessibilityRole="button"
+                disabled={locked}
+                accessibilityState={{ disabled: locked }}
+                onPress={() => {
+                  if (locked) return;
+                  const next = { ...fields };
+                  for (const { method, amount } of split.suggestion) next[method] = amount;
+                  update(i, { splitFields: next });
+                }}
+                style={({ pressed }) => ({
+                  minHeight: 46, borderWidth: 1, borderColor: p.accent, borderRadius: 10,
+                  padding: 10, gap: 4, backgroundColor: p.paper,
+                  opacity: locked ? 0.5 : pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ color: p.ink, fontWeight: "700" }}>
+                  {t("assistSplit")} · {t("assistRemaining")}
+                </Text>
+                <Text style={{ color: p.ink, fontVariant: ["tabular-nums"] }}>
+                  {split.suggestion.map(({ method, amount }) => paymentLabel(method) + " " + amount).join(" · ")}
+                </Text>
+              </Pressable>
+            )}
             <Pressable
               testID="assist-split-review"
               accessibilityRole="button"

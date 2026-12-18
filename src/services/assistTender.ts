@@ -1,4 +1,4 @@
-import { normalizeDigits } from "../domain/money";
+import { checkoutMoney } from "./assistMoney";
 
 type Summary = {
   customer_id?: string;
@@ -46,17 +46,7 @@ export function tenderPreview(summary: Summary | undefined, input?: string) {
   )
     return;
   const { currencyDigits: digits, total, currency } = summary;
-  function format(minor: number) {
-    const text = String(minor).padStart(digits + 1, "0");
-    return digits ? text.slice(0, -digits) + "." + text.slice(-digits) : text;
-  }
-  function parse(value: string) {
-    const text = normalizeDigits(value.trim()).replace(/[,\u066b]/g, ".");
-    const [whole, fraction = ""] = text.split(".");
-    if (!/^\d+(?:\.\d+)?$/.test(text) || fraction.length > digits) return;
-    const minor = Number(whole + fraction.padEnd(digits, "0"));
-    if (Number.isSafeInteger(minor)) return minor;
-  }
+  const { parse, format } = checkoutMoney(digits);
   const due = parse(String(total));
   const exact = due === undefined ? "—" : format(due);
   const raw = input ?? String(summary.proposed_cash ?? "");

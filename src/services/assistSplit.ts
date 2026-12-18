@@ -1,3 +1,4 @@
+import { checkoutMoney } from "./assistMoney";
 import { normalizeDigits } from "../domain/money";
 
 type Split = { currencyDigits: number; total: number };
@@ -7,29 +8,36 @@ export function splitPreview(
   bill: Split,
   fields: Record<string, string>,
 ) {
-  const digits = bill.currencyDigits;
-  const minor = (text: string) => {
-    if (!/^\d+(?:\.\d+)?$/.test(text)) return;
-    const [whole, decimal = ""] = text.split(".");
-    if (decimal.length > digits) return;
-    const n = Number(whole + decimal.padEnd(digits, "0"));
-    if (Number.isSafeInteger(n)) return n;
-  };
-  const total = minor(String(bill.total));
+  const { parse, format } = checkoutMoney(bill.currencyDigits);
+  const empty: string[] = [];
+  const total = parse(String(bill.total));
   if (!total) return;
   const parts: Parts = [];
   let left = total;
   for (const [method, input] of Object.entries(fields)) {
     const amount = normalizeDigits(input.trim()).replace(/[,\u066b]/g, ".");
-    if (!amount) continue;
-    const paid = minor(amount);
+    if (!amount) {
+      empty.push(method);
+      continue;
+    }
+    const paid = parse(amount);
     if (!paid || !Number.isSafeInteger(left - paid)) return;
     left -= paid;
     parts.push({ method, amount });
   }
+  // Distribute indivisible units in the displayed payment order.
+  const suggestion: Parts = [];
+  if (empty.length && left >= empty.length && parts.length + empty.length >= 2) {
+    const share = Math.floor(left / empty.length);
+    const extra = left % empty.length;
+    empty.forEach((method, index) => {
+      suggestion.push({ method, amount: format(share + (index < extra ? 1 : 0)) });
+    });
+  }
   return {
+    suggestion,
     over: left < 0,
-    remaining: (Math.abs(left) / 10 ** digits).toFixed(digits),
+    remaining: format(Math.abs(left)),
     parts: !left && parts.length >= 2 ? parts : undefined,
   };
 }
