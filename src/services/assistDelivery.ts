@@ -15,7 +15,14 @@ const line = z.object({
   item_id: id,
   name: z.string().min(1),
   sku: z.string(),
-  remaining: z.number().finite().positive(),
+  remaining: z
+    .number()
+    .finite()
+    .positive()
+    .refine((qty) => {
+      const units = Math.round(qty * 1000);
+      return Number.isSafeInteger(units) && units / 1000 === qty;
+    }),
 });
 export type DeliveryLine = z.infer<typeof line>;
 const purchase = z.object({ reference: z.string(), supplier: z.string() });
@@ -97,7 +104,10 @@ export function deliveryResult(
   return z
     .object({
       type: z.literal("success"),
-      data: z.object({ receiving_status: z.literal(expected) }),
+      data: z.object({
+        receiving_status: z.literal(expected),
+        verified: z.literal(true),
+      }),
     })
     .parse(response).data.receiving_status;
 }

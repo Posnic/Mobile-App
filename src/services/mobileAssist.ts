@@ -1157,11 +1157,7 @@ export class MobileAssist {
   async confirmDelivery(pending: DeliveryLine[], review: DeliveryPreview) {
     const body = { token: review.token };
     try {
-      return deliveryResult(
-        pending,
-        review,
-        await this.request("/deliveries/confirm", body),
-      );
+      await this.request("/deliveries/confirm", body);
     } catch (error) {
       // A timeout can happen after the stock movement settled. Never resend it.
       if (
@@ -1172,10 +1168,10 @@ export class MobileAssist {
         error.status !== 408
       )
         throw error;
-      const status = await this.request("/deliveries/status", body);
-      z.object({ data: z.object({ verified: z.literal(true) }) }).parse(status);
-      return deliveryResult(pending, review, status);
     }
+    // The write response alone cannot attest to the persisted stock movements.
+    const status = await this.request("/deliveries/status", body);
+    return deliveryResult(pending, review, status);
   }
   async ask(
     question: string,
