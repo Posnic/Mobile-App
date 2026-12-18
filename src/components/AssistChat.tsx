@@ -289,6 +289,7 @@ function PurchasePlanEditor({ plan, p, t, busy, review }: {
 }
 
 type Entry = {
+  draftCancelled?: boolean;
   savedFeedback?: SavedMessage["payload"]["feedback_state"];
   conversionState?: "uncertain" | "saved" | "cancelled" | "refused";
   conversionMessage?: string;
@@ -2678,6 +2679,45 @@ export function AssistChat({
   const [pendingDrafts, setPendingDrafts] = useState<string[]>([]);
   const checkingDraft = (reply: AssistTurn) =>
     pendingDrafts.includes(reply.quotation_draft_id ?? reply.purchase_action_id ?? "");
+  const [cancelling, setCancelling] = useState<ReadonlySet<string>>(new Set());
+  const cancellationPending = (reply: AssistTurn) =>
+    cancelling.has(reply.purchase_action_id ?? reply.quotation_draft_id ?? "");
+  function cancelDraftControl(reply: AssistTurn, index?: number) {
+    const action = reply.purchase_action_id ?? reply.quotation_draft_id;
+    if (!action || !(reply.purchase_review || reply.sale_review) || checkingDraft(reply)) return null;
+    const retry = cancellationPending(reply);
+    return (
+      <View style={{ gap: 8 }}>
+        {retry && !busy && (
+          <Text accessibilityRole="alert" style={{ color: p.ink }}>
+            {t("inventoryUncertain")}
+          </Text>
+        )}
+        <View style={{ ...row }}>
+          {checkoutControl("x", retry ? t("retry") + " · " + t("cancel") : t("cancel"), () =>
+            void run(async () => {
+              setCancelling(previous => new Set(previous).add(action));
+              try {
+                await api.cancelReview(reply);
+              } catch {
+                // Keep Save unavailable until the server verifies cancellation.
+                return;
+              }
+              if (!mounted.current) return;
+              const result = t("inventorycancelled");
+              if (index !== undefined) update(index, { result, draftCancelled: true });
+              else setFile(current => current?.documentReview === reply
+                ? {name: current.name, answer: result} : current);
+              setCancelling(previous => {
+                const next = new Set(previous);
+                next.delete(action);
+                return next;
+              });
+            }), busy || !canApplyChanges)}
+        </View>
+      </View>
+    );
+  }
   async function refreshSale(reply: AssistTurn, index?: number) {
     const preview = await api.reviseCart(reply, { refresh: true });
     if (!mounted.current) return;
@@ -5243,7 +5283,7 @@ export function AssistChat({
                       style={{ color: p.ink, fontSize: 16, fontWeight: "700" }}
                     >
                       {t(
-                        result ? "assistPurchaseSaved" : "assistPurchaseReview",
+                        entries[i]?.draftCancelled ? "assistOrderHistory" : result ? "assistPurchaseSaved" : "assistPurchaseReview",
                       )}
                     </Text>
                     {!!entries[i]?.budgetSummary && (
@@ -5377,7 +5417,7 @@ export function AssistChat({
                 )}
                 {reply.quotation_review && (
                   <View testID="quotation-review" style={{gap:8,padding:12,borderRadius:14,borderWidth:1,borderColor:p.muted}}>
-                    <Text style={{color:p.ink,fontSize:17,fontWeight:"700"}}>{t("assistQuoteReview")} · {reply.quotation_review.payload.customer_name}</Text>
+                    <Text style={{color:p.ink,fontSize:17,fontWeight:"700"}}>{!entries[i]?.draftCancelled && t("assistQuoteReview") + " · "}{reply.quotation_review.payload.customer_name}</Text>
                     {quotationLines(reply.quotation_review.payload).map(({item,tax,amount},index) => (
                       <View key={index} style={{gap:4}}>
                         <Text style={{color:p.ink,fontWeight:"600"}}>{item.item_name}</Text>
@@ -5778,7 +5818,15 @@ export function AssistChat({
                 )}
                 {reply.review_details &&
                 validCataloguePreview(reply) ? null : result ? (
-                  entries[i]?.settled && reply.receipt_summary ? (
+                  entries[i]?.draftCancelled ? (
+                    <View style={{ ...row, gap: 8, borderWidth: 1, borderColor: p.line,
+                      borderRadius: 10, padding: 12, backgroundColor: p.soft }}>
+                      <Feather name="x-circle" color={p.ink} size={18} />
+                      <Text accessibilityLiveRegion="polite" style={{ color: p.ink, fontWeight: "700", flexShrink: 1 }}>
+                        {t("inventorycancelled")}
+                      </Text>
+                    </View>
+                  ) : entries[i]?.settled && reply.receipt_summary ? (
                     <View
                       style={{
                         gap: 10,
@@ -5851,7 +5899,7 @@ export function AssistChat({
                     reply.setting_review) && (
                     <>
                     {progressPanel(reply)}
-                    <Pressable
+                    {!cancellationPending(reply) && <Pressable
                       testID={
                         reply.purchase_return_token ? "assist-return-confirm" : reply.purchase_review
                           ? "assist-purchase-save"
@@ -5965,7 +6013,9 @@ export function AssistChat({
                                     : "save",
                                 )}
                       </Text>
-                    </Pressable></>
+                    </Pressable>}
+                    {cancelDraftControl(reply, i)}
+                    </>
                   )
                 )}
                 {reply.cash_review && !result && (
@@ -6637,7 +6687,7 @@ export function AssistChat({
               {file.documentReview && (
                 <>
                 {progressPanel(file.documentReview)}
-                <Pressable
+                {!cancellationPending(file.documentReview) && <Pressable
                   accessibilityRole="button"
                   disabled={busy || access.mode === "read" || !access.cloud}
                   onPress={() =>
@@ -6689,7 +6739,9 @@ export function AssistChat({
                           : "save",
                     )}
                   </Text>
-                </Pressable></>
+                </Pressable>}
+                {cancelDraftControl(file.documentReview)}
+                </>
               )}
             </View>
           )}

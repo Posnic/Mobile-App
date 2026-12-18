@@ -20,6 +20,9 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     readFileSync(file("ready.json"), "utf8"),
   );
   expect(new URL(url).hostname).toBe("127.0.0.1");
+  const cancel = process.env.ASSIST_BUDGET_RECOVERY?.startsWith("cancel");
+  const retryCancel = process.env.ASSIST_BUDGET_RECOVERY === "cancel-retry";
+  const lostCancel = retryCancel || process.env.ASSIST_BUDGET_RECOVERY === "cancel-lost";
   const lost = process.env.ASSIST_BUDGET_RECOVERY === "lost";
   const restart = process.env.ASSIST_BUDGET_RECOVERY === "restart";
   const partial = restart || process.env.ASSIST_BUDGET_RECOVERY === "partial";
@@ -63,6 +66,14 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       requests.push(path.pathname + " " + response.status());
       if (stale && progress && !afterApproval)
         snapshot = (await response.json()).data;
+      if (lostCancel && path.pathname.endsWith("/cancel") && ++writes === 1 && response.ok()) {
+        requests.push("Simulated loss after cancellation");
+        return route.fulfill({ status: 504, json: {} });
+      }
+      if (retryCancel && progress && ++reads === 1) {
+        requests.push("Simulated status timeout");
+        return route.fulfill({ status: 504, json: {} });
+      }
       if (stale && path.pathname.endsWith("/actions/confirm") && snapshot) {
         afterApproval = true;
         writes++;
@@ -115,35 +126,68 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       ).toBeTruthy();
       await page.screenshot({ path: file(name + ".png") });
     };
-    const fit = page.getByTestId("assist-budget-fit");
-    const field = (index: number) => page.getByTestId("assist-budget-" + index);
-    await expect(field(0)).toHaveValue("5");
-    for (const [i, n] of ["0", "4", "5"].entries()) await field(i).fill(n);
-    const review = page.getByTestId("assist-budget-review");
-    await expect(review).toBeDisabled();
-    await fit.scrollIntoViewIfNeeded();
-    await screen("over");
-    await fit.click();
-    await expect(field(2)).toHaveValue("3");
-    await fit.click();
-    await expect(field(2)).toHaveValue("5");
-    await fit.click();
-    await expect(field(0)).toHaveValue("0");
-    await expect(field(1)).toHaveValue("4");
-    await expect(field(2)).toHaveValue("3");
-    await expect(review).toBeEnabled();
-    await screen("fit");
-    await review.click();
-    let approve = page.getByTestId("assist-purchase-save");
+    const quotation = process.env.ASSIST_MOBILE_QUOTE === "1";
     let output = page.getByTestId("assist-latest-turn");
-    await expect(approve).toBeVisible();
-    await approve.scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("assist-purchase-review")).toContainText(
-      "340.00 / 350.00",
-    );
+    let approve = quotation ? output.getByRole("button", { name: "Save", exact: true })
+      : page.getByTestId("assist-purchase-save");
+    if (quotation) {
+      await expect(page.getByTestId("quotation-review")).toContainText("90.00");
+      await expect(approve).toBeEnabled();
+      await approve.scrollIntoViewIfNeeded();
+    } else {
+      const fit = page.getByTestId("assist-budget-fit");
+      const field = (index: number) => page.getByTestId("assist-budget-" + index);
+      await expect(field(0)).toHaveValue("5");
+      for (const [i, n] of ["0", "4", "5"].entries()) await field(i).fill(n);
+      const review = page.getByTestId("assist-budget-review");
+      await expect(review).toBeDisabled();
+      await fit.scrollIntoViewIfNeeded();
+      await screen("over");
+      await fit.click();
+      await expect(field(2)).toHaveValue("3");
+      await fit.click();
+      await expect(field(2)).toHaveValue("5");
+      await fit.click();
+      await expect(field(0)).toHaveValue("0");
+      await expect(field(1)).toHaveValue("4");
+      await expect(field(2)).toHaveValue("3");
+      await expect(review).toBeEnabled();
+      await screen("fit");
+      await review.click();
+      await expect(approve).toBeVisible();
+      await approve.scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("assist-purchase-review")).toContainText(
+        "340.00 / 350.00",
+      );
+    }
     await screen("review");
     writeFileSync(file("preview"), "1");
     await expect.poll(() => existsSync(file("checked"))).toBeTruthy();
+    if (cancel) {
+      const cancelButton = output.getByRole("button", { name: "Cancel", exact: true });
+      await expect(cancelButton).toBeEnabled();
+      await cancelButton.scrollIntoViewIfNeeded();
+      expect((await cancelButton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await screen("decision");
+      await cancelButton.click();
+      if (retryCancel) {
+        const retry = output.getByRole("button", { name: /Retry.*Cancel/i });
+        await expect(retry).toBeEnabled();
+        await expect(approve).toHaveCount(0);
+        await retry.scrollIntoViewIfNeeded();
+        await screen("interrupted");
+        await retry.click();
+      }
+      await expect(output.getByText("Cancelled", {exact:true})).toBeVisible();
+      await expect(approve).toHaveCount(0);
+      await expect(cancelButton).toHaveCount(0);
+      await expect(output).not.toContainText(/saved|review purchase order|review quotation/i);
+      await output.getByText("Cancelled", {exact:true}).scrollIntoViewIfNeeded();
+      await screen("cancelled");
+      writeFileSync(file("result.json"), JSON.stringify({ question, requests, result: await output.innerText() }, null, 2));
+      writeFileSync(file("finish"), "1");
+      return;
+    }
     await approve.click();
     if (lost) {
       await expect(approve).toContainText(/refresh/i);

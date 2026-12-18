@@ -1516,6 +1516,36 @@ export class MobileAssist {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
   }
+  async cancelReview(reply: AssistTurn) {
+    const checked = turn.parse(reply);
+    const purchase = !!checked.purchase_review;
+    const action = purchase ? this.checkedPurchase(checked) : this.checkedQuote(checked).id;
+    const path = "/actions/" + action;
+    const identity = z.object({
+      id: z.literal(action),
+      type: z.literal(purchase ? "purchase_order" : "sale_draft"),
+      status: z.literal("cancelled"),
+    });
+    const token = purchase ? checked.purchase_review : checked.sale_review;
+    try {
+      const result = await this.request(path + "/cancel", { token });
+      z.object({data: identity.strict()}).parse(result);
+      return;
+    } catch (error) {
+      if (error instanceof ApiError && [401,403].includes(error.status)) throw error;
+    }
+    // A lost reply is not evidence of cancellation. Require every step
+    // to remain unsaved and the review to be permanently closed.
+    const count = purchase ? checked.purchase_order_count! : 1;
+    const result = await this.request(path);
+    z.object({data: identity.extend({
+      expected: z.literal(count),
+      remaining: z.literal(count),
+      saved: z.tuple([]),
+      resumable: z.literal(false),
+      reopenable: z.literal(false).optional(),
+    })}).parse(result);
+  }
   async purchaseHistory(branch:string, before?:string, unfinished=true) {
     const cursor=before ? "&before="+id.parse(before) : "";
     const result=await this.request("/actions?type=purchase_order&unfinished="+(unfinished?"1":"0")+cursor);
