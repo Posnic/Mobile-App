@@ -2686,34 +2686,36 @@ export function AssistChat({
     const action = reply.purchase_action_id ?? reply.quotation_draft_id;
     if (!action || !(reply.purchase_review || reply.sale_review) || checkingDraft(reply)) return null;
     const retry = cancellationPending(reply);
+    const decide = (checkOnly: boolean) => void run(async () => {
+      setCancelling(previous => new Set(previous).add(action));
+      try {
+        await api.cancelReview(reply, checkOnly);
+      } catch {
+        // Never restore Save while the outcome is unknown.
+        return;
+      }
+      if (!mounted.current) return;
+      const result = t("inventorycancelled");
+      if (index !== undefined) update(index, { result, draftCancelled: true });
+      else setFile(current => current?.documentReview === reply
+        ? {name: current.name, answer: result} : current);
+      setCancelling(previous => {
+        const next = new Set(previous);
+        next.delete(action);
+        return next;
+      });
+    });
     return (
       <View style={{ gap: 8 }}>
-        {retry && !busy && (
+        {retry && (
           <Text accessibilityRole="alert" style={{ color: p.ink }}>
             {t("inventoryUncertain")}
           </Text>
         )}
-        <View style={{ ...row }}>
-          {checkoutControl("x", retry ? t("retry") + " · " + t("cancel") : t("cancel"), () =>
-            void run(async () => {
-              setCancelling(previous => new Set(previous).add(action));
-              try {
-                await api.cancelReview(reply);
-              } catch {
-                // Keep Save unavailable until the server verifies cancellation.
-                return;
-              }
-              if (!mounted.current) return;
-              const result = t("inventorycancelled");
-              if (index !== undefined) update(index, { result, draftCancelled: true });
-              else setFile(current => current?.documentReview === reply
-                ? {name: current.name, answer: result} : current);
-              setCancelling(previous => {
-                const next = new Set(previous);
-                next.delete(action);
-                return next;
-              });
-            }), busy || !canApplyChanges)}
+        <View style={{ ...row, gap: 8, flexWrap: "wrap" }}>
+          {retry && checkoutControl("refresh-cw", t("refresh"), () => decide(true), busy || !access?.cloud)}
+          {checkoutControl("x", retry ? t("retry") + " · " + t("cancel") : t("cancel"),
+            () => decide(false), busy || !canApplyChanges)}
         </View>
       </View>
     );
@@ -3446,7 +3448,7 @@ export function AssistChat({
     );
   }
   const checkoutControl = (
-    icon: "clock" | "x" | "arrow-left" | "edit-2",
+    icon: "clock" | "x" | "arrow-left" | "edit-2" | "refresh-cw",
     label: string,
     onPress: () => void,
     disabled: boolean,

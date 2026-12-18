@@ -1516,23 +1516,25 @@ export class MobileAssist {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
   }
-  async cancelReview(reply: AssistTurn) {
+  async cancelReview(reply: AssistTurn, checkOnly = false) {
     const checked = turn.parse(reply);
     const purchase = !!checked.purchase_review;
-    const action = purchase ? this.checkedPurchase(checked) : this.checkedQuote(checked).id;
+    const action = purchase ? this.checkedPurchase(checked, checkOnly) : this.checkedQuote(checked, checkOnly).id;
     const path = "/actions/" + action;
     const identity = z.object({
       id: z.literal(action),
       type: z.literal(purchase ? "purchase_order" : "sale_draft"),
       status: z.literal("cancelled"),
     });
-    const token = purchase ? checked.purchase_review : checked.sale_review;
-    try {
-      const result = await this.request(path + "/cancel", { token });
-      z.object({data: identity.strict()}).parse(result);
-      return;
-    } catch (error) {
-      if (error instanceof ApiError && [401,403].includes(error.status)) throw error;
+    if (!checkOnly) {
+      const token = purchase ? checked.purchase_review : checked.sale_review;
+      try {
+        const result = await this.request(path + "/cancel", { token });
+        z.object({data: identity.strict()}).parse(result);
+        return;
+      } catch (error) {
+        if (error instanceof ApiError && [401,403].includes(error.status)) throw error;
+      }
     }
     // A lost reply is not evidence of cancellation. Require every step
     // to remain unsaved and the review to be permanently closed.

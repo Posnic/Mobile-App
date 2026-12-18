@@ -21,7 +21,8 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
   );
   expect(new URL(url).hostname).toBe("127.0.0.1");
   const cancel = process.env.ASSIST_BUDGET_RECOVERY?.startsWith("cancel");
-  const retryCancel = process.env.ASSIST_BUDGET_RECOVERY === "cancel-retry";
+  const checkOnly = process.env.ASSIST_BUDGET_RECOVERY === "cancel-refresh";
+  const retryCancel = checkOnly || process.env.ASSIST_BUDGET_RECOVERY === "cancel-retry";
   const lostCancel = retryCancel || process.env.ASSIST_BUDGET_RECOVERY === "cancel-lost";
   const lost = process.env.ASSIST_BUDGET_RECOVERY === "lost";
   const restart = process.env.ASSIST_BUDGET_RECOVERY === "restart";
@@ -174,9 +175,15 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
         const retry = output.getByRole("button", { name: /Retry.*Cancel/i });
         await expect(retry).toBeEnabled();
         await expect(approve).toHaveCount(0);
+        const refresh = output.getByRole("button", { name: "Refresh", exact: true });
+        await expect(refresh).toBeEnabled();
         await retry.scrollIntoViewIfNeeded();
         await screen("interrupted");
-        await retry.click();
+        await (checkOnly ? refresh : retry).click();
+        if (checkOnly) {
+          await expect.poll(() => reads).toBe(2);
+          expect(writes).toBe(1);
+        }
       }
       await expect(output.getByText("Cancelled", {exact:true})).toBeVisible();
       await expect(approve).toHaveCount(0);
