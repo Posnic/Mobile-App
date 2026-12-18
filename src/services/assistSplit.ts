@@ -4,6 +4,13 @@ import { normalizeDigits } from "../domain/money";
 type Split = { currencyDigits: number; total: number };
 export type Parts = { method: string; amount: string }[];
 
+export function splitInputError(value: string, digits: number) {
+  if (!value.trim()) return;
+  const minor = checkoutMoney(digits).parse(value);
+  if (minor === undefined) return "assistTenderPrecision";
+  if (!minor) return "assistSplitPositive";
+}
+
 export function splitPreview(
   bill: Split,
   fields: Record<string, string>,
@@ -36,6 +43,7 @@ export function splitPreview(
   }
   return {
     suggestion,
+    singleMethod: left === 0 && parts.length === 1,
     over: left < 0,
     remaining: format(Math.abs(left)),
     parts: !left && parts.length >= 2 ? parts : undefined,

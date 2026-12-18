@@ -576,5 +576,9 @@
   "assistHideCalculation": "Hide calculation",
   "assistDays": "days",
   "assistSkippedMonth": "Skipped month",
-  "assistLargestError": "Largest past error"
+  "assistLargestError": "Largest past error",
+  "assistSplitMinimum": "Enter positive amounts for at least two payment methods.",
+  "assistSplitEven": "Split evenly",
+  "assistSplitFill": "Allocate the remaining amount",
+  "assistSplitPositive": "Enter an amount above zero or leave this field blank."
 }

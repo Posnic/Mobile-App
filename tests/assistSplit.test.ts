@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { splitPreview, balancedAllocation } from "../src/services/assistSplit";
+import { splitInputError, splitPreview, balancedAllocation } from "../src/services/assistSplit";
 import { tenderPreview } from "../src/services/assistTender";
 
 test("split tenders balance exactly at the outlet precision", () => {
@@ -42,4 +42,17 @@ test("split remainders use minor units and preserve local entries", () => {
   for (const currencyDigits of [-1, 1.5, 5, Infinity]) {
     assert.equal(splitPreview({ ...bill, currencyDigits }, { Cash: "", Card: "" }), undefined);
   }
+});
+
+test("explain why a split cannot be reviewed without flagging unused methods", () => {
+  const bill = { currencyDigits: 2, total: 90.02 };
+  assert.equal(splitInputError(" ", 2), undefined);
+  assert.equal(splitInputError("0.00", 2), "assistSplitPositive");
+  assert.equal(splitInputError("90.021", 2), "assistTenderPrecision");
+  assert.equal(splitInputError("1.0", 0), "assistTenderPrecision");
+  assert.equal(splitInputError("0.0001", 4), undefined);
+  const single = splitPreview(bill, { Cash: "90.02", Card: "" });
+  assert.equal(single?.singleMethod, true);
+  assert.equal(single?.parts, undefined);
+  assert.equal(splitPreview(bill, { Cash: "90.01", Card: "0.01" })?.singleMethod, false);
 });

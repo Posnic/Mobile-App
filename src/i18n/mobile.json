@@ -541,7 +541,11 @@
     "assistHideCalculation": "கணக்கீட்டை மறை",
     "assistDays": "நாட்கள்",
     "assistSkippedMonth": "தவிர்க்கப்பட்ட மாதம்",
-    "assistLargestError": "முந்தைய மிகப்பெரிய பிழை"
+    "assistLargestError": "முந்தைய மிகப்பெரிய பிழை",
+    "assistSplitMinimum": "குறைந்தது இரண்டு கட்டண முறைகளுக்கு நேர்மறையான தொகைகளை உள்ளிடவும்.",
+    "assistSplitEven": "சமமாக பிரிக்கவும்",
+    "assistSplitFill": "மீதமுள்ள தொகையை ஒதுக்கவும்",
+    "assistSplitPositive": "பூச்சியத்திற்கு மேலான தொகையை உள்ளிடவும் அல்லது இந்த புலத்தை காலியாக விடுங்கள்."
   },
   "hi": {
     "assistSplit": "भुगतान बाँटें",
@@ -1083,7 +1087,11 @@
     "assistHideCalculation": "गणना छिपाएँ",
     "assistDays": "दिन",
     "assistSkippedMonth": "छोड़ा गया महीना",
-    "assistLargestError": "पिछली सबसे बड़ी त्रुटि"
+    "assistLargestError": "पिछली सबसे बड़ी त्रुटि",
+    "assistSplitMinimum": "कम से कम दो भुगतान विधियों के लिए सकारात्मक राशि दर्ज करें।",
+    "assistSplitEven": "समान रूप से विभाजित करें",
+    "assistSplitFill": "शेष राशि आवंटित करें",
+    "assistSplitPositive": "शून्य से ऊपर की राशि दर्ज करें या इस फ़ील्ड को खाली छोड़ दें।"
   },
   "ml": {
     "assistSplit": "പേയ്മെന്റ് വിഭജിക്കുക",
@@ -1625,7 +1633,11 @@
     "assistHideCalculation": "കണക്കുകൂട്ടൽ മറയ്ക്കുക",
     "assistDays": "ദിവസം",
     "assistSkippedMonth": "ഒഴിവാക്കിയ മാസം",
-    "assistLargestError": "മുൻകാലത്തെ ഏറ്റവും വലിയ പിശക്"
+    "assistLargestError": "മുൻകാലത്തെ ഏറ്റവും വലിയ പിശക്",
+    "assistSplitMinimum": "കുറഞ്ഞത് രണ്ട് പേയ്മെന്റ് രീതികൾക്കായി പോസിറ്റീവ് തുകകൾ നൽകുക.",
+    "assistSplitEven": "തുല്യമായി വിഭജിക്കുക",
+    "assistSplitFill": "ബാക്കി തുക അനുവദിക്കുക",
+    "assistSplitPositive": "പൂജ്യത്തിന് മുകളിലുള്ള ഒരു തുക നൽകുക അല്ലെങ്കിൽ ഈ ഫീൽഡ് ശൂന്യമായി വിടുക."
   },
   "kn": {
     "assistSplit": "ಪಾವತಿ ವಿಭಜಿಸಿ",
@@ -2167,7 +2179,11 @@
     "assistHideCalculation": "ಲೆಕ್ಕಾಚಾರ ಮರೆಮಾಡಿ",
     "assistDays": "ದಿನಗಳು",
     "assistSkippedMonth": "ಬಿಟ್ಟ ತಿಂಗಳು",
-    "assistLargestError": "ಹಿಂದಿನ ಅತಿ ದೊಡ್ಡ ದೋಷ"
+    "assistLargestError": "ಹಿಂದಿನ ಅತಿ ದೊಡ್ಡ ದೋಷ",
+    "assistSplitMinimum": "ಕನಿಷ್ಠ ಎರಡು ಪಾವತಿ ವಿಧಾನಗಳಿಗೆ ಧನಾತ್ಮಕ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ.",
+    "assistSplitEven": "ಸಮವಾಗಿ ವಿಭಜಿಸಿ",
+    "assistSplitFill": "ಉಳಿದ ಮೊತ್ತವನ್ನು ನಿಯೋಜಿಸಿ",
+    "assistSplitPositive": "ಶೂನ್ಯಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಈ ಕ್ಷೇತ್ರವನ್ನು ಖಾಲಿ ಬಿಡಿ."
   },
   "te": {
     "assistSplit": "చెల్లింపును విభజించండి",
@@ -2709,7 +2725,11 @@
     "assistHideCalculation": "గణన దాచు",
     "assistDays": "రోజులు",
     "assistSkippedMonth": "దాటవేసిన నెల",
-    "assistLargestError": "గతంలో అతిపెద్ద లోపం"
+    "assistLargestError": "గతంలో అతిపెద్ద లోపం",
+    "assistSplitMinimum": "కనీసం రెండు చెల్లింపు పద్ధతుల కోసం సానుకూల మొత్తాలను నమోదు చేయండి.",
+    "assistSplitEven": "సమానంగా విభజించండి",
+    "assistSplitFill": "మిగిలిన మొత్తాన్ని కేటాయించండి",
+    "assistSplitPositive": "సున్నా పైన ఉన్న మొత్తాన్ని నమోదు చేయండి లేదా ఈ ఫీల్డ్ను ఖాళీగా ఉంచండి."
   },
   "si": {
     "assistSplit": "ගෙවීම බෙදන්න",
@@ -3251,7 +3271,11 @@
     "assistHideCalculation": "ගණනය සඟවන්න",
     "assistDays": "දින",
     "assistSkippedMonth": "මඟ හැරිය මාසය",
-    "assistLargestError": "පෙර විශාලතම දෝෂය"
+    "assistLargestError": "පෙර විශාලතම දෝෂය",
+    "assistSplitMinimum": "අවම වශයෙන් ගෙවීම් ක්රම දෙකක් සඳහා ධනාත්මක මුදල ඇතුළත් කරන්න.",
+    "assistSplitEven": "ඒකාකාරව බෙදන්න",
+    "assistSplitFill": "ඉතිරි මුදල වෙන් කරන්න",
+    "assistSplitPositive": "ශුන්යයට වඩා වැඩි මුදලක් ඇතුළත් කරන්න හෝ මෙම ක්ෂේත්රය හිස් තබන්න."
   },
   "ne": {
     "assistSplit": "भुक्तानी विभाजन",
@@ -3793,7 +3817,11 @@
     "assistHideCalculation": "गणना लुकाउनुहोस्",
     "assistDays": "दिन",
     "assistSkippedMonth": "छोडिएको महिना",
-    "assistLargestError": "विगतको सबैभन्दा ठूलो त्रुटि"
+    "assistLargestError": "विगतको सबैभन्दा ठूलो त्रुटि",
+    "assistSplitMinimum": "कम्तीमा दुई भुक्तानी विधिका लागि शून्यभन्दा बढी रकम प्रविष्ट गर्नुहोस्।",
+    "assistSplitEven": "बराबर बाँड्नुहोस्",
+    "assistSplitFill": "बाँकी रकम बाँड्नुहोस्",
+    "assistSplitPositive": "शून्यभन्दा बढी रकम प्रविष्ट गर्नुहोस् वा यो ठाउँ खाली छोड्नुहोस्।"
   },
   "ar": {
     "assistSplit": "تقسيم الدفع",
@@ -4336,7 +4364,11 @@
     "assistHideCalculation": "إخفاء الحساب",
     "assistDays": "يومًا",
     "assistSkippedMonth": "الشهر المستبعد",
-    "assistLargestError": "أكبر خطأ سابق"
+    "assistLargestError": "أكبر خطأ سابق",
+    "assistSplitMinimum": "أدخل مبالغ إيجابية لطريقتين للدفع على الأقل.",
+    "assistSplitEven": "تقسيم المبلغ بالتساوي",
+    "assistSplitFill": "قم بتخصيص المبلغ المتبقي",
+    "assistSplitPositive": "أدخل مبلغًا أعلى من الصفر أو اترك هذا الحقل فارغًا."
   },
   "fr": {
     "assistSplit": "Fractionner le paiement",
@@ -4878,7 +4910,11 @@
     "assistHideCalculation": "Masquer le calcul",
     "assistDays": "jours",
     "assistSkippedMonth": "Mois exclu",
-    "assistLargestError": "Écart historique maximal"
+    "assistLargestError": "Écart historique maximal",
+    "assistSplitMinimum": "Entrez des montants positifs pour au moins deux modes de paiement.",
+    "assistSplitEven": "Répartir uniformément",
+    "assistSplitFill": "Allouez le montant restant",
+    "assistSplitPositive": "Entrez un montant supérieur à zéro ou laissez ce champ vide."
   },
   "es": {
     "assistSplit": "Dividir pago",
@@ -5420,7 +5456,11 @@
     "assistHideCalculation": "Ocultar cálculo",
     "assistDays": "días",
     "assistSkippedMonth": "Mes omitido",
-    "assistLargestError": "Mayor error histórico"
+    "assistLargestError": "Mayor error histórico",
+    "assistSplitMinimum": "Introduce importes positivos para al menos dos métodos de pago.",
+    "assistSplitEven": "Dividir uniformemente",
+    "assistSplitFill": "Asigne la cantidad restante",
+    "assistSplitPositive": "Introduce un importe superior a cero o deja este campo en blanco."
   },
   "pt": {
     "assistSplit": "Dividir pagamento",
@@ -5962,7 +6002,11 @@
     "assistHideCalculation": "Ocultar cálculo",
     "assistDays": "dias",
     "assistSkippedMonth": "Mês ignorado",
-    "assistLargestError": "Maior erro anterior"
+    "assistLargestError": "Maior erro anterior",
+    "assistSplitMinimum": "Insira valores positivos para pelo menos duas formas de pagamento.",
+    "assistSplitEven": "Dividir uniformemente",
+    "assistSplitFill": "Aloque o valor restante",
+    "assistSplitPositive": "Insira um valor acima de zero ou deixe esse campo em branco."
   },
   "id": {
     "assistSplit": "Bagi pembayaran",
@@ -6504,7 +6548,11 @@
     "assistHideCalculation": "Sembunyikan perhitungan",
     "assistDays": "hari",
     "assistSkippedMonth": "Bulan yang dilewati",
-    "assistLargestError": "Kesalahan historis terbesar"
+    "assistLargestError": "Kesalahan historis terbesar",
+    "assistSplitMinimum": "Masukkan jumlah positif untuk setidaknya dua metode pembayaran.",
+    "assistSplitEven": "Pisahkan secara merata",
+    "assistSplitFill": "Alokasikan jumlah yang tersisa",
+    "assistSplitPositive": "Masukkan jumlah di atas nol atau biarkan bidang ini kosong."
   },
   "th": {
     "assistSplit": "แบ่งชำระ",
@@ -7046,7 +7094,11 @@
     "assistHideCalculation": "ซ่อนการคำนวณ",
     "assistDays": "วัน",
     "assistSkippedMonth": "เดือนที่ข้าม",
-    "assistLargestError": "ข้อผิดพลาดสูงสุดในอดีต"
+    "assistLargestError": "ข้อผิดพลาดสูงสุดในอดีต",
+    "assistSplitMinimum": "ป้อนจำนวนเงินบวกสำหรับวิธีการชำระเงินอย่างน้อยสองวิธี",
+    "assistSplitEven": "แบ่งอย่างสม่ำเสมอ",
+    "assistSplitFill": "จัดสรรจำนวนเงินที่เหลือ",
+    "assistSplitPositive": "ป้อนจำนวนสูงกว่าศูนย์หรือปล่อยให้ฟิลด์นี้ว่างเปล่า"
   },
   "de": {
     "assistSplit": "Zahlung aufteilen",
@@ -7588,7 +7640,11 @@
     "assistHideCalculation": "Berechnung ausblenden",
     "assistDays": "Tage",
     "assistSkippedMonth": "Übersprungener Monat",
-    "assistLargestError": "Größte bisherige Abweichung"
+    "assistLargestError": "Größte bisherige Abweichung",
+    "assistSplitMinimum": "Geben Sie positive Beträge für mindestens zwei Zahlungsmethoden ein.",
+    "assistSplitEven": "Gleichmäßig aufteilen",
+    "assistSplitFill": "Ordnen Sie den verbleibenden Betrag zu",
+    "assistSplitPositive": "Geben Sie einen Betrag über Null ein oder lassen Sie dieses Feld leer."
   },
   "sw": {
     "assistSplit": "Gawa malipo",
@@ -8130,7 +8186,11 @@
     "assistHideCalculation": "Ficha hesabu",
     "assistDays": "siku",
     "assistSkippedMonth": "Mwezi uliorukwa",
-    "assistLargestError": "Hitilafu kubwa zaidi ya awali"
+    "assistLargestError": "Hitilafu kubwa zaidi ya awali",
+    "assistSplitMinimum": "Ingiza kiasi chanya kwa angalau njia mbili za malipo.",
+    "assistSplitEven": "Gawa kiasi sawa",
+    "assistSplitFill": "Tenga kiasi kilichobaki",
+    "assistSplitPositive": "Ingiza kiasi juu ya sifuri au acha uwanja huu tupu."
   },
   "nl": {
     "assistSplit": "Betaling splitsen",
@@ -8672,7 +8732,11 @@
     "assistHideCalculation": "Berekening verbergen",
     "assistDays": "dagen",
     "assistSkippedMonth": "Overgeslagen maand",
-    "assistLargestError": "Grootste eerdere afwijking"
+    "assistLargestError": "Grootste eerdere afwijking",
+    "assistSplitMinimum": "Voer positieve bedragen in voor minstens twee betaalmethoden.",
+    "assistSplitEven": "Gelijkmatig verdelen",
+    "assistSplitFill": "Wijs het resterende bedrag toe",
+    "assistSplitPositive": "Voer een bedrag boven nul in of laat dit veld leeg."
   },
   "it": {
     "assistSplit": "Dividi pagamento",
@@ -9214,6 +9278,10 @@
     "assistHideCalculation": "Nascondi calcolo",
     "assistDays": "giorni",
     "assistSkippedMonth": "Mese escluso",
-    "assistLargestError": "Errore massimo precedente"
+    "assistLargestError": "Errore massimo precedente",
+    "assistSplitMinimum": "Inserisci importi positivi per almeno due metodi di pagamento.",
+    "assistSplitEven": "Dividi in modo uniforme",
+    "assistSplitFill": "Assegna l'importo residuo",
+    "assistSplitPositive": "Inserisci un importo superiore a zero o lascia vuoto questo campo."
   }
 }

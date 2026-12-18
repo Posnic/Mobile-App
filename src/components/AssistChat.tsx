@@ -82,7 +82,7 @@ import {
   quantityValue,
   type CartRow,
 } from "../services/assistCart";
-import { splitPreview } from "../services/assistSplit";
+import { splitPreview, splitInputError } from "../services/assistSplit";
 import { revisedTender, tenderPreview } from "../services/assistTender";
 import { cashReply } from "../services/assistCashReply";
 import { readAssistCsv } from "../services/assistCsv";
@@ -2981,30 +2981,45 @@ export function AssistChat({
         {fields && bill.split_choices ? (
           <View style={{ gap: 10, borderTopWidth: 1, borderColor: p.line, paddingTop: 12 }} testID="assist-split-editor">
             <Text style={{ fontWeight: "600", color: p.ink }}>{t("assistSplit")} · {currency}</Text>
-            {bill.split_choices.map(method => (
-              <View key={method} style={{ ...row, flexWrap: "wrap", gap: 8 }}>
-                <Text style={{ color: p.ink, flexGrow: 1, flexBasis: 90 }}>
-                  {paymentLabel(method)}
-                </Text>
-                <TextInput
-                  testID={"assist-split-" + method}
-                  accessibilityLabel={paymentLabel(method) + " · " + currency}
-                  keyboardType="decimal-pad"
-                  editable={!locked}
-                  maxLength={22}
-                  value={fields[method] ?? ""}
-                  onChangeText={text => update(i, { splitFields: { ...fields, [method]: text } })}
-                  placeholder={(0).toFixed(digits)}
-                  placeholderTextColor={p.muted}
-                  style={{ borderWidth: 1, borderColor: p.line, borderRadius: 10,
-                    minHeight: 46, width: 132, paddingHorizontal: 12, textAlign: "right",
-                    color: p.ink, backgroundColor: p.paper, fontVariant: ["tabular-nums"] }}
-                />
-              </View>
-            ))}
-            <Text accessibilityLiveRegion="polite" style={{ color: split && !split.over ? p.ink : p.danger }}>
-              {split ? t(split.over ? "assistReduceSplit" : "assistRemaining") + " · " + currency + " " + split.remaining : t("assistShareMismatch")}
-            </Text>
+            {bill.split_choices.map(method => {
+              const issue = splitInputError(fields[method] ?? "", digits);
+              const hint = issue ? t(issue).replace("{digits}", String(digits)) : "";
+              return (
+                <View key={method} style={{ ...row, flexWrap: "wrap", gap: 8 }}>
+                  <Text style={{ color: p.ink, flexGrow: 1, flexBasis: 90 }}>
+                    {paymentLabel(method)}
+                  </Text>
+                  <TextInput
+                    testID={"assist-split-" + method}
+                    accessibilityLabel={[paymentLabel(method), currency, hint].filter(Boolean).join(" · ")}
+                    keyboardType="decimal-pad"
+                    editable={!locked}
+                    maxLength={22}
+                    value={fields[method] ?? ""}
+                    onChangeText={text => update(i, { splitFields: { ...fields, [method]: text } })}
+                    placeholder={(0).toFixed(digits)}
+                    placeholderTextColor={p.muted}
+                    style={{ borderWidth: 1, borderColor: issue ? p.danger : p.line, borderRadius: 10,
+                      minHeight: 46, width: 132, paddingHorizontal: 12, textAlign: "right",
+                      color: p.ink, backgroundColor: p.paper, fontVariant: ["tabular-nums"] }}
+                  />
+                  {issue && (
+                    <Text testID={"assist-split-error-" + method} accessibilityLiveRegion="polite"
+                      style={{ color: p.danger, flexBasis: "100%" }}>
+                      {paymentLabel(method)} · {hint}
+                    </Text>
+                  )}
+                </View>
+              );
+            })}
+            {split && (
+              <Text testID="assist-split-balance" accessibilityLiveRegion="polite"
+                style={{ color: split.over || split.singleMethod ? p.danger : p.ink }}>
+                {split.singleMethod
+                  ? t("assistSplitMinimum")
+                  : t(split.over ? "assistReduceSplit" : "assistRemaining") + " · " + currency + " " + split.remaining}
+              </Text>
+            )}
             {split && split.suggestion.length > 0 && (
               <Pressable
                 testID="assist-split-allocate"
@@ -3024,7 +3039,7 @@ export function AssistChat({
                 })}
               >
                 <Text style={{ color: p.ink, fontWeight: "700" }}>
-                  {t("assistSplit")} · {t("assistRemaining")}
+                  {t(split.suggestion.length === bill.split_choices.length ? "assistSplitEven" : "assistSplitFill")}
                 </Text>
                 <Text style={{ color: p.ink, fontVariant: ["tabular-nums"] }}>
                   {split.suggestion.map(({ method, amount }) => paymentLabel(method) + " " + amount).join(" · ")}
@@ -3035,6 +3050,7 @@ export function AssistChat({
               testID="assist-split-review"
               accessibilityRole="button"
               disabled={!split?.parts || locked}
+              accessibilityState={{ disabled: !split?.parts || locked }}
               onPress={() => {
                 const parts = split?.parts;
                 if (!parts || locked) return;
