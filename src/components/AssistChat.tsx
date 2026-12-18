@@ -2785,6 +2785,8 @@ export function AssistChat({
           setPendingDrafts((ids) => ids.filter((n) => n !== action));
         return saved;
       } catch {
+        // Purchase reviews retain their own status prompt next to Refresh.
+        if (reply.purchase_review) return;
         throw new ApiError("inventoryUncertain");
       }
     }

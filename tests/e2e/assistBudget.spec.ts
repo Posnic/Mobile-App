@@ -110,6 +110,7 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       await expect(approve).toBeEnabled();
       await approve.scrollIntoViewIfNeeded();
       await expect(page.getByTestId("assist-purchase-uncertain")).toBeVisible();
+      await expect(page.getByText(/Check the server status before retrying/)).toHaveCount(1);
       await screen("uncertain");
       await approve.click();
     }
