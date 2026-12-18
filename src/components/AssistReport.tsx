@@ -40,7 +40,7 @@ const colors = [
 ];
 type Props = {
   outletZone?: string;
-  fullRanking?: boolean;
+  rankingCount?: number;
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -63,7 +63,7 @@ type Props = {
 
 export function AssistReport({
   outletZone,
-  fullRanking,
+  rankingCount,
   checkedCsv,
   reviewFilter,
   revealRow,
@@ -138,7 +138,7 @@ export function AssistReport({
       )}
       <ReportBody
         outletZone={outletZone}
-        fullRanking={fullRanking}
+        rankingCount={rankingCount}
         checkedCsv={checkedCsv}
         presentations={presentations}
         key={index}
@@ -659,7 +659,7 @@ function snapshotTime(at: string, zone = "UTC") {
 
 function ReportBody({
   outletZone,
-  fullRanking,
+  rankingCount,
   checkedCsv,
   presentations,
   reviewFilter,
@@ -674,7 +674,7 @@ function ReportBody({
   const selectedContent = useRef<View | null>(null);
   const returning = useRef<ReportView["rows"][number] | null>(null);
   const pendingRow = useRef<ReportView["rows"][number] | null>(null);
-  const fullReport = !!checkedCsv && (fullRanking || !!v.stockCount || presentations?.some(part => part.snapshot_at));
+  const fullReport = !!checkedCsv && (!!rankingCount || !!v.stockCount || presentations?.some(part => part.snapshot_at));
   const mismatch = unverifiedShares(v);
   const scale = barScale(v);
   const paired = comparisonScale(v);
@@ -1828,7 +1828,7 @@ function ReportBody({
       {!mismatch && checkedCsv !== null &&
         (fullReport || ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
         button(
-          saving ? t("loading") : fullReport ? t("assistFullReportCsv") :
+          saving ? t("loading") : fullReport ? t("assistFullReportCsv") + (rankingCount ? " · " + rankingCount : "") :
             t("save") + " CSV · " + (rows.length + (!checkedCsv && v.projection && rows === v.rows ? 1 : 0)),
           () => void exportRows(),
           saving,

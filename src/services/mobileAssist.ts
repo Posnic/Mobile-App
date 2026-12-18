@@ -808,8 +808,10 @@ export class MobileAssist {
         data.rows.some(row => row.length !== data.columns.length) ||
         bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, data.rows])))) !== ticket.digest)
       throw changed();
-    const cell = (value: string | number) => {
-      const prefix = typeof value === "string" && /^\s*[=+\-@]/.test(value) ? "'" : "";
+    const breakdown = intent === "category_performance" || intent === "payment_mix";
+    const cell = (value: string | number, column: number) => {
+      const loss = breakdown && column === 2 && /^-\d+(?:\.\d{1,4})?$/.test(String(value));
+      const prefix = !loss && typeof value === "string" && /^\s*[=+\-@]|^[\t\r\n]/.test(value) ? "'" : "";
       return '"' + prefix + String(value).replace(/"/g, '""') + '"';
     };
     return "\ufeff" + [data.columns, ...data.rows].map(row => row.map(cell).join(",")).join("\r\n");

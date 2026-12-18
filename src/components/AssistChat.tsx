@@ -2465,7 +2465,7 @@ export function AssistChat({
     });
   };
   function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
-    if (reply.intent && ["top_items", "slow_items", "no_sale_items", "product_margin", "product_profit", "product_loss"].includes(reply.intent))
+    if (reply.intent && ["category_performance", "payment_mix", "top_items", "slow_items", "no_sale_items", "product_margin", "product_profit", "product_loss"].includes(reply.intent))
       return branchId && reply.scope?.branch_id === branchId && reply.ranking_export
         ? () => api.rankingCsv(reply, branchId) : null;
     if (reply.intent === "business_health") {
@@ -4969,7 +4969,7 @@ export function AssistChat({
                 {!user && !message.payload.recent_sales && (
                   <AssistReport
                     outletZone={message.payload.scope?.timezone}
-                    fullRanking={!!message.payload.ranking_export}
+                    rankingCount={message.payload.ranking_export?.count}
                     checkedCsv={reportExport(message.payload)}
                     presentation={message.payload.presentation}
                     presentations={message.payload.presentations}
@@ -5318,7 +5318,7 @@ export function AssistChat({
                           : undefined
                       }
                       outletZone={reply.scope?.timezone}
-                      fullRanking={!!reply.ranking_export}
+                      rankingCount={reply.ranking_export?.count}
                       checkedCsv={reportExport(reply)}
                       presentation={reply.presentation}
                       presentations={reply.presentations}
