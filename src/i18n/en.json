@@ -544,6 +544,7 @@
   "assistMedium": "Medium",
   "assistHigh": "High",
   "assistModelEmpty": "No matching models",
+  "assistReviewRemaining": "Review remaining",
   "assistSavePurchaseDrafts": "Save purchase drafts",
   "assistPurchaseSaved": "Purchase drafts saved",
   "assistBackToChart": "Back to chart",

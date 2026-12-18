@@ -1,3 +1,4 @@
+import type { PurchaseProgress } from "../services/assistPurchase";
 import { fit, selection, type Plan } from "../services/assistBudget";
 import { watchAssistAccess, type AccessState } from "../services/assistAccessWatch";
 import { quotationLines } from "../services/assistQuotation";
@@ -2698,6 +2699,66 @@ export function AssistChat({
       staleSale: false, changedSale, tender: undefined, waitingForCash: false,
     });
   }
+  const [progress, setProgress] = useState<Record<string, PurchaseProgress | undefined>>({});
+  const purchaseLabel = (reply: AssistTurn) => {
+    const part = progress[reply.purchase_action_id ?? ""];
+    return part ? (part.token ? t("assistSavePurchaseDrafts") : t("assistReviewRemaining")) +
+      " · " + part.steps.length : t(checkingDraft(reply) ? "refresh" : "assistSavePurchaseDrafts");
+  };
+  function progressPanel(reply: AssistTurn) {
+    const part = progress[reply.purchase_action_id ?? ""];
+    if (!part) {
+      if (!reply.purchase_review || !checkingDraft(reply)) return null;
+      return (
+        <Text accessibilityRole="alert" testID="assist-purchase-uncertain"
+          style={{ color: p.ink, borderColor: p.line, borderWidth: 1, borderRadius: 12, padding: 12 }}>
+          {t("inventoryUncertain")}
+        </Text>
+      );
+    }
+    const supplier = (i: number) => reply.purchase_groups![i]!.supplier_name;
+    return (
+      <View testID="assist-partial-orders" accessibilityLiveRegion="polite"
+        style={{ borderWidth: 1, borderColor: p.line, padding: 14, borderRadius: 12, gap: 7 }}>
+        <Text style={{ color: p.ink, fontWeight: "700" }}>
+          {t("assistPurchaseSaved")} · {part.saved.length}/{reply.purchase_order_count}
+        </Text>
+        {part.saved.map(row => <Text key={row.step} style={{ color: p.ink }}>
+          {supplier(row.step)} · {row.po_id}
+        </Text>)}
+        <Text style={{ color: p.accent, marginTop: 6, fontWeight: "700" }}>{t("assistReviewRemaining")}</Text>
+        {part.steps.map(i => <Text key={i} style={{ color: p.ink }}>
+          {supplier(i)} · {currency} {(reply.purchase_groups![i]!.order_total_cents / 100).toFixed(2)}
+        </Text>)}
+      </View>
+    );
+  }
+  async function reconcileOrders(reply: AssistTurn, action: string): Promise<Awaited<ReturnType<MobileAssist["confirm"]>> | undefined> {
+    const part = progress[action];
+    const show = (value?: PurchaseProgress) => {
+      if (mounted.current) setProgress(prev => ({ ...prev, [action]: value }));
+    };
+    if (part) {
+      show();
+      if (!part.token) {
+        const token = await api.reviewRemaining(reply, part);
+        show({ ...part, token });
+        return;
+      }
+      try {
+        await api.approveRemaining(reply, part);
+      } catch {
+        // Always reconcile against all supplier steps, including lost responses.
+      }
+    }
+    const state = await api.purchaseProgress(reply);
+    if (state.partial) {
+      show(state.partial);
+      return;
+    }
+    if (mounted.current) setPendingDrafts(ids => ids.filter(id => id !== action));
+    return state.complete;
+  }
   async function confirmReview(reply: AssistTurn, tender?: string, index?: number) {
     if (reply.purchase_return_token || reply.sale_review || reply.purchase_review) {
       const action = reply.quotation_draft_id ?? reply.purchase_action_id;
@@ -2708,7 +2769,8 @@ export function AssistChat({
           if (
             error instanceof ApiError &&
             error.status >= 400 &&
-            error.status < 500
+            error.status < 500 &&
+            !(error.status === 400 && reply.purchase_review && (reply.purchase_order_count ?? 0) > 1)
           )
             throw error;
           if (!action) throw new ApiError("inventoryUncertain");
@@ -2716,6 +2778,8 @@ export function AssistChat({
         }
       }
       try {
+        if (action && reply.purchase_review && (reply.purchase_order_count ?? 0) > 1)
+          return await reconcileOrders(reply, action);
         const saved = reply.purchase_return_token ? await api.recoverSupplierReturn(reply) : reply.sale_review ? await api.recoverQuotation(reply) : await api.recoverPurchase(reply);
         if (mounted.current)
           setPendingDrafts((ids) => ids.filter((n) => n !== action));
@@ -5777,6 +5841,8 @@ export function AssistChat({
                       reply.purchase_order_count ===
                         reply.purchase_groups.length) ||
                     reply.setting_review) && (
+                    <>
+                    {progressPanel(reply)}
                     <Pressable
                       testID={
                         reply.purchase_return_token ? "assist-return-confirm" : reply.purchase_review
@@ -5868,11 +5934,7 @@ export function AssistChat({
                               : t("inventoryApprove") + " · " + reply.presentation!.title.replace(/^Return purchase /, "")
                           : reply.sale_review ? t(checkingDraft(reply) ? "refresh" : "save")
                           : reply.purchase_review
-                          ? t(
-                              checkingDraft(reply)
-                                ? "refresh"
-                                : "assistSavePurchaseDrafts",
-                            )
+                          ? purchaseLabel(reply)
                           : reply.kitchen_review
                             ? t("assistSend") + " KOT"
                             : reply.receipt_summary?.payment_method
@@ -5895,7 +5957,7 @@ export function AssistChat({
                                     : "save",
                                 )}
                       </Text>
-                    </Pressable>
+                    </Pressable></>
                   )
                 )}
                 {reply.cash_review && !result && (
@@ -6565,6 +6627,8 @@ export function AssistChat({
                 </Pressable>
               )}
               {file.documentReview && (
+                <>
+                {progressPanel(file.documentReview)}
                 <Pressable
                   accessibilityRole="button"
                   disabled={busy || access.mode === "read" || !access.cloud}
@@ -6610,16 +6674,14 @@ export function AssistChat({
                           : 1,
                     }}
                   >
-                    {t(
-                      file.staleSale ? "assistRefreshSale" : checkingDraft(file.documentReview) ? "refresh" : file.documentReview.purchase_review
-                        ? "assistSavePurchaseDrafts"
-                        : file.documentReview.cash_review &&
+                    {file.documentReview.purchase_review ? purchaseLabel(file.documentReview) : t(
+                      file.staleSale ? "assistRefreshSale" : checkingDraft(file.documentReview) ? "refresh" : file.documentReview.cash_review &&
                             !file.documentReview.receipt_summary?.payment_method
                           ? "cashReceived"
                           : "save",
                     )}
                   </Text>
-                </Pressable>
+                </Pressable></>
               )}
             </View>
           )}

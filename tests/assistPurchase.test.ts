@@ -5,6 +5,8 @@ import {
   purchaseGroups,
   savedPurchaseNumbers,
   savedPurchase,
+  partialPurchase,
+  checkRemaining,
   verifyPurchase,
 } from "../src/services/assistPurchase";
 
@@ -190,4 +192,70 @@ test("supplier acknowledgements and readbacks belong to the same completed order
     assert.throws(() =>
       savedPurchase({ data: { ...state, ...change } }, action, 2, true),
     );
+});
+
+test("supplier recovery only approves the original missing lines within the same budget", () => {
+  const data = {
+    type: "purchase_order",
+    id: action,
+    expected: 2,
+    remaining: 1,
+    resumable: true,
+    status: "partial",
+    saved: [{ step: 0, id: other, po_id: "PO-1" }],
+  };
+  const part = partialPurchase({ data }, action, 2);
+  assert.deepEqual(part.steps, [1]);
+  for (const bad of [
+    { id: other },
+    { expected: 3 },
+    { remaining: 0 },
+    { resumable: false },
+    { saved: [{ ...data.saved[0], step: 2 }] },
+    { saved: [...data.saved, ...data.saved] },
+  ])
+    assert.throws(() =>
+      partialPurchase({ data: { ...data, ...bad } }, action, 2),
+    );
+  const token = (fields: object) =>
+    Buffer.from(
+      JSON.stringify({
+        draft_id: action,
+        branch_id: "shop",
+        user_id: "user",
+        expires: Date.now() + 60000,
+        type: "purchase_order",
+        ...fields,
+      }),
+    ).toString("base64url") +
+    "." +
+    "x".repeat(43);
+  const second = { ...group, supplier_id: other };
+  const original = token({
+    payload: { budget: 800, orders: [group, second] },
+    expires: 1,
+  });
+  const next = {
+    payload: { budget: 800, orders: [second] },
+    resume_steps: [1],
+  };
+  const check = (change: object) =>
+    checkRemaining(
+      original,
+      action,
+      part,
+      token({ ...next, ...change }),
+      (b, u) => b === "shop" && u === "user",
+    );
+  check({});
+  for (const change of [
+    { resume_steps: undefined },
+    { resume_steps: [0] },
+    { expires: 1 },
+    { branch_id: "elsewhere" },
+    { user_id: "other" },
+    { payload: { budget: 900, orders: [second] } },
+    { payload: { budget: 800, orders: [group] } },
+  ])
+    assert.throws(() => check(change));
 });

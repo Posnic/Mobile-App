@@ -17,6 +17,10 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     readFileSync(file("ready.json"), "utf8"),
   );
   expect(new URL(url).hostname).toBe("127.0.0.1");
+  const lost = process.env.ASSIST_BUDGET_RECOVERY === "lost";
+  const partial = process.env.ASSIST_BUDGET_RECOVERY === "partial";
+  let writes = 0;
+  let reads = 0;
   const requests: string[] = [];
   page.on("pageerror", (e) => console.log(e.message));
   await page.route("https://assist.example/api/**", async (route) => {
@@ -26,6 +30,21 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       maxRedirects: 0,
     });
     requests.push(path.pathname + " " + response.status());
+    if (lost && path.pathname.endsWith("/actions/confirm")) {
+      writes++;
+      if (response.ok()) {
+        requests.push("Simulated loss after commit");
+        return route.fulfill({ status: 504, json: {} });
+      }
+    }
+    if (
+      lost &&
+      /\/actions\/[a-f0-9]{24}$/.test(path.pathname) &&
+      ++reads === 1
+    ) {
+      requests.push("Simulated status timeout");
+      return route.fulfill({ status: 504, json: {} });
+    }
     await route.fulfill({ response });
   });
   try {
@@ -86,9 +105,46 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     writeFileSync(file("preview"), "1");
     await expect.poll(() => existsSync(file("checked"))).toBeTruthy();
     await approve.click();
-    await expect(page.getByTestId("assist-latest-turn")).toContainText(
-      "PO-000002",
-    );
+    if (lost) {
+      await expect(approve).toContainText(/refresh/i);
+      await expect(approve).toBeEnabled();
+      await approve.scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("assist-purchase-uncertain")).toBeVisible();
+      await screen("uncertain");
+      await approve.click();
+    }
+    if (partial) {
+      const progress = page.getByTestId("assist-partial-orders");
+      await expect(progress).toContainText("PO-000001");
+      await expect(approve).toContainText("Review remaining · 1");
+      await approve.scrollIntoViewIfNeeded();
+      await screen("partial");
+      writeFileSync(file("interrupted"), "1");
+      await expect.poll(() => existsSync(file("restored"))).toBeTruthy();
+      await approve.click();
+      await expect(approve).toContainText("Save purchase drafts · 1");
+      await approve.scrollIntoViewIfNeeded();
+      await screen("remaining");
+      writeFileSync(file("reviewed"), "1");
+      await expect.poll(() => existsSync(file("approvedCheck"))).toBeTruthy();
+      await approve.click();
+      await expect(approve).toHaveCount(0);
+      const result = await page.getByTestId("assist-latest-turn").innerText();
+      expect(new Set(result.match(/PO-\d+/g)).size).toBe(2);
+      expect(result).toContain("PO-000001");
+    } else {
+      await expect(page.getByTestId("assist-latest-turn")).toContainText(
+        "PO-000002",
+      );
+    }
+    if (lost) {
+      expect(writes).toBe(1);
+      expect(reads).toBe(2);
+      await expect(page.getByTestId("assist-latest-turn")).toContainText(
+        "PO-000001",
+      );
+      await expect(approve).toHaveCount(0);
+    }
     await screen("saved");
     writeFileSync(
       file("result.json"),

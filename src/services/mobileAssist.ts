@@ -47,7 +47,7 @@ import { reportCsv, reportFields, checkReportReply } from "./assistReport";
 import {
   documentOrders,
   purchaseGroups,
-  savedPurchase,
+  savedPurchase, partialPurchase, checkRemaining, type PurchaseProgress,
   verifyPurchase,
 } from "./assistPurchase";
 import { Platform } from "react-native";
@@ -1513,6 +1513,29 @@ export class MobileAssist {
     } catch {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
+  }
+  async purchaseProgress(reply: AssistTurn) {
+    const action = this.checkedPurchase(turn.parse(reply), true);
+    const response = await this.request("/actions/" + action);
+    const count = reply.purchase_order_count!;
+    const state = z.object({ data: z.object({ status: z.string() }) }).parse(response);
+    if (state.data.status === "completed")
+      return { complete: savedPurchase(response, action, count, true) };
+    return { partial: partialPurchase(response, action, count) };
+  }
+  async reviewRemaining(reply: AssistTurn, progress: PurchaseProgress) {
+    const action = this.checkedPurchase(turn.parse(reply), true);
+    const response = await this.request("/actions/" + action + "/resume", { reopen: false });
+    const { data } = z.object({ data: z.object({ token: z.string() }) }).parse(response);
+    checkRemaining(reply.purchase_review!, action, progress, data.token,
+      (branch, user) => this.api.matchesOperator(branch, user));
+    return data.token;
+  }
+  async approveRemaining(reply: AssistTurn, progress: PurchaseProgress) {
+    const action = this.checkedPurchase(turn.parse(reply), true);
+    checkRemaining(reply.purchase_review!, action, progress, progress.token!,
+      (branch, user) => this.api.matchesOperator(branch, user));
+    await this.request("/actions/confirm", {token: progress.token});
   }
   async recoverPurchase(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
     const action = this.checkedPurchase(turn.parse(reply), true);

@@ -12,6 +12,7 @@ export function draftEnvelope(
   id: string,
   matches: (branch: string, user: string) => boolean,
   recovery: boolean,
+  expectedSteps?: readonly number[],
 ) {
   if (
     !/^[\w-]+\.[\w-]{43}$/.test(token) ||
@@ -37,7 +38,16 @@ export function draftEnvelope(
       user_id: text,
       type: z.literal(type),
       draft_id: z.literal(id),
-      resume_steps: z.never().optional(),
+      resume_steps:
+        expectedSteps && type === "purchase_order"
+          ? z
+              .array(z.number().int().nonnegative())
+              .min(1)
+              .refine(
+                (steps) =>
+                  JSON.stringify(steps) === JSON.stringify(expectedSteps),
+              )
+          : z.never().optional(),
       payload: z.unknown(),
       expires: z.number().int(),
     })

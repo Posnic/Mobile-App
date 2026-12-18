@@ -187,3 +187,77 @@ export function savedPurchase(
     throw new Error("invalidServer");
   return { output: { purchase_orders: orders } };
 }
+
+export function partialPurchase(
+  response: unknown,
+  action: string,
+  count: number,
+) {
+  const { data } = z
+    .object({
+      data: z.object({
+        id: z.literal(id.parse(action)),
+        status: z.enum(["partial", "pending"]),
+        type: z.literal("purchase_order"),
+        expected: z.literal(count),
+        remaining: z.number().int().positive(),
+        resumable: z.literal(true),
+        saved: z
+          .array(record.extend({ step: z.number().int().min(0).lt(count) }))
+          .min(1),
+      }),
+    })
+    .parse(response);
+  const rows = data.saved;
+  const steps = new Set(rows.map((row) => row.step));
+  if (
+    steps.size !== rows.length ||
+    steps.size + data.remaining !== count ||
+    !savedPurchaseNumbers(rows.length, rows) ||
+    new Set(rows.map((row) => row.id)).size !== rows.length
+  )
+    throw Error("invalidServer");
+  return {
+    saved: rows,
+    steps: Array.from({ length: count }, (_, i) => i).filter(
+      (i) => !steps.has(i),
+    ),
+  };
+}
+export type PurchaseProgress = ReturnType<typeof partialPurchase> & {
+  token?: string;
+};
+
+export function checkRemaining(
+  original: string,
+  action: string,
+  progress: PurchaseProgress,
+  token: string,
+  matches: (branch: string, user: string) => boolean,
+) {
+  const first = draftEnvelope(
+    original,
+    "purchase_order",
+    action,
+    matches,
+    true,
+  );
+  const next = draftEnvelope(
+    token,
+    "purchase_order",
+    action,
+    matches,
+    false,
+    progress.steps,
+  );
+  const payload = z
+    .object({ orders: z.array(z.unknown()) })
+    .passthrough()
+    .parse(first.payload);
+  const expected = {
+    ...(first.payload as object),
+    orders: progress.steps.map((i) => payload.orders[i]),
+  };
+  if (JSON.stringify(next.payload) !== JSON.stringify(expected))
+    throw Error("invalidServer");
+}
