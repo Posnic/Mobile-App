@@ -333,6 +333,10 @@ function checkTurn(raw: unknown) {
 }
 
 const turn = z.object({
+  action: z.object({
+    type: z.literal("sale_checkout"),
+    lines_text: z.string().trim().min(1),
+  }).optional().catch(undefined),
   periods: periodChoices.optional().catch(undefined),
   invoice_list: cancelledInvoices,
   invoice_review: z.string().min(1).max(16384).optional(),
@@ -363,6 +367,20 @@ const turn = z.object({
   health_export: healthTicket.optional().catch(undefined),
   tax_export: z.string().regex(/^[a-f0-9]{64}$/).optional().catch(undefined),
   promotion_choices: z.array(z.string().regex(/^[A-Z0-9_-]{2,32}$/)).max(4).optional().catch(undefined),
+  cart_item_choice: z.object({
+    review: z.string().regex(/^[a-f\d]{24}:\d+$/i),
+    adding: z.boolean(),
+    choices: z.array(z.object({
+      id, name: z.string().min(1), qty: z.number().finite().positive(),
+    })),
+  }).optional(),
+  split_amounts: z.object({
+    review: z.string().regex(/^[a-f\d]{24}:\d+$/i),
+    methods: z.array(splitName).min(2),
+    total: z.number().finite().positive(),
+    currency: z.string().min(1),
+    digits: z.number().int().min(0).max(4),
+  }).optional(),
   item_picker: picker.optional(),
   recent_sales: recentSales,
   receipt_context: id.optional(),
@@ -1220,6 +1238,33 @@ export class MobileAssist {
     const status = await this.request("/deliveries/status", body);
     return deliveryResult(pending, review, status);
   }
+  async checkoutBasket(lines_text: string) {
+    const { data } = z.object({ data: z.object({
+      scope: z.object({ branch_id: id, user_id: id }),
+      payload: z.object({
+        currency: z.string().min(1),
+        currencyDigits: checkoutSummary.shape.currencyDigits,
+        total: checkoutSummary.shape.total,
+        lines: z.array(z.object({
+          item_id: id,
+          item_name: z.string().min(1),
+          unit: z.string().nullish(),
+          qty: z.number().finite().positive(),
+          unit_price: z.number().finite().nonnegative(),
+        })).nonempty(),
+      }),
+    }) }).parse(await this.request("/checkout/preview", { lines_text }));
+    if (!this.api.matchesOperator(data.scope.branch_id, data.scope.user_id))
+      throw new Error("Checkout scope mismatch");
+    return {
+      ...data.payload,
+      lines: data.payload.lines.map(line => ({
+        ...line,
+        item_name: line.unit ? line.item_name + " · " + line.unit : line.item_name,
+      })),
+    };
+  }
+
   async ask(
     question: string,
     locale: string,
@@ -1261,6 +1306,12 @@ export class MobileAssist {
         throw error;
       }),
     ).data;
+    const follow = reply.cart_item_choice ?? reply.split_amounts;
+    if (follow && (!cartReview || follow.review !== cartReview ||
+        !conversation || reply.conversation_id !== conversation ||
+        reply.cash_review || (reply.cart_item_choice && reply.split_amounts) ||
+        reply.intent !== (reply.cart_item_choice ? "cart_item_choice" : "split_payment_amounts")))
+      throw new ApiError("assistChangedSale", 409);
     if (reply.sale_review || reply.quotation_review || reply.intent === "sale_draft_action")
       this.checkedQuote(reply);
     if (reply.purchase_return_token) this.checkedSupplierReturn(reply);
