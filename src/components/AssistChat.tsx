@@ -1,3 +1,4 @@
+import { PurchaseHistory } from "./PurchaseHistory";
 import type { PurchaseProgress } from "../services/assistPurchase";
 import { fit, selection, type Plan } from "../services/assistBudget";
 import { watchAssistAccess, type AccessState } from "../services/assistAccessWatch";
@@ -4822,6 +4823,7 @@ export function AssistChat({
               </Text>
               {control("settings", t("settings"), () => setSettings(true))}
             </View>
+            {canApplyChanges && <PurchaseHistory key={checkoutScope} {...{api,branchId,t,p,busy,run,currency}} />}
             <View
               style={[
                 row,
@@ -5333,6 +5335,10 @@ export function AssistChat({
                   refundPanel(entries[i]!, i)
                 ) : reply.review_details && validCataloguePreview(reply) ? (
                   recordApproval(i, entries[i]!)
+                ) : canApplyChanges && reply.intent === "workflow_history" &&
+                  reply.workflow_history?.branch_id === branchId ? (
+                  <PurchaseHistory key={checkoutScope+":"+i} initial={reply.workflow_history}
+                    {...{api,branchId,t,p,busy,run,currency}} />
                 ) : reply.quotation_review || entries[i]?.supplierOutcome ||
                   (result && entries[i]?.settled && reply.receipt_summary) ||
                   (!result &&

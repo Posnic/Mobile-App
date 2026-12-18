@@ -5,7 +5,10 @@ import { join } from "node:path";
 const dir = process.env.MOBILE_BUDGET_DIR;
 test("Mobile budget edits and approved orders through the isolated POS API", async ({
   page,
+  browser,
+  baseURL,
 }) => {
+  test.setTimeout(60000);
   test.skip(!dir, "Requires the POS purchase budget fixture");
   const width = Number(process.env.BUDGET_WIDTH || 390);
   await page.setViewportSize({
@@ -18,36 +21,37 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
   );
   expect(new URL(url).hostname).toBe("127.0.0.1");
   const lost = process.env.ASSIST_BUDGET_RECOVERY === "lost";
-  const partial = process.env.ASSIST_BUDGET_RECOVERY === "partial";
+  const restart = process.env.ASSIST_BUDGET_RECOVERY === "restart";
+  const partial = restart || process.env.ASSIST_BUDGET_RECOVERY === "partial";
   let writes = 0;
   let reads = 0;
   const requests: string[] = [];
-  page.on("pageerror", (e) => console.log(e.message));
-  await page.route("https://assist.example/api/**", async (route) => {
-    const path = new URL(route.request().url());
-    const response = await route.fetch({
-      url: url + path.pathname + path.search,
-      maxRedirects: 0,
-    });
-    requests.push(path.pathname + " " + response.status());
-    if (lost && path.pathname.endsWith("/actions/confirm")) {
-      writes++;
-      if (response.ok()) {
-        requests.push("Simulated loss after commit");
+  const setup = async () => {
+    page.on("pageerror", (e) => console.log(e.message));
+    await page.route("https://assist.example/api/**", async (route) => {
+      const path = new URL(route.request().url());
+      const response = await route.fetch({
+        url: url + path.pathname + path.search,
+        maxRedirects: 0,
+      });
+      requests.push(path.pathname + " " + response.status());
+      if (lost && path.pathname.endsWith("/actions/confirm")) {
+        writes++;
+        if (response.ok()) {
+          requests.push("Simulated loss after commit");
+          return route.fulfill({ status: 504, json: {} });
+        }
+      }
+      if (
+        lost &&
+        /\/actions\/[a-f0-9]{24}$/.test(path.pathname) &&
+        ++reads === 1
+      ) {
+        requests.push("Simulated status timeout");
         return route.fulfill({ status: 504, json: {} });
       }
-    }
-    if (
-      lost &&
-      /\/actions\/[a-f0-9]{24}$/.test(path.pathname) &&
-      ++reads === 1
-    ) {
-      requests.push("Simulated status timeout");
-      return route.fulfill({ status: 504, json: {} });
-    }
-    await route.fulfill({ response });
-  });
-  try {
+      await route.fulfill({ response });
+    });
     await page.goto("/");
     await page
       .getByRole("button", {
@@ -62,6 +66,9 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     await page.getByLabel("Password", { exact: true }).fill("fixture209");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.getByTestId("open-ai-assist").click();
+  };
+  try {
+    await setup();
     const ask = async (q: string) => {
       await page.getByTestId("assist-question").fill(q);
       await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -95,7 +102,8 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     await expect(review).toBeEnabled();
     await screen("fit");
     await review.click();
-    const approve = page.getByTestId("assist-purchase-save");
+    let approve = page.getByTestId("assist-purchase-save");
+    let output = page.getByTestId("assist-latest-turn");
     await expect(approve).toBeVisible();
     await approve.scrollIntoViewIfNeeded();
     await expect(page.getByTestId("assist-purchase-review")).toContainText(
@@ -110,7 +118,9 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       await expect(approve).toBeEnabled();
       await approve.scrollIntoViewIfNeeded();
       await expect(page.getByTestId("assist-purchase-uncertain")).toBeVisible();
-      await expect(page.getByText(/Check the server status before retrying/)).toHaveCount(1);
+      await expect(
+        page.getByText(/Check the server status before retrying/),
+      ).toHaveCount(1);
       await screen("uncertain");
       await approve.click();
     }
@@ -122,7 +132,50 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       await screen("partial");
       writeFileSync(file("interrupted"), "1");
       await expect.poll(() => existsSync(file("restored"))).toBeTruthy();
-      await approve.click();
+      if (restart) {
+        // Web preview drops credentials on close. Reconnect as the same operator
+        // from a fresh browser context with no shared chat or local records.
+        await page.close();
+        page = await browser.newPage({
+          baseURL,
+          viewport: { width, height: width === 320 ? 640 : 844 },
+        });
+        await setup();
+        await page
+          .getByRole("button", { name: "Chat history", exact: true })
+          .click();
+        await page.getByTestId("assist-orders-open").click();
+        output = page.getByTestId("assist-orders-list");
+        const check = page.getByTestId("assist-orders-check-0");
+        await expect(check).toBeVisible();
+        await screen("history");
+        await check.click();
+        await expect(output).toContainText("PO-000001");
+        const prepare = page.getByTestId("assist-orders-prepare");
+        await prepare.click();
+        approve = page.getByTestId("assist-orders-approve");
+        await expect(output).toContainText("Coffee Supply");
+        await expect(output).toContainText("INR 180.00");
+        await expect(output).not.toContainText("Tea Supply");
+        await screen("first-review");
+        await page.getByTestId("assist-orders-cancel").click();
+        await expect(approve).toHaveCount(0);
+        await screen("dismissed");
+        writeFileSync(file("dismissed"), "1");
+        await expect
+          .poll(() => existsSync(file("dismissChecked")))
+          .toBeTruthy();
+        await page
+          .getByRole("button", { name: "Chat history", exact: true })
+          .click();
+        await ask("Show my unfinished purchase orders");
+        await expect(check).toBeVisible();
+        await check.click();
+        await expect(output).toContainText("PO-000001");
+        await prepare.click();
+        await expect(output).toContainText("Coffee Supply");
+        await expect(output).not.toContainText("Tea Supply");
+      } else await approve.click();
       await expect(approve).toContainText("Save purchase drafts · 1");
       await approve.scrollIntoViewIfNeeded();
       await screen("remaining");
@@ -130,7 +183,8 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       await expect.poll(() => existsSync(file("approvedCheck"))).toBeTruthy();
       await approve.click();
       await expect(approve).toHaveCount(0);
-      const result = await page.getByTestId("assist-latest-turn").innerText();
+      await expect(output).toContainText("PO-000002");
+      const result = await output.innerText();
       expect(new Set(result.match(/PO-\d+/g)).size).toBe(2);
       expect(result).toContain("PO-000001");
     } else {
@@ -146,6 +200,12 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       );
       await expect(approve).toHaveCount(0);
     }
+    if (restart) {
+      await expect(
+        page.getByText("Unfinished AI Assist actions in this outlet"),
+      ).toHaveCount(0);
+      await output.scrollIntoViewIfNeeded();
+    }
     await screen("saved");
     writeFileSync(
       file("result.json"),
@@ -153,7 +213,7 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
         {
           question,
           requests,
-          result: await page.getByTestId("assist-latest-turn").innerText(),
+          result: await output.innerText(),
         },
         null,
         2,
@@ -162,8 +222,8 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     writeFileSync(file("finish"), "1");
   } catch (error) {
     console.log(requests);
-    await page.screenshot({ path: file("failure.png") });
     writeFileSync(file("abort"), "1");
+    await page.screenshot({ path: file("failure.png") }).catch(() => {});
     throw error;
   }
 });

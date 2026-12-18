@@ -1,3 +1,4 @@
+import { purchasePage, readProgress, readReview, recheckReview, type SavedProgress, type FreshReview } from "./purchaseHistory";
 import { budgetRequest, matchDraft, purchasePlan, type Plan } from "./assistBudget";
 import { draftEnvelope as budgetEnvelope } from "./assistDraft";
 import {verifySupplierReturn,savedSupplierReturn} from "./assistPurchaseReturn";
@@ -352,6 +353,7 @@ const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
 export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
 
 const turn = z.object({
+  workflow_history: purchasePage.optional().catch(undefined),
   plan: z.unknown().transform(purchasePlan).optional(),
   basket_picker: z.object({
     enquiry, choices, query: z.string(),
@@ -1513,6 +1515,25 @@ export class MobileAssist {
     } catch {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
+  }
+  async purchaseHistory(branch:string, before?:string, unfinished=true) {
+    const cursor=before ? "&before="+id.parse(before) : "";
+    const result=await this.request("/actions?type=purchase_order&unfinished="+(unfinished?"1":"0")+cursor);
+    const page=z.object({data:z.object({workflow_history:purchasePage})}).parse(result).data.workflow_history;
+    if(page.branch_id!==branch || page.unfinished!==unfinished)throw new ApiError("invalidServer");
+    return page;
+  }
+  async orderProgress(action:string) {
+    return readProgress(await this.request("/actions/"+id.parse(action)),action);
+  }
+  async prepareOrderHistory(state:SavedProgress){
+    if(!state.reviewable)throw new ApiError("assistUnverifiedDraft");
+    const response=await this.request("/actions/"+id.parse(state.id)+"/resume",{reopen:state.reopen});
+    return readReview(response,state,(branch,user)=>this.api.matchesOperator(branch,user));
+  }
+  async saveOrderHistory(state:SavedProgress, review:FreshReview){
+    recheckReview(state,review,(branch,user)=>this.api.matchesOperator(branch,user));
+    await this.request("/actions/confirm",{token:review.token});
   }
   async purchaseProgress(reply: AssistTurn) {
     const action = this.checkedPurchase(turn.parse(reply), true);
