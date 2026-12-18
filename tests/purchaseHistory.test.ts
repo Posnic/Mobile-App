@@ -132,3 +132,25 @@ test("history pagination requires a unique list and a cursor matching the last e
   ])
     assert.throws(() => purchasePage.parse({ ...page, ...change }));
 });
+
+test("cancelled reviews keep other purchase history visible and cannot resume", () => {
+  const created_at = new Date().toISOString();
+  const page = purchasePage.parse({
+    version: 1, branch_id: other, filter: type, unfinished: false, next: null,
+    entries: [
+      { id, created_at, type, status: "cancelled" },
+      { id: other, created_at, type, status: "pending" },
+    ],
+  });
+  assert.equal(page.entries.length, 2);
+  const stopped = {
+    ...data, status: "cancelled", remaining: 2, saved: [], resumable: false,
+  };
+  assert.equal(readProgress({ data: stopped }, id).reviewable, false);
+  for (const change of [
+    { resumable: true },
+    { reopenable: true },
+    { saved: [row], remaining: 1 },
+  ])
+    assert.throws(() => readProgress({ data: { ...stopped, ...change } }, id));
+});

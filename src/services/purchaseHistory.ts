@@ -22,6 +22,7 @@ export const purchasePage = z
             "needs_review",
             "pending",
             "expired",
+            "cancelled",
             "executing",
           ]),
         }),
@@ -52,6 +53,7 @@ export function readProgress(response: unknown, action: string) {
         status: z.enum([
           "completed",
           "partial",
+          "cancelled",
           "pending",
           "executing",
           "needs_review",
@@ -70,6 +72,11 @@ export function readProgress(response: unknown, action: string) {
     rows.some((r) => r.step >= data.expected) ||
     new Set(rows.map((r) => r.id)).size !== rows.length ||
     new Set(rows.map((r) => r.po_id)).size !== rows.length
+  )
+    throw Error("invalidServer");
+  if (
+    data.status === "cancelled" &&
+    (rows.length || data.resumable || data.reopenable)
   )
     throw Error("invalidServer");
   if (data.status === "completed")

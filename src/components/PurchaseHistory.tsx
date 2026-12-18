@@ -150,7 +150,9 @@ export function PurchaseHistory({
         const focused = entry.id === selected;
         const current = focused ? status : undefined;
         const receipts = confirmed.get(entry.id);
-        const done = receipts?.status === "completed";
+        const cancelled =
+          entry.status === "cancelled" || receipts?.status === "cancelled";
+        const done = cancelled || receipts?.status === "completed";
         return (
           <View
             key={entry.id}
@@ -181,6 +183,11 @@ export function PurchaseHistory({
             {focused && !done && (!current || !current.reviewable) && !busy && (
               <Text accessibilityRole="alert" style={{ color: p.ink }}>
                 {t(conflict ? "scheduleUnknown" : "inventoryUncertain")}
+              </Text>
+            )}
+            {cancelled && (
+              <Text accessibilityLiveRegion="polite" style={{ color: p.ink }}>
+                {t("inventorycancelled")}
               </Text>
             )}
             {entry.status === "expired" && (
