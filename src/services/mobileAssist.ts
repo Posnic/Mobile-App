@@ -1,3 +1,5 @@
+import { budgetRequest, matchDraft, purchasePlan, type Plan } from "./assistBudget";
+import { draftEnvelope as budgetEnvelope } from "./assistDraft";
 import {verifySupplierReturn,savedSupplierReturn} from "./assistPurchaseReturn";
 import { quotationReview, quotationLines, verifyQuotation, savedQuotation } from "./assistQuotation";
 import {
@@ -338,7 +340,11 @@ function checkTurn(raw: unknown) {
   const reply = checkReportReply(raw);
   if (!reply || typeof reply !== "object") return reply;
   const data = reply as Record<string, unknown>;
-  return { ...data, periods: data.intent === "clarification" && data.period_selection === true
+  const plan = data.intent === "purchase_budget" && data.budget_review ? data : undefined;
+  if (plan && Object.keys(data).some(key => (key.endsWith("_review") && key !== "budget_review") ||
+      ["action","proposal","receipt_summary","presentations","purchase_return_token"].includes(key)))
+    throw new ApiError("assistUnverifiedDraft",409);
+  return { ...data, plan, periods: data.intent === "clarification" && data.period_selection === true
       ? data.suggestions : undefined };
 }
 
@@ -346,6 +352,7 @@ const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
 export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
 
 const turn = z.object({
+  plan: z.unknown().transform(purchasePlan).optional(),
   basket_picker: z.object({
     enquiry, choices, query: z.string(),
     lines: z.array(z.string()),
@@ -1478,6 +1485,27 @@ export class MobileAssist {
   async recoverSupplierReturn(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
     const expected = this.checkedSupplierReturn(turn.parse(reply), true);
     return savedSupplierReturn(await this.request("/actions/" + expected.action), expected, true);
+  }
+  async reviewBudget(plan: Plan, branch: string, values: string[]): Promise<AssistTurn> {
+    const selection = [...values];
+    const response = await this.request("/actions/draft", budgetRequest(plan, branch, selection));
+    try {
+      const { data } = z.object({ data: z.object({
+        token: z.string(), id, payload: z.unknown()
+      }) }).parse(response);
+      const signed = budgetEnvelope(data.token, "purchase_order", data.id,
+        (outlet, user) => outlet === branch && this.api.matchesOperator(outlet, user), false);
+      if (JSON.stringify(signed.payload) !== JSON.stringify(data.payload))
+        throw Error("invalidServer");
+      const orders = matchDraft(plan, selection, signed.payload);
+      const preview = turn.parse({ answer: orders.map(o => o.supplier_name).join(", "),
+        purchase_action_id: data.id, purchase_review: data.token,
+        purchase_groups: orders, purchase_order_count: orders.length });
+      this.checkedPurchase(preview);
+      return preview;
+    } catch {
+      throw new ApiError("assistUnverifiedDraft", 409);
+    }
   }
   private checkedPurchase(reply: AssistTurn, recovery = false) {
     try {

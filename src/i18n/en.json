@@ -1,4 +1,7 @@
 {
+  "assistBudgetFit": "Fit to budget",
+  "assistBudgetUndo": "Undo adjustment",
+  "assistBudgetMissing": "Check cost or supplier",
   "assistWeekday": "Weekday",
   "assistDay0": "Monday",
   "assistDay1": "Tuesday",

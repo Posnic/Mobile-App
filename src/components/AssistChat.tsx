@@ -1,3 +1,4 @@
+import { fit, selection, type Plan } from "../services/assistBudget";
 import { watchAssistAccess, type AccessState } from "../services/assistAccessWatch";
 import { quotationLines } from "../services/assistQuotation";
 import {
@@ -235,6 +236,56 @@ type DeliveryOutcome = {
   state: "Partial" | "Received" | "unknown";
   review: Omit<DeliveryPreview, "token">;
 };
+function PurchasePlanEditor({ plan, p, t, busy, review }: {
+  plan: Plan; p: Props["palette"]; t: Props["t"]; busy: boolean; review: (values: string[]) => void
+}) {
+  const [values, change] = useState(() => plan.rows.map(row => String(row.buy)));
+  const [undo, restore] = useState<string[]>();
+  const { currency, limit } = plan.scope.budget;
+  const money = (n: number) => currency + " " + (BigInt(n) / BigInt(100)) + "." + String(n % 100).padStart(2, "0");
+  let total: number | undefined;
+  try { total = selection(plan, values).total; } catch { /* Invalid entries stay editable. */ }
+  const over = total !== undefined && total > limit;
+  const disabled = !total || over || busy;
+  return (
+    <View testID="assist-budget" style={{ gap: 12, borderWidth: 1, borderColor: p.line, borderRadius: 12, padding: 14 }}>
+      <Text accessibilityRole="header" style={{ color: p.ink, fontSize: 17, fontWeight: "700" }}>{t("assistPurchaseReview")}</Text>
+      {plan.rows.map((row, index) => {
+        const value = values[index]!;
+        const valid = /^\d+$/.test(value) && Number(value) <= row.need;
+        return (
+          <View key={row.id} style={{ gap: 6, paddingTop: 10, borderTopWidth: 1, borderColor: p.line }}>
+            <Text style={{ color: p.ink, fontWeight: "600" }}>{row.name}</Text>
+            <Text style={{ color: p.muted }}>{row.enabled ? row.supplier + " · " + money(row.unit) : t("assistBudgetMissing")}</Text>
+            {row.enabled && <Text style={{color:p.muted}}>{t("quantity")} · 0–{row.need}</Text>}
+            {row.enabled && <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <TextInput accessibilityLabel={t("quantity") + " · " + row.name + " (0–" + row.need + ")"}
+                testID={"assist-budget-" + index} editable={!busy} value={value} keyboardType="number-pad"
+                style={{ borderRadius: 8, borderWidth: 1, borderColor: valid ? p.line : p.danger, color: p.ink, minHeight: 46, width: 88, padding: 10 }}
+                onChangeText={text => { restore(undefined); change(old => old.map((v, i) => i === index ? text : v)); }} />
+              <Text style={{ color: valid ? p.ink : p.danger, flex: 1, textAlign: "right" }}>
+                {valid ? money(Number(value) * row.unit) : t("quantity") + " 0–" + row.need}
+              </Text>
+            </View>}
+          </View>
+        );
+      })}
+      <Text accessibilityLiveRegion="polite" style={{ fontWeight: "700", color: over || total === undefined ? p.danger : p.ink }}>
+        {t("total")} · {total === undefined ? "—" : money(total)} / {money(limit)}
+      </Text>
+      {(over || undo) && <Pressable accessibilityRole="button" disabled={busy} testID="assist-budget-fit"
+        onPress={() => { if (undo) { change(undo); restore(undefined); } else { restore(values); change(fit(plan, values)); } }}
+        style={{ minHeight: 46, justifyContent: "center", padding: 10, borderRadius: 10, backgroundColor: p.soft }}>
+        <Text style={{ textAlign: "center", color: p.accent, fontWeight: "600" }}>{t(undo ? "assistBudgetUndo" : "assistBudgetFit")}</Text>
+      </Pressable>}
+      <Pressable accessibilityRole="button" disabled={disabled} testID="assist-budget-review" onPress={() => review(values)}
+        style={{ minHeight: 46, justifyContent: "center", padding: 10, borderRadius: 10, backgroundColor: disabled ? p.soft : p.accent }}>
+        <Text style={{ textAlign: "center", color: disabled ? p.muted : p.onAccent, fontWeight: "700" }}>{t("inventoryReview")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 type Entry = {
   savedFeedback?: SavedMessage["payload"]["feedback_state"];
   conversionState?: "uncertain" | "saved" | "cancelled" | "refused";
@@ -271,6 +322,7 @@ type Entry = {
   canRefreshPrint?: boolean;
   question: string;
   reply: AssistTurn;
+  budgetSummary?: string;
   localDocument?: boolean;
   result?: string;
   staleSale?: boolean;
@@ -5126,6 +5178,9 @@ export function AssistChat({
                         result ? "assistPurchaseSaved" : "assistPurchaseReview",
                       )}
                     </Text>
+                    {!!entries[i]?.budgetSummary && (
+                      <Text style={{ color: p.ink, fontWeight: "700" }}>{t("total")} · {entries[i]?.budgetSummary}</Text>
+                    )}
                     {reply.purchase_groups.map((order, n) => (
                       <View
                         key={n}
@@ -5384,6 +5439,17 @@ export function AssistChat({
                       t={t}
                     />
                   ))}
+                {reply.plan && reply.plan.scope.branch_id === branchId && canApplyChanges && !result &&
+                  i === entries.length - 1 && reply.plan.rows.some(row => row.enabled) && (
+                    <PurchasePlanEditor key={reply.plan.snapshot} plan={reply.plan} p={p} t={t}
+                      busy={busy || !!queue.length}
+                      review={values => run(async () => {
+                        const preview = await api.reviewBudget(reply.plan!, branchId, values);
+                        if (mounted.current) setEntries(all => all.at(-1)?.reply === reply
+                          ? [...all, { question: "", reply: preview,
+                            budgetSummary: reply.plan!.scope.budget.currency + " " + (selection(reply.plan!, values).total / 100).toFixed(2) + " / " + (reply.plan!.scope.budget.limit / 100).toFixed(2) }] : all);
+                      })} />
+                  )}
                 {i === entries.length - 1 &&
                   !result &&
                   branchId &&

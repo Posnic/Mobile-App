@@ -1,5 +1,8 @@
 {
   "ta": {
+    "assistBudgetFit": "பட்ஜெட்டுக்குள் சரிசெய்",
+    "assistBudgetUndo": "மாற்றத்தை ரத்துசெய்",
+    "assistBudgetMissing": "செலவு அல்லது சப்ளையரைச் சரிபார்க்கவும்",
     "assistSplit": "பணம் பிரித்துச் செலுத்துதல்",
     "assistReduceSplit": "தொகையைக் குறைக்கவும்",
     "assistSingleMethod": "ஒரே முறையில் செலுத்துங்கள்",
@@ -552,6 +555,9 @@
     "assistLineRounding": "வரி உருப்படி முழுமையாக்கம்"
   },
   "hi": {
+    "assistBudgetFit": "बजट के अनुसार घटाएँ",
+    "assistBudgetUndo": "बदलाव वापस लें",
+    "assistBudgetMissing": "लागत या आपूर्तिकर्ता जाँचें",
     "assistSplit": "भुगतान बाँटें",
     "assistReduceSplit": "राशि घटाएँ",
     "assistSingleMethod": "एक ही तरीके से भुगतान करें",
@@ -1102,6 +1108,9 @@
     "assistLineRounding": "पंक्ति पूर्णांकन"
   },
   "ml": {
+    "assistBudgetFit": "ബജറ്റിനനുസരിച്ച് കുറയ്ക്കുക",
+    "assistBudgetUndo": "മാറ്റം പഴയപടിയാക്കുക",
+    "assistBudgetMissing": "വിലയോ വിതരണക്കാരനെയോ പരിശോധിക്കുക",
     "assistSplit": "പേയ്മെന്റ് വിഭജിക്കുക",
     "assistReduceSplit": "തുക കുറയ്ക്കുക",
     "assistSingleMethod": "ഒറ്റ രീതിയിൽ പണമടയ്ക്കുക",
@@ -1652,6 +1661,9 @@
     "assistLineRounding": "വരി റൗണ്ടിംഗ്"
   },
   "kn": {
+    "assistBudgetFit": "ಬಜೆಟ್‌ಗೆ ಹೊಂದಿಸಿ",
+    "assistBudgetUndo": "ಬದಲಾವಣೆ ರದ್ದುಮಾಡಿ",
+    "assistBudgetMissing": "ವೆಚ್ಚ ಅಥವಾ ಪೂರೈಕೆದಾರರನ್ನು ಪರಿಶೀಲಿಸಿ",
     "assistSplit": "ಪಾವತಿ ವಿಭಜಿಸಿ",
     "assistReduceSplit": "ಮೊತ್ತ ಕಡಿಮೆ ಮಾಡಿ",
     "assistSingleMethod": "ಒಂದೇ ವಿಧಾನದಲ್ಲಿ ಪಾವತಿಸಿ",
@@ -2202,6 +2214,9 @@
     "assistLineRounding": "ಸಾಲಿನ ಪೂರ್ಣಾಂಕಗೊಳಿಸುವಿಕೆ"
   },
   "te": {
+    "assistBudgetFit": "బడ్జెట్‌కు సరిపోల్చండి",
+    "assistBudgetUndo": "మార్పును రద్దు చేయండి",
+    "assistBudgetMissing": "ధర లేదా సరఫరాదారుని తనిఖీ చేయండి",
     "assistSplit": "చెల్లింపును విభజించండి",
     "assistReduceSplit": "మొత్తాన్ని తగ్గించండి",
     "assistSingleMethod": "ఒకే పద్ధతిలో చెల్లించండి",
@@ -2752,6 +2767,9 @@
     "assistLineRounding": "వరుస రౌండింగ్"
   },
   "si": {
+    "assistBudgetFit": "අයවැයට ගළපන්න",
+    "assistBudgetUndo": "වෙනස අහෝසි කරන්න",
+    "assistBudgetMissing": "පිරිවැය හෝ සැපයුම්කරු පරීක්ෂා කරන්න",
     "assistSplit": "ගෙවීම බෙදන්න",
     "assistReduceSplit": "මුදල අඩු කරන්න",
     "assistSingleMethod": "එක් ක්‍රමයකින් ගෙවන්න",
@@ -3302,6 +3320,9 @@
     "assistLineRounding": "පේළි වට කිරීම"
   },
   "ne": {
+    "assistBudgetFit": "बजेटमा मिलाउनुहोस्",
+    "assistBudgetUndo": "परिवर्तन उल्टाउनुहोस्",
+    "assistBudgetMissing": "लागत वा आपूर्तिकर्ता जाँच्नुहोस्",
     "assistSplit": "भुक्तानी विभाजन",
     "assistReduceSplit": "रकम घटाउनुहोस्",
     "assistSingleMethod": "एउटै विधिबाट तिर्नुहोस्",
@@ -3852,6 +3873,9 @@
     "assistLineRounding": "पङ्क्तिको पूर्णाङ्कन"
   },
   "ar": {
+    "assistBudgetFit": "ضبط الكميات حسب الميزانية",
+    "assistBudgetUndo": "التراجع عن التعديل",
+    "assistBudgetMissing": "تحقق من التكلفة أو المورد",
     "assistSplit": "تقسيم الدفع",
     "assistReduceSplit": "خفّض المبلغ بمقدار",
     "assistSingleMethod": "استخدم طريقة دفع واحدة",
@@ -4403,6 +4427,9 @@
     "assistLineRounding": "تقريب البنود"
   },
   "fr": {
+    "assistBudgetFit": "Adapter au budget",
+    "assistBudgetUndo": "Annuler l’ajustement",
+    "assistBudgetMissing": "Vérifiez le coût ou le fournisseur",
     "assistSplit": "Fractionner le paiement",
     "assistReduceSplit": "Réduire le total de",
     "assistSingleMethod": "Utiliser un seul moyen de paiement",
@@ -4953,6 +4980,9 @@
     "assistLineRounding": "Arrondi des lignes"
   },
   "es": {
+    "assistBudgetFit": "Ajustar al presupuesto",
+    "assistBudgetUndo": "Deshacer ajuste",
+    "assistBudgetMissing": "Comprueba el coste o el proveedor",
     "assistSplit": "Dividir pago",
     "assistReduceSplit": "Reducir el pago en",
     "assistSingleMethod": "Usar un solo método de pago",
@@ -5503,6 +5533,9 @@
     "assistLineRounding": "Redondeo de líneas"
   },
   "pt": {
+    "assistBudgetFit": "Ajustar ao orçamento",
+    "assistBudgetUndo": "Desfazer ajuste",
+    "assistBudgetMissing": "Verifique o custo ou o fornecedor",
     "assistSplit": "Dividir pagamento",
     "assistReduceSplit": "Reduzir o pagamento em",
     "assistSingleMethod": "Usar um único método de pagamento",
@@ -6053,6 +6086,9 @@
     "assistLineRounding": "Arredondamento das linhas"
   },
   "id": {
+    "assistBudgetFit": "Sesuaikan dengan anggaran",
+    "assistBudgetUndo": "Urungkan penyesuaian",
+    "assistBudgetMissing": "Periksa biaya atau pemasok",
     "assistSplit": "Bagi pembayaran",
     "assistReduceSplit": "Kurangi pembayaran sebesar",
     "assistSingleMethod": "Gunakan satu metode pembayaran",
@@ -6603,6 +6639,9 @@
     "assistLineRounding": "Pembulatan baris"
   },
   "th": {
+    "assistBudgetFit": "ปรับให้พอดีกับงบประมาณ",
+    "assistBudgetUndo": "เลิกทำการปรับ",
+    "assistBudgetMissing": "ตรวจสอบต้นทุนหรือผู้จำหน่าย",
     "assistSplit": "แบ่งชำระ",
     "assistReduceSplit": "ลดจำนวนเงินลง",
     "assistSingleMethod": "ใช้วิธีชำระเงินเดียว",
@@ -7153,6 +7192,9 @@
     "assistLineRounding": "การปัดเศษรายการ"
   },
   "de": {
+    "assistBudgetFit": "An Budget anpassen",
+    "assistBudgetUndo": "Anpassung rückgängig machen",
+    "assistBudgetMissing": "Kosten oder Lieferanten prüfen",
     "assistSplit": "Zahlung aufteilen",
     "assistReduceSplit": "Betrag reduzieren um",
     "assistSingleMethod": "Eine Zahlungsart verwenden",
@@ -7703,6 +7745,9 @@
     "assistLineRounding": "Positionsrundung"
   },
   "sw": {
+    "assistBudgetFit": "Linganisha na bajeti",
+    "assistBudgetUndo": "Tendua marekebisho",
+    "assistBudgetMissing": "Kagua gharama au msambazaji",
     "assistSplit": "Gawa malipo",
     "assistReduceSplit": "Punguza kiasi kwa",
     "assistSingleMethod": "Tumia njia moja ya malipo",
@@ -8253,6 +8298,9 @@
     "assistLineRounding": "Kukadiria kila mstari"
   },
   "nl": {
+    "assistBudgetFit": "Aan budget aanpassen",
+    "assistBudgetUndo": "Aanpassing ongedaan maken",
+    "assistBudgetMissing": "Controleer de kosten of leverancier",
     "assistSplit": "Betaling splitsen",
     "assistReduceSplit": "Verlaag het bedrag met",
     "assistSingleMethod": "Eén betaalmethode gebruiken",
@@ -8803,6 +8851,9 @@
     "assistLineRounding": "Regelafronding"
   },
   "it": {
+    "assistBudgetFit": "Adatta al budget",
+    "assistBudgetUndo": "Annulla modifica",
+    "assistBudgetMissing": "Controlla il costo o il fornitore",
     "assistSplit": "Dividi pagamento",
     "assistReduceSplit": "Riduci il pagamento di",
     "assistSingleMethod": "Usa un solo metodo di pagamento",
