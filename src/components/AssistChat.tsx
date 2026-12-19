@@ -62,6 +62,7 @@ import {
 import { ApiError, PosnicApi } from "../services/api";
 import {
   MobileAssist,
+  periodLabels,
   saleSelection,
   type SalePicker,
   type AssistAccess,
@@ -5444,7 +5445,7 @@ export function AssistChat({
                 {reply.intent === "clarification" && reply.periods && i === entries.length - 1 && (
                   <View testID="report-periods" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                     {[...new Set(reply.periods)].map(period => {
-                      const label = period[0]!.toUpperCase() + period.slice(1);
+                      const label = t(periodLabels[period]);
                       const locked = busy || !!queue.length || !!pendingPayment.current;
                       return <Pressable key={period} accessibilityLabel={label} accessibilityRole="button"
                         disabled={locked} accessibilityState={{ disabled: locked }}
@@ -5555,6 +5556,13 @@ export function AssistChat({
                       rankingCount={reply.ranking_export?.count}
                       beginExport={() => watch.current?.beginExport()}
                       checkedCsv={reportExport(reply)}
+                      refreshReport={reply.intent === "no_sale_items" && reply.period === "all_time" &&
+                        branchId && reply.scope?.branch_id === branchId && i === entries.length - 1
+                        ? {
+                            run: () => submitQuestion("Show unsold stock for all time", false, undefined, true),
+                            disabled: busy || !!queue.length || !!pendingPayment.current,
+                          }
+                        : undefined}
                       presentation={reply.presentation}
                       presentations={reply.presentations}
                       revealRow={(y) =>

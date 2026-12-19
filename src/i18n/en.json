@@ -1,4 +1,13 @@
 {
+  "assistAllTime": "All time",
+  "assistToday": "Today",
+  "assistYesterday": "Yesterday",
+  "assistThisWeek": "This week",
+  "assistLastWeek": "Last week",
+  "assistThisMonth": "This month",
+  "assistLastMonth": "Last month",
+  "assistThisYear": "This year",
+  "assistLastYear": "Last year",
   "assistBudgetFit": "Fit to budget",
   "assistBudgetUndo": "Undo adjustment",
   "assistBudgetMissing": "Check cost or supplier",

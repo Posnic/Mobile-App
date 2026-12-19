@@ -333,9 +333,20 @@ const cancelledInvoices = z.object({
     (!before || !after || before[1] === after[1]);
 }).optional().catch(undefined);
 
-const periodChoices = z.array(z.enum([
-  "today", "yesterday", "this week", "last week", "this month", "last month", "this year", "last year",
-])).min(1).max(8);
+// Send the original, allowlisted report request irrespective of the display language.
+export const periodLabels = {
+  "Show unsold stock for all time": "assistAllTime",
+  today: "assistToday",
+  yesterday: "assistYesterday",
+  "this week": "assistThisWeek",
+  "last week": "assistLastWeek",
+  "this month": "assistThisMonth",
+  "last month": "assistLastMonth",
+  "this year": "assistThisYear",
+  "last year": "assistLastYear",
+} as const;
+type ReportPeriod = keyof typeof periodLabels;
+const periodChoices = z.array(z.enum(Object.keys(periodLabels) as [ReportPeriod, ...ReportPeriod[]])).min(1).max(8);
 
 function checkTurn(raw: unknown) {
   const reply = checkReportReply(raw);
@@ -391,7 +402,7 @@ const turn = z.object({
   scope: z
     .object({
       branch_id: id,
-      from: z.string().optional().catch(undefined),
+      from: z.string().nullable().optional().catch(undefined),
       to: z.string().optional().catch(undefined),
       timezone: z.string().optional().catch(undefined),
       signature: z.string().optional(),
@@ -807,10 +818,11 @@ export class MobileAssist {
     return verifiedHealthCsv(result, ticket.check, presentations);
   }
 
-  async rankingCsv(report: Pick<Partial<AssistTurn>, "ranking_export" | "ranking_category" | "scope" | "intent">, branch: string) {
+  async rankingCsv(report: Pick<Partial<AssistTurn>, "ranking_export" | "ranking_category" | "scope" | "intent" | "period">, branch: string) {
     const { ranking_export: ticket, scope, intent } = report;
     const changed = () => new ApiError("assistReportChanged", 409);
-    if (!ticket || !intent || scope?.branch_id !== branch || !scope.from || !scope.to) throw changed();
+    const allStock = intent === "no_sale_items" && report.period === "all_time" && scope?.from === null;
+    if (!ticket || !intent || scope?.branch_id !== branch || (!scope.from && !allStock) || !scope.to) throw changed();
     const { data } = z.object({ data: z.object({
       check: z.string(), columns: z.array(z.string()).min(2),
       rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),

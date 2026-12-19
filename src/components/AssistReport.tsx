@@ -42,6 +42,7 @@ type Props = {
   outletZone?: string;
   rankingCount?: number;
   beginExport?: () => { authorize(): Promise<boolean>; release(): void } | undefined;
+  refreshReport?: { run: () => void; disabled: boolean };
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -66,6 +67,7 @@ export function AssistReport({
   outletZone,
   rankingCount,
   checkedCsv,
+  refreshReport,
   beginExport,
   reviewFilter,
   revealRow,
@@ -142,6 +144,7 @@ export function AssistReport({
         outletZone={outletZone}
         rankingCount={rankingCount}
         beginExport={beginExport}
+        refreshReport={refreshReport}
         checkedCsv={checkedCsv}
         presentations={presentations}
         key={index}
@@ -664,6 +667,7 @@ function ReportBody({
   outletZone,
   rankingCount,
   checkedCsv,
+  refreshReport,
   beginExport,
   presentations,
   reviewFilter,
@@ -1789,7 +1793,7 @@ function ReportBody({
                 ref={selected === row ? selectedContent : undefined}
                 accessible={Platform.OS !== "web" && selected === row}
               >
-                {row.map((cell, j) => (
+                {row.map((cell, j) => cell === "" && v.columns[j] === "Unit" ? null : (
                   <View key={j} style={pair}>
                     <Text style={muted}>{v.columns[j]}</Text>
                     <Text
@@ -1840,7 +1844,7 @@ function ReportBody({
             )}
         </View>
       )}
-      {!mismatch && checkedCsv !== null &&
+      {!mismatch && !(error === "assistReportChanged" && refreshReport) && checkedCsv !== null &&
         (fullReport || ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
         button(
           saving ? t("loading") : fullReport ? t("assistFullReportCsv") + (rankingCount ? " · " + rankingCount : "") :
@@ -1865,6 +1869,8 @@ function ReportBody({
           {t(error)}
         </Text>
       )}
+      {error === "assistReportChanged" && refreshReport &&
+        button(t("refresh"), refreshReport.run, refreshReport.disabled, undefined, "report-refresh")}
       {!paired && !!v.note && (
         <Text selectable style={muted}>
           {v.note}
