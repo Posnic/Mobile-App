@@ -40,6 +40,12 @@ export function splitPreview(
     empty.forEach((method, index) => {
       suggestion.push({ method, amount: format(share + (index < extra ? 1 : 0)) });
     });
+  } else if (!empty.length && left > 0 && parts.length >= 2) {
+    // Offer the revised last tender explicitly. Never change entered
+    // amounts until the operator chooses the suggestion.
+    const last = parts[parts.length - 1]!;
+    const paid = parse(last.amount);
+    if (paid) suggestion.push({ method: last.method, amount: format(paid + left) });
   }
   return {
     suggestion,

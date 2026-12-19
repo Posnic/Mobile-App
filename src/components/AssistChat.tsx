@@ -3337,7 +3337,10 @@ export function AssistChat({
                   {t(split.suggestion.length === bill.split_choices.length ? "assistSplitEven" : "assistSplitFill")}
                 </Text>
                 <Text style={{ color: p.ink, fontVariant: ["tabular-nums"] }}>
-                  {split.suggestion.map(({ method, amount }) => paymentLabel(method) + " " + amount).join(" · ")}
+                  {split.suggestion.map(({ method, amount }) => {
+                    const previous = fields[method]?.trim();
+                    return paymentLabel(method) + " " + (previous ? previous + " → " : "") + amount;
+                  }).join(" · ")}
                 </Text>
               </Pressable>
             )}

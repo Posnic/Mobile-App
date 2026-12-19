@@ -56,3 +56,21 @@ test("explain why a split cannot be reviewed without flagging unused methods", (
   assert.equal(single?.parts, undefined);
   assert.equal(splitPreview(bill, { Cash: "90.01", Card: "0.01" })?.singleMethod, false);
 });
+
+test("a short split offers an exact last-tender adjustment without submitting it", () => {
+  for (const currencyDigits of [0, 1, 2, 3, 4]) {
+    const bill = { currencyDigits, total: 200 };
+    const fields = Object.freeze({ Cash: "100", Card: "50", Upi: (50 - 10 ** -currencyDigits).toFixed(currencyDigits) });
+    const preview = splitPreview(bill, fields)!;
+    assert.equal(preview.parts, undefined);
+    assert.deepEqual(preview.suggestion, [{ method: "Upi", amount: (50).toFixed(currencyDigits) }]);
+    const adjusted = { ...fields, Upi: preview.suggestion[0]!.amount };
+    const balanced = splitPreview(bill, adjusted)!;
+    assert.equal(balanced.parts?.length, 3);
+    assert.deepEqual(balanced.suggestion, []);
+    assert.deepEqual(splitPreview(bill, { ...fields, Upi: "51" })?.suggestion, []);
+  }
+  const bill = { total: 12.34, currencyDigits: 2 };
+  assert.deepEqual(splitPreview(bill, { Cash: "10,2", Card: "2" })?.suggestion, [{ method: "Card", amount: "2.14" }]);
+  assert.equal(splitPreview(bill, { Cash: "10", Card: "0.001" }), undefined);
+});
