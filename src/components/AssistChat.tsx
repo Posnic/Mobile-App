@@ -2554,7 +2554,7 @@ export function AssistChat({
     });
   };
   function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
-    if (reply.intent && ["category_performance", "payment_mix", "top_items", "slow_items", "no_sale_items", "product_margin", "product_profit", "product_loss"].includes(reply.intent))
+    if (reply.intent && ["category_performance", "payment_mix", "top_items", "slow_items", "no_sale_items", "product_margin", "product_revenue", "product_profit", "product_loss"].includes(reply.intent))
       return branchId && reply.scope?.branch_id === branchId && reply.ranking_export
         ? () => api.rankingCsv(reply, branchId) : null;
     if (reply.intent === "business_health") {
