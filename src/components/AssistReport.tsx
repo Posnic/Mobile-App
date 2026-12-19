@@ -1844,7 +1844,7 @@ function ReportBody({
             )}
         </View>
       )}
-      {!mismatch && !(error === "assistReportChanged" && refreshReport) && checkedCsv !== null &&
+      {!mismatch && error !== "assistReportChanged" && checkedCsv !== null &&
         (fullReport || ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
         button(
           saving ? t("loading") : fullReport ? t("assistFullReportCsv") + (rankingCount ? " · " + rankingCount : "") :
