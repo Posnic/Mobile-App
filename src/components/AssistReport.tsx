@@ -41,6 +41,7 @@ const colors = [
 type Props = {
   outletZone?: string;
   rankingCount?: number;
+  beginExport?: () => { authorize(): Promise<boolean>; release(): void } | undefined;
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -65,6 +66,7 @@ export function AssistReport({
   outletZone,
   rankingCount,
   checkedCsv,
+  beginExport,
   reviewFilter,
   revealRow,
   presentation,
@@ -139,6 +141,7 @@ export function AssistReport({
       <ReportBody
         outletZone={outletZone}
         rankingCount={rankingCount}
+        beginExport={beginExport}
         checkedCsv={checkedCsv}
         presentations={presentations}
         key={index}
@@ -661,6 +664,7 @@ function ReportBody({
   outletZone,
   rankingCount,
   checkedCsv,
+  beginExport,
   presentations,
   reviewFilter,
   revealRow,
@@ -934,11 +938,18 @@ function ReportBody({
       if (checkedCsv === null) return;
       const csv = checkedCsv ? await checkedCsv() : reportCsv(v, rows, missing);
       if (!active.current) return;
-      const saved = await exportReport(
-        csv,
-        () => active.current,
-      );
-      if (active.current) setSavedFile(saved);
+      const guard = Platform.OS === "web" ? undefined : beginExport?.();
+      if (Platform.OS !== "web" && beginExport && !guard) throw Error("Access unavailable");
+      try {
+        const saved = await exportReport(csv, async () => {
+          if (!active.current) return false;
+          if (guard && !(await guard.authorize())) throw Error("Access changed");
+          return active.current;
+        });
+        if (active.current) setSavedFile(saved);
+      } finally {
+        guard?.release();
+      }
     } catch (failure) {
       const status = checkedCsv && failure instanceof Error && "status" in failure ? failure.status : 0;
       if (active.current) setError(status === 409 ? "assistReportChanged" :

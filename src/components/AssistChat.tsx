@@ -3818,7 +3818,8 @@ export function AssistChat({
       </View>
     );
   }
-  if (accessState !== "ready") {
+  const hiddenForExport = accessState === "checking" && watch.current?.picking();
+  if (accessState !== "ready" && !hiddenForExport) {
     return (
       <View style={{ padding: 20, gap: 16 }}>
         {accessState === "offline" ? (
@@ -4816,7 +4817,12 @@ export function AssistChat({
     );
   }
   return (
-    <View style={{ flex: 1 }}>
+    <View
+      style={{ flex: 1, opacity: hiddenForExport ? 0 : 1 }}
+      pointerEvents={hiddenForExport ? "none" : "auto"}
+      accessibilityElementsHidden={!!hiddenForExport}
+      importantForAccessibility={hiddenForExport ? "no-hide-descendants" : "auto"}
+    >
       <View style={[row, { justifyContent: "space-between", paddingHorizontal: 16, paddingTop: shortScreen ? 0 : 8 }]}>
         {control(
           "sidebar",
@@ -5190,6 +5196,7 @@ export function AssistChat({
                   <AssistReport
                     outletZone={message.payload.scope?.timezone}
                     rankingCount={message.payload.ranking_export?.count}
+                    beginExport={() => watch.current?.beginExport()}
                     checkedCsv={reportExport(message.payload)}
                     presentation={message.payload.presentation}
                     presentations={message.payload.presentations}
@@ -5546,6 +5553,7 @@ export function AssistChat({
                       }
                       outletZone={reply.scope?.timezone}
                       rankingCount={reply.ranking_export?.count}
+                      beginExport={() => watch.current?.beginExport()}
                       checkedCsv={reportExport(reply)}
                       presentation={reply.presentation}
                       presentations={reply.presentations}

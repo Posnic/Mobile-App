@@ -12,7 +12,7 @@ type Destination = {
 export async function saveReport(
   csv: string,
   pick: () => Promise<Destination>,
-  active = () => true,
+  active: () => boolean | Promise<boolean> = () => true,
 ) {
   let folder: Destination;
   try {
@@ -26,7 +26,7 @@ export async function saveReport(
       return null;
     throw error;
   }
-  if (!active()) return null;
+  if (!(await active())) return null;
   const bytes = new TextEncoder().encode(csv);
   const name =
     "posnic-report-" + new Date().toISOString().replace(/[:.]/g, "-") + ".csv";
