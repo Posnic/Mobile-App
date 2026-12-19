@@ -469,6 +469,7 @@ const turn = z.object({
   review_details: singleReview.nullable().catch(null).optional(),
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
+  ranking_category: z.string().min(1).max(160).optional(),
   ranking_export: z.object({
     count: z.number().int().positive(),
     check: z.string().regex(/^[a-f0-9]{64}$/),
@@ -717,6 +718,7 @@ const savedMessage = z.object({
       complete: turn.shape.complete,
       health_export: turn.shape.health_export,
       catalog_branch: turn.shape.catalog_branch,
+      ranking_category: turn.shape.ranking_category,
       ranking_export: turn.shape.ranking_export,
       pageHashes: turn.shape.pageHashes,
       tax_export: turn.shape.tax_export,
@@ -805,7 +807,7 @@ export class MobileAssist {
     return verifiedHealthCsv(result, ticket.check, presentations);
   }
 
-  async rankingCsv(report: Pick<Partial<AssistTurn>, "ranking_export" | "scope" | "intent">, branch: string) {
+  async rankingCsv(report: Pick<Partial<AssistTurn>, "ranking_export" | "ranking_category" | "scope" | "intent">, branch: string) {
     const { ranking_export: ticket, scope, intent } = report;
     const changed = () => new ApiError("assistReportChanged", 409);
     if (!ticket || !intent || scope?.branch_id !== branch || !scope.from || !scope.to) throw changed();
@@ -813,6 +815,7 @@ export class MobileAssist {
       check: z.string(), columns: z.array(z.string()).min(2),
       rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),
     }) }).parse(await this.request("/reports/product-ranking", {
+      ...(report.ranking_category ? { category: report.ranking_category } : {}),
       intent, report_branch: branch, from: scope.from, to: scope.to, check: ticket.check,
     }));
     if (data.check !== ticket.check || data.rows.length !== ticket.count ||
