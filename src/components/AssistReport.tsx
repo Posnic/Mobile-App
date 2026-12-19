@@ -944,6 +944,10 @@ function ReportBody({
         const saved = await exportReport(csv, async () => {
           if (!active.current) return false;
           if (guard && !(await guard.authorize())) throw Error("Access changed");
+          // A native folder picker can stay open while another till changes the report.
+          if (!active.current) return false;
+          if (checkedCsv && (await checkedCsv()) !== csv)
+            throw Object.assign(new Error("Report changed"), { status: 409 });
           return active.current;
         });
         if (active.current) setSavedFile(saved);
