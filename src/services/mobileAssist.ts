@@ -348,6 +348,16 @@ export const periodLabels = {
 type ReportPeriod = keyof typeof periodLabels;
 const periodChoices = z.array(z.enum(Object.keys(periodLabels) as [ReportPeriod, ...ReportPeriod[]])).min(1).max(8);
 
+const receiptClock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const receiptWindow = z.object({
+  outlet: id,
+  zone: z.string().min(1).max(100),
+  start: receiptClock,
+  end: receiptClock,
+  locale: z.enum(["en", "es", "pt"]),
+}).refine(value => value.start < value.end);
+export const receiptDays = { en: ["Today", "Yesterday"], es: ["Hoy", "Ayer"], pt: ["Hoje", "Ontem"] } as const;
+
 function checkTurn(raw: unknown) {
   const reply = checkReportReply(raw);
   if (!reply || typeof reply !== "object") return reply;
@@ -356,8 +366,16 @@ function checkTurn(raw: unknown) {
   if (plan && Object.keys(data).some(key => (key.endsWith("_review") && key !== "budget_review") ||
       ["action","proposal","receipt_summary","presentations","purchase_return_token"].includes(key)))
     throw new ApiError("assistUnverifiedDraft",409);
-  return { ...data, plan, periods: data.intent === "clarification" && data.period_selection === true
-      ? data.suggestions : undefined };
+  const pending = data.intent === "receipt_help" && data.mode === "clarification" &&
+    id.safeParse(data.conversation_id).success && !data.receipt_context && !data.refund_request
+    ? receiptWindow.safeParse(data.pending_receipt_window) : undefined;
+  const suggestions = data.suggestions;
+  const days = pending?.success ? receiptDays[pending.data.locale] : undefined;
+  const receiptDay = pending?.success && days && Array.isArray(suggestions) &&
+    suggestions.length === days.length && days.every((day, i) => suggestions[i] === day)
+    ? pending.data : undefined;
+  return { ...data, plan, receiptDay, periods: data.intent === "clarification" && data.period_selection === true
+      ? suggestions : receiptDay ? ["today", "yesterday"] : undefined };
 }
 
 const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
@@ -386,6 +404,11 @@ const turn = z.object({
   action: z.object({
     type: z.literal("sale_checkout"),
     lines_text: z.string().trim().min(1),
+  }).optional().catch(undefined),
+  receiptDay: receiptWindow.optional(),
+  receipt_window: z.object({
+    outlet: id, receipt: id,
+    label: z.string().max(110).regex(/^\d{4}-\d\d-\d\d · \d\d:\d\d–\d\d:\d\d \([a-zA-Z0-9_+./-]+\)$/),
   }).optional().catch(undefined),
   periods: periodChoices.optional().catch(undefined),
   invoice_list: cancelledInvoices,

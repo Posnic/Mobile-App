@@ -63,6 +63,7 @@ import { ApiError, PosnicApi } from "../services/api";
 import {
   MobileAssist,
   periodLabels,
+  receiptDays,
   saleSelection,
   type SalePicker,
   type AssistAccess,
@@ -3962,6 +3963,7 @@ export function AssistChat({
       : quote?.items.flatMap(line=>line.damaged_key ? [line.damaged_key] : []) ?? []);
     const lines = quote && qty ? refundLines(quote.available, qty, damaged) : undefined;
     const selection = quote?.damage_requested && !lines?.some(line=>line.condition==="damaged") ? undefined : lines;
+    const compact = transcriptHeight > 0 && transcriptHeight < 360;
     const emptySelection = qty?.every((value) => value === "0");
     const locked = busy || !!queue.length;
     const amount = quote
@@ -4132,8 +4134,8 @@ export function AssistChat({
           borderWidth: 1,
           borderColor: p.line,
           borderRadius: 14,
-          padding: 14,
-          gap: 12,
+          padding: compact ? 8 : 14,
+          gap: compact ? 6 : 12,
           backgroundColor: p.paper,
         }}
       >
@@ -4160,6 +4162,10 @@ export function AssistChat({
             <Text selectable style={{ color: p.ink }}>
               {t("receipt")} · {quote.receipt}
             </Text>
+            {entry.reply.receipt_window?.outlet === branchId &&
+              entry.reply.receipt_window.receipt === entry.reply.receipt_context && (
+                <Text selectable style={{ color: p.muted }}>{entry.reply.receipt_window.label}</Text>
+              )}
             {qty ? (
               <>
                 {quote.available.map((line, i) => (
@@ -5442,14 +5448,18 @@ export function AssistChat({
                     <Text style={{color:p.muted}}>{t("assistDraftOnly")}</Text>
                   </View>
                 )}
-                {reply.intent === "clarification" && reply.periods && i === entries.length - 1 && (
+                {(reply.intent === "clarification" ||
+                  (reply.intent === "receipt_help" && reply.receiptDay?.outlet === branchId && canApplyChanges)) &&
+                  reply.periods && i === entries.length - 1 && (
                   <View testID="report-periods" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                     {[...new Set(reply.periods)].map(period => {
-                      const label = t(periodLabels[period]);
+                      const label = reply.receiptDay
+                        ? receiptDays[reply.receiptDay.locale][period === "today" ? 0 : 1]
+                        : t(periodLabels[period]);
                       const locked = busy || !!queue.length || !!pendingPayment.current;
                       return <Pressable key={period} accessibilityLabel={label} accessibilityRole="button"
                         disabled={locked} accessibilityState={{ disabled: locked }}
-                        onPress={() => submitQuestion(period, false, undefined, true)}
+                        onPress={() => submitQuestion(reply.receiptDay ? label : period, false, undefined, true)}
                         style={({pressed}) => ({
                           minHeight: 46, justifyContent: "center", borderRadius: 12, paddingHorizontal: 14,
                           borderWidth: 1, borderColor: p.line, backgroundColor: pressed ? p.paper : p.soft,
