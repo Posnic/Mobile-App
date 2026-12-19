@@ -405,7 +405,11 @@ function validCohort(v: ReportView) {
   );
 }
 
-function validBalances(views: ReportView[], scope: unknown) {
+function validBalances(
+  views: ReportView[],
+  scope: unknown,
+  explanation?: Record<string, unknown>,
+) {
   if (!scope || typeof scope !== "object" || views.length % 2) return false;
   const dates = ["previous_from", "previous_to", "from", "to"].map((key) => {
     const v = (scope as Record<string, unknown>)[key];
@@ -490,6 +494,65 @@ function validBalances(views: ReportView[], scope: unknown) {
             .every((n, k) => a.stats?.[k]?.[1] === Number(n).toFixed(d))
         )
           return false;
+        if (
+          explanation ||
+          a.stats.length > 3 ||
+          a.columns[1]?.startsWith("Profit impact")
+        ) {
+          const basis =
+            row[0] === "Net profit"
+              ? "Net"
+              : row[0] === "Gross profit"
+                ? "Gross"
+                : null;
+          if (
+            !basis ||
+            (basis === "Gross" && a.rows.length !== 2) ||
+            a.columns[0] !== "Component" ||
+            a.columns[1] !== "Profit impact (" + bridge.unit + ")" ||
+            b.columns.join("|") !== "Component|Previous|Current|Impact" ||
+            a.stats[0]?.[0] !== "Previous " + basis.toLowerCase() + " profit" ||
+            a.stats[1]?.[0] !== "Current " + basis.toLowerCase() + " profit" ||
+            a.stats[2]?.[0] !== "Change"
+          )
+            return false;
+          if (explanation) {
+            const labels = ["Sales before tax", "Cost of goods sold"];
+            if (b.rows[2]?.[0] === "Damaged returns") labels.push("Damaged returns");
+            if (explanation.includes_cash_book) labels.push("Operating expenses");
+            if (
+              explanation.comparison_metric !== (basis === "Gross" ? "gross_profit" : "profit") ||
+              labels.length !== a.rows.length ||
+              labels.some((label, i) => label !== b.rows[i]?.[0])
+            )
+              return false;
+          }
+          const revenue = b.rows[0]!;
+          if (minor(revenue[1]) <= 0 || minor(revenue[2]) <= 0) {
+            if (a.stats.length !== 3) return false;
+            continue;
+          }
+          const margin = (k: number) => {
+            const profit = minor(row[k]),
+              sales = BigInt(minor(revenue[k]));
+            const scaled = BigInt(Math.abs(profit)) * BigInt(10000);
+            const rounded =
+              scaled / sales + BigInt((scaled % sales) * BigInt(2) >= sales);
+            return (
+              (profit < 0 && rounded ? "-" : "") +
+              String(rounded / BigInt(100)) +
+              "." +
+              String(rounded % BigInt(100)).padStart(2, "0") +
+              "%"
+            );
+          };
+          if (
+            a.stats.length !== 4 ||
+            a.stats[3]?.[0] !== basis + " margin" ||
+            a.stats[3][1] !== margin(1) + " → " + margin(2)
+          )
+            return false;
+        }
       } else {
         if (row[0] !== a.rows[j]?.[0] || row[3] !== a.rows[j]?.[1])
           return false;
@@ -858,7 +921,7 @@ export function checkReportReply(raw: unknown) {
       if (v.data[0]?.layout === "performanceReview") {
         const normalized = reviewCharts(v.data, r.scope);
         if (normalized) return { ...r, presentations: normalized };
-      } else if (validBalances(v.data, r.scope)) return raw;
+      } else if (validBalances(v.data, r.scope, r.explain_profit ? r : undefined)) return raw;
     }
   }
   return unavailableReport(r);

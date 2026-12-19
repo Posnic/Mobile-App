@@ -289,3 +289,46 @@ test("profit comparisons and business summaries keep damaged returns separate fr
   summary.rows[2]![2] = "0.124";
   rejected({ ...profit, presentations: [summary, bridge] });
 });
+
+test("profit cards verify the signed margin, labels and currency before display", () => {
+  const series = {
+    ...chart,
+    columns: ["Component", "Profit impact (KWD)"],
+    stats: [
+      ["Previous net profit", "0.500"],
+      ["Current net profit", "-0.500"],
+      ["Change", "-1.000"],
+      ["Net margin", "50.00% → -24.94%"],
+    ],
+  };
+  const values = {
+    ...table,
+    rows: [...table.rows.slice(0, 2), ["Net profit", 0.5, -0.5, -1]],
+  };
+  const reply = { ...profit, presentations: [series, values] };
+  assert.equal(checkReportReply(reply), reply);
+  for (const [index, label, value] of [
+    [0, "Current net profit", "0.500"],
+    [3, "Gross margin", "50.00% → -24.94%"],
+    [3, "Net margin", "50.00% → 24.94%"],
+    [4, "Bonus", "90%"],
+  ] as const) {
+    const stats = series.stats.slice();
+    stats[index] = [label, value];
+    rejected({ ...profit, presentations: [{ ...series, stats }, values] });
+  }
+  rejected({
+    ...profit,
+    presentations: [
+      { ...series, columns: ["Component", "Profit impact (USD)"] },
+      values,
+    ],
+  });
+  rejected({
+    ...profit,
+    presentations: [
+      series,
+      { ...values, columns: ["Component", "Current", "Previous", "Impact"] },
+    ],
+  });
+});
