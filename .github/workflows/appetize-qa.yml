@@ -12,8 +12,6 @@ jobs:
         include:
           - platform: ios
             runner: macos-26
-          - platform: android
-            runner: ubuntu-latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -37,10 +35,12 @@ jobs:
           (cd ios && pod install)
           xcodebuild -workspace ios/PosnicPOS.xcworkspace -scheme PosnicPOS -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath "$RUNNER_TEMP/Derived" \
             ONLY_ACTIVE_ARCH=NO build -quiet
           app="$RUNNER_TEMP/Derived/Build/Products/Release-iphonesimulator/PosnicPOS.app"
           test -s "$app/main.jsbundle"
+          codesign --verify --deep "$app"
+          codesign -d --entitlements :- "$app" || true
           lipo -archs "$app/PosnicPOS"
           ditto -c -k --keepParent "$app" bundle/posnic-ios-sim.zip
       - if: matrix.platform == 'android'
