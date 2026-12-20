@@ -1,0 +1,47 @@
+name: Play bundle preparation
+on:
+  push:
+    branches: [codex/play-bundle-52-20261220]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run check
+      - name: Verify offline inventory and connection recovery before packaging
+        env:
+          POSNIC_PREVIEW_PORT: "18293"
+        run: |
+          set -euo pipefail
+          npm run build:web
+          npx playwright install --with-deps chromium
+          npm run test:e2e -- --workers=2 --forbid-only productCreation.spec.ts inventory.spec.ts catalogueRefresh.spec.ts connections.spec.ts offlineScreens.spec.ts serverSelection.spec.ts
+      - name: Generate native project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build unsigned bundle for local signing
+        working-directory: android
+        run: |
+          set -eu
+          sed -i '/signingConfig signingConfigs.debug/d' app/build.gradle
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon --max-workers=2
+          test -f app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-posnic-play-52
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 3
