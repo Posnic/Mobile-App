@@ -138,27 +138,60 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     } else {
       const fit = page.getByTestId("assist-budget-fit");
       const field = (index: number) => page.getByTestId("assist-budget-" + index);
-      await expect(field(0)).toHaveValue("5");
-      for (const [i, n] of ["0", "4", "5"].entries()) await field(i).fill(n);
+      const packed = process.env.ASSIST_MOBILE_PACKS === "1";
+      await expect(field(0)).toHaveValue(packed ? "6" : "5");
+      for (const [i, n] of ["0", "4", packed ? "6" : "5"].entries()) await field(i).fill(n);
       const review = page.getByTestId("assist-budget-review");
       await expect(review).toBeDisabled();
+      if (packed) {
+        await field(2).fill("5");
+        await expect(review).toBeDisabled();
+        await expect(fit).toHaveCount(0);
+        await expect(field(2)).toHaveAccessibleName(/0 · 4 · 6/);
+        await field(2).scrollIntoViewIfNeeded();
+        await screen("incomplete-pack");
+        const minus = page.getByTestId("assist-budget-minus-2");
+        const plus = page.getByTestId("assist-budget-plus-2");
+        await minus.click();
+        await expect(field(2)).toHaveValue("4");
+        await expect(review).toBeEnabled();
+        await minus.click();
+        await expect(field(2)).toHaveValue("0");
+        await expect(minus).toBeDisabled();
+        await plus.click();
+        await expect(field(2)).toHaveValue("4");
+        await plus.click();
+        await expect(field(2)).toHaveValue("6");
+        await expect(plus).toBeDisabled();
+        const editor = (await page.getByTestId("assist-budget").boundingBox())!;
+        const boxes = [];
+        for (const control of [minus, field(2), plus]) {
+          const box = await control.boundingBox();
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          expect(box!.width).toBeGreaterThanOrEqual(44);
+          expect(box!.x).toBeGreaterThanOrEqual(editor.x + 10);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(editor.x + editor.width - 10);
+          boxes.push(box);
+        }
+        writeFileSync(file("geometry.json"), JSON.stringify({ width, editor, boxes }));
+      }
       await fit.scrollIntoViewIfNeeded();
       await screen("over");
       await fit.click();
-      await expect(field(2)).toHaveValue("3");
+      await expect(field(2)).toHaveValue(packed ? "4" : "3");
       await fit.click();
-      await expect(field(2)).toHaveValue("5");
+      await expect(field(2)).toHaveValue(packed ? "6" : "5");
       await fit.click();
       await expect(field(0)).toHaveValue("0");
       await expect(field(1)).toHaveValue("4");
-      await expect(field(2)).toHaveValue("3");
+      await expect(field(2)).toHaveValue(packed ? "4" : "3");
       await expect(review).toBeEnabled();
       await screen("fit");
       await review.click();
       await expect(approve).toBeVisible();
       await approve.scrollIntoViewIfNeeded();
       await expect(page.getByTestId("assist-purchase-review")).toContainText(
-        "340.00 / 350.00",
+        packed ? "400.00 / 400.00" : "340.00 / 350.00",
       );
     }
     await screen("review");

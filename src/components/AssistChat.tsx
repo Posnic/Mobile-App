@@ -1,6 +1,6 @@
 import { PurchaseHistory } from "./PurchaseHistory";
 import type { PurchaseProgress } from "../services/assistPurchase";
-import { fit, selection, type Plan } from "../services/assistBudget";
+import { fit, selection, quantityOptions, stepQuantity, validQuantity, type Plan } from "../services/assistBudget";
 import { watchAssistAccess, type AccessState } from "../services/assistAccessWatch";
 import { quotationLines } from "../services/assistQuotation";
 import {
@@ -245,7 +245,7 @@ function PurchasePlanEditor({ plan, p, t, busy, review }: {
 }) {
   const [values, change] = useState(() => plan.rows.map(row => String(row.buy)));
   const [undo, restore] = useState<string[]>();
-  const { currency, limit } = plan.scope.budget;
+  const { currency, limit, lot } = plan.scope.budget;
   const money = (n: number) => currency + " " + (BigInt(n) / BigInt(100)) + "." + String(n % 100).padStart(2, "0");
   let total: number | undefined;
   try { total = selection(plan, values).total; } catch { /* Invalid entries stay editable. */ }
@@ -256,20 +256,48 @@ function PurchasePlanEditor({ plan, p, t, busy, review }: {
       <Text accessibilityRole="header" style={{ color: p.ink, fontSize: 17, fontWeight: "700" }}>{t("assistPurchaseReview")}</Text>
       {plan.rows.map((row, index) => {
         const value = values[index]!;
-        const valid = /^\d+$/.test(value) && Number(value) <= row.need;
+        const options = quantityOptions(row.need, lot);
+        const valid = /^\d+$/.test(value) && validQuantity(Number(value), row.need, lot);
+        const edit = (text: string) => {
+          restore(undefined);
+          change(old => old.map((v, i) => i === index ? text : v));
+        };
+        const step = (direction: -1 | 1) => {
+          if (!lot) return null;
+          const next = stepQuantity(value, row.need, lot, direction);
+          const locked = busy || next === undefined;
+          const icon = direction === 1 ? "plus" : "minus";
+          return (
+            <Pressable testID={"assist-budget-" + icon + "-" + index}
+              accessibilityRole="button" accessibilityState={{disabled: locked}}
+              accessibilityLabel={t(direction === 1 ? "inventoryIncrease" : "inventoryDecrease") + " · " + row.name}
+              disabled={locked} onPress={() => { if (!locked) edit(String(next)); }}
+              style={({pressed}) => ({ width: 46, height: 46, borderRadius: 10, borderColor: p.line,
+                borderWidth: 1, backgroundColor: pressed ? p.line : p.soft, opacity: locked ? 0.45 : 1,
+                justifyContent: "center", alignItems: "center" })}>
+              <Feather name={icon} size={18} color={p.accent} />
+            </Pressable>
+          );
+        };
         return (
           <View key={row.id} style={{ gap: 6, paddingTop: 10, borderTopWidth: 1, borderColor: p.line }}>
             <Text style={{ color: p.ink, fontWeight: "600" }}>{row.name}</Text>
             <Text style={{ color: p.muted }}>{row.enabled ? row.supplier + " · " + money(row.unit) : t("assistBudgetMissing")}</Text>
-            {row.enabled && <Text style={{color:p.muted}}>{t("quantity")} · 0–{row.need}</Text>}
-            {row.enabled && <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <TextInput accessibilityLabel={t("quantity") + " · " + row.name + " (0–" + row.need + ")"}
-                testID={"assist-budget-" + index} editable={!busy} value={value} keyboardType="number-pad"
-                style={{ borderRadius: 8, borderWidth: 1, borderColor: valid ? p.line : p.danger, color: p.ink, minHeight: 46, width: 88, padding: 10 }}
-                onChangeText={text => { restore(undefined); change(old => old.map((v, i) => i === index ? text : v)); }} />
-              <Text style={{ color: valid ? p.ink : p.danger, flex: 1, textAlign: "right" }}>
-                {valid ? money(Number(value) * row.unit) : t("quantity") + " 0–" + row.need}
-              </Text>
+            {row.enabled && <Text style={{color:p.muted}}>{t("quantity")} · {options}</Text>}
+            {row.enabled && <View style={{ flexDirection: lot ? "column" : "row", gap: 8, alignItems: lot ? "stretch" : "center" }}>
+              <View style={{flexDirection: "row", alignItems: "center", gap: 8}}>
+                {step(-1)}
+                <TextInput accessibilityLabel={t("quantity") + " · " + row.name + " (" + options + ")"}
+                  testID={"assist-budget-" + index} editable={!busy} value={value} keyboardType="number-pad"
+                  style={{ borderRadius: 8, borderWidth: 1, borderColor: valid ? p.line : p.danger, color: p.ink, minHeight: 46, width: lot ? 0 : 88, minWidth: 0, flex: lot ? 1 : undefined, textAlign: lot ? "center" : "auto", padding: 10 }}
+                  onChangeText={edit} />
+                {step(1)}
+              </View>
+              <View style={{flex: lot ? undefined : 1}}>
+                <Text style={{ color: valid ? p.ink : p.danger, textAlign: "right" }}>
+                  {valid ? money(Number(value) * row.unit) : t("quantity") + " " + options}
+                </Text>
+              </View>
             </View>}
           </View>
         );

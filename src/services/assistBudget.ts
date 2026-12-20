@@ -8,6 +8,59 @@ const cents = z
   .regex(/^\d{1,16}\.\d{2}$/)
   .transform((s) => Number(s.replace(".", "")))
   .pipe(uint);
+const lotSpec = z
+  .object({
+    minimum: uint.positive().max(1000000),
+    multiple: uint.positive().max(1000000),
+  })
+  .strict();
+type Lot = z.infer<typeof lotSpec>;
+
+function bounds(need: number, lot?: Lot) {
+  const { minimum, multiple } = lot ?? { minimum: 1, multiple: 1 };
+  const first = Math.ceil(minimum / multiple) * multiple;
+  const last = Math.ceil(Math.max(need, minimum) / multiple) * multiple;
+  requireMatch(Number.isSafeInteger(last));
+  return { first, last, multiple };
+}
+
+export function validQuantity(n: number, need: number, lot?: Lot) {
+  const { first, last, multiple } = bounds(need, lot);
+  return (
+    Number.isSafeInteger(n) &&
+    (n === 0 || (n >= first && n <= last && n % multiple === 0))
+  );
+}
+
+export function stepQuantity(
+  value: string,
+  need: number,
+  lot: Lot,
+  direction: -1 | 1,
+) {
+  const { first, last, multiple } = bounds(need, lot);
+  const n = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(n)) return undefined;
+  if (direction === 1) {
+    if (n >= last) return undefined;
+    return Math.max(first, (Math.floor(n / multiple) + 1) * multiple);
+  }
+  if (!n) return undefined;
+  if (n <= first) return 0;
+  return Math.min(last, (Math.ceil(n / multiple) - 1) * multiple);
+}
+
+export function quantityOptions(need: number, lot?: Lot) {
+  if (!lot) return "0–" + need;
+  const { first, last, multiple } = bounds(need, lot);
+  const options: (number | string)[] = [0, first];
+  if (last > first) options.push(first + multiple);
+  if (last > first + 3 * multiple) options.push("…");
+  else if (last === first + 3 * multiple) options.push(first + 2 * multiple);
+  if (last > first + multiple) options.push(last);
+  return options.join(" · ");
+}
+
 const budgetSpec = z.object({
   intent: z.literal("purchase_budget"),
   scope: z.object({
@@ -19,6 +72,7 @@ const budgetSpec = z.object({
       currency: z.string().regex(/^[A-Z]{3}$/),
       fast: z.boolean(),
       supplier: z.string().trim().min(1).optional(),
+      lot: lotSpec.optional(),
     }),
   }),
   budget_review: z.object({
@@ -86,7 +140,7 @@ export function purchasePlan(raw: unknown) {
     requireMatch(
       (unit > 0 || (price === "—" && !buy)) &&
         Number.isSafeInteger(unit * need) &&
-        buy <= need &&
+        validQuantity(buy, need, scope.budget.lot) &&
         unit * buy === amount &&
         amount <= left &&
         status ===
@@ -104,7 +158,7 @@ export function purchasePlan(raw: unknown) {
           supplier.replace(/\s+/g, " ").toLowerCase(),
       );
     left -= amount;
-    if (need === buy) complete++;
+    if (need <= buy) complete++;
     const enabled = !!(unit && product.supplier.trim());
     return { ...product, name, need, unit, buy: enabled ? buy : 0, enabled };
   });
@@ -122,7 +176,11 @@ export function selection(plan: Plan, values: string[]) {
   let total = 0;
   const quantities = plan.rows.map(({ enabled, unit, need }, i) => {
     const n = Number(values[i]);
-    requireMatch(/^\d+$/.test(values[i]!) && n <= need && (enabled || !n));
+    requireMatch(
+      /^\d+$/.test(values[i]!) &&
+        validQuantity(n, need, plan.scope.budget.lot) &&
+        (enabled || !n),
+    );
     total += unit * n;
     requireMatch(Number.isSafeInteger(total));
     return n;
@@ -140,7 +198,15 @@ export function fit(plan: Plan, values: string[]) {
   });
   return plan.rows.map(({ unit }, i) => {
     if (filled[i] || !unit) return String(filled[i]);
-    const n = Math.min(quantities[i]!, Math.floor(left / unit));
+    const { minimum, multiple } = plan.scope.budget.lot ?? {
+      minimum: 1,
+      multiple: 1,
+    };
+    const n = Math.min(
+      quantities[i]!,
+      Math.floor(Math.floor(left / unit) / multiple) * multiple,
+    );
+    if (n < minimum) return "0";
     left -= n * unit;
     return String(n);
   });
@@ -178,6 +244,7 @@ export function matchDraft(plan: Plan, values: string[], payload: unknown) {
           currency: z.string(),
           fast: z.boolean(),
           supplier: z.string().optional(),
+          lot: lotSpec.optional(),
           snapshot: z.string(),
           version: z.literal(1),
           quantities: z.array(uint),
@@ -190,6 +257,8 @@ export function matchDraft(plan: Plan, values: string[], payload: unknown) {
       budget.currency === expected.currency &&
       budget.fast === expected.fast &&
       budget.supplier === expected.supplier &&
+      budget.lot?.minimum === expected.lot?.minimum &&
+      budget.lot?.multiple === expected.lot?.multiple &&
       budget.snapshot === expected.snapshot &&
       JSON.stringify(budget.quantities) === JSON.stringify(quantities),
   );
