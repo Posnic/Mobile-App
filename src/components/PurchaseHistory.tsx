@@ -18,6 +18,7 @@ type Props = {
     string
   >;
   busy: boolean;
+  readOnly: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
 };
 export function PurchaseHistory({
@@ -26,6 +27,7 @@ export function PurchaseHistory({
   t,
   p,
   busy,
+  readOnly,
   run,
   currency,
   initial,
@@ -153,6 +155,11 @@ export function PurchaseHistory({
         const cancelled =
           entry.status === "cancelled" || receipts?.status === "cancelled";
         const done = cancelled || receipts?.status === "completed";
+        const expired =
+          !done &&
+          (entry.status === "expired" ||
+            receipts?.review_blocked === "expired");
+        const restricted = readOnly || current?.review_blocked === "read_only";
         return (
           <View
             key={entry.id}
@@ -180,25 +187,38 @@ export function PurchaseHistory({
                 {receipts.saved.map((r) => r.po_id).join(" · ")}
               </Text>
             )}
-            {focused && !done && (!current || !current.reviewable) && !busy && (
-              <Text accessibilityRole="alert" style={{ color: p.ink }}>
-                {t(conflict ? "scheduleUnknown" : "inventoryUncertain")}
-              </Text>
-            )}
+            {focused &&
+              !done &&
+              !expired &&
+              !busy &&
+              (current &&
+              (current.review_blocked === "read_only" ||
+                (readOnly && current.reviewable)) ? (
+                <Text accessibilityLiveRegion="polite" style={{ color: p.ink }}>
+                  {t("assistRead")} · {t("assistRemaining")} ·{" "}
+                  {current.remaining}
+                </Text>
+              ) : !current?.reviewable ? (
+                <Text accessibilityRole="alert" style={{ color: p.ink }}>
+                  {t(conflict ? "scheduleUnknown" : "inventoryUncertain")}
+                </Text>
+              ) : null)}
             {cancelled && (
               <Text accessibilityLiveRegion="polite" style={{ color: p.ink }}>
                 {t("inventorycancelled")}
               </Text>
             )}
-            {entry.status === "expired" && (
-              <Text style={{ color: p.muted }}>{t("assistOrderExpired")}</Text>
+            {expired && (
+              <Text accessibilityLiveRegion="polite" style={{ color: p.muted }}>
+                {t("assistOrderExpired")}
+              </Text>
             )}
             {!done &&
-              entry.status !== "expired" &&
-              (!current?.reviewable ? (
+              !expired &&
+              (restricted || !current?.reviewable ? (
                 button(
                   "check-" + i,
-                  focused
+                  focused || restricted
                     ? t("refresh") + " · #" + entry.id.slice(-6)
                     : entry.status === "completed"
                       ? t("assistPurchaseSaved")

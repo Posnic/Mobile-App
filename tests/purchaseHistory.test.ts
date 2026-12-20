@@ -136,7 +136,11 @@ test("history pagination requires a unique list and a cursor matching the last e
 test("cancelled reviews keep other purchase history visible and cannot resume", () => {
   const created_at = new Date().toISOString();
   const page = purchasePage.parse({
-    version: 1, branch_id: other, filter: type, unfinished: false, next: null,
+    version: 1,
+    branch_id: other,
+    filter: type,
+    unfinished: false,
+    next: null,
     entries: [
       { id, created_at, type, status: "cancelled" },
       { id: other, created_at, type, status: "pending" },
@@ -144,7 +148,11 @@ test("cancelled reviews keep other purchase history visible and cannot resume", 
   });
   assert.equal(page.entries.length, 2);
   const stopped = {
-    ...data, status: "cancelled", remaining: 2, saved: [], resumable: false,
+    ...data,
+    status: "cancelled",
+    remaining: 2,
+    saved: [],
+    resumable: false,
   };
   assert.equal(readProgress({ data: stopped }, id).reviewable, false);
   for (const change of [
@@ -153,4 +161,30 @@ test("cancelled reviews keep other purchase history visible and cannot resume", 
     { saved: [row], remaining: 1 },
   ])
     assert.throws(() => readProgress({ data: { ...stopped, ...change } }, id));
+});
+
+test("blocked purchase reviews preserve verified progress without offering approval", () => {
+  const blocked = { ...data, resumable: false, review_blocked: "read_only" };
+  for (const status of ["partial", "pending"]) {
+    const review = readProgress({ data: { ...blocked, status } }, id);
+    assert.equal(review.reviewable, false);
+    assert.equal(review.review_blocked, "read_only");
+    assert.deepEqual(review.saved, [row]);
+  }
+  const expired = {
+    ...blocked,
+    status: "pending",
+    saved: [],
+    remaining: 2,
+    review_blocked: "expired",
+  };
+  assert.equal(readProgress({ data: expired }, id).review_blocked, "expired");
+  for (const invalid of [
+    { ...blocked, resumable: true },
+    { ...expired, reopenable: true },
+    { ...blocked, review_blocked: "expired" },
+    { ...expired, status: "completed" },
+    { ...blocked, review_blocked: "unknown" },
+  ])
+    assert.throws(() => readProgress({ data: invalid }, id));
 });

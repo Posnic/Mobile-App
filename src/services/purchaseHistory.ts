@@ -61,6 +61,7 @@ export function readProgress(response: unknown, action: string) {
         saved,
         resumable: z.boolean(),
         reopenable: z.boolean().optional(),
+        review_blocked: z.enum(["expired", "read_only"]).optional(),
       }),
     })
     .parse(response);
@@ -77,6 +78,16 @@ export function readProgress(response: unknown, action: string) {
   if (
     data.status === "cancelled" &&
     (rows.length || data.resumable || data.reopenable)
+  )
+    throw Error("invalidServer");
+  if (
+    data.review_blocked &&
+    (data.reopenable ||
+      data.resumable ||
+      !data.remaining ||
+      !["pending", "partial", "needs_review"].includes(data.status) ||
+      (data.review_blocked === "expired" &&
+        (data.status !== "pending" || rows.length > 0)))
   )
     throw Error("invalidServer");
   if (data.status === "completed")

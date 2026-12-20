@@ -4881,7 +4881,7 @@ export function AssistChat({
               </Text>
               {control("settings", t("settings"), () => setSettings(true))}
             </View>
-            {canApplyChanges && <PurchaseHistory key={checkoutScope} {...{api,branchId,t,p,busy,run,currency}} />}
+            {access?.cloud && <PurchaseHistory readOnly={!canApplyChanges} key={checkoutScope+":"+access.mode} {...{api,branchId,t,p,busy,run,currency}} />}
             <View
               style={[
                 row,
@@ -5394,9 +5394,9 @@ export function AssistChat({
                   refundPanel(entries[i]!, i)
                 ) : reply.review_details && validCataloguePreview(reply) ? (
                   recordApproval(i, entries[i]!)
-                ) : canApplyChanges && reply.intent === "workflow_history" &&
+                ) : access?.cloud && reply.intent === "workflow_history" &&
                   reply.workflow_history?.branch_id === branchId ? (
-                  <PurchaseHistory key={checkoutScope+":"+i} initial={reply.workflow_history}
+                  <PurchaseHistory readOnly={!canApplyChanges} key={checkoutScope+":"+access.mode+":"+i} initial={reply.workflow_history}
                     {...{api,branchId,t,p,busy,run,currency}} />
                 ) : reply.quotation_review || entries[i]?.supplierOutcome ||
                   (result && entries[i]?.settled && reply.receipt_summary) ||
