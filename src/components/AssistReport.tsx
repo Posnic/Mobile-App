@@ -731,7 +731,12 @@ function ReportBody({
   const month = calendar?.months[monthIndex];
   const day = month?.days.find((d) => d.date === picked) ?? month?.days.at(-1);
   const [availableWidth, setAvailableWidth] = useState(0);
-  const { fontScale, height: screenHeight } = useWindowDimensions();
+  const { fontScale, height: screenHeight, width: screenWidth } = useWindowDimensions();
+  // Keep related fields together above the composer on short landscape screens.
+  const pairedFields =
+    screenHeight < 420 &&
+    screenWidth >= 600 * Math.max(1, fontScale) &&
+    v.columns.length === 4;
   const compactDates = availableWidth < 7 * Math.max(44, 32 * fontScale);
   const columns = compactDates ? 4 : 7;
   const lead = compactDates ? 0 : (month?.offset ?? 0);
@@ -1789,12 +1794,15 @@ function ReportBody({
               }}
             >
               <View
-                style={{ gap: 5 }}
+                style={[
+                  { gap: 5 },
+                  pairedFields && { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+                ]}
                 ref={selected === row ? selectedContent : undefined}
                 accessible={Platform.OS !== "web" && selected === row}
               >
                 {row.map((cell, j) => cell === "" && v.columns[j] === "Unit" ? null : (
-                  <View key={j} style={pair}>
+                  <View key={j} style={[pair, pairedFields && { width: "48%" }]}>
                     <Text style={muted}>{v.columns[j]}</Text>
                     <Text
                       selectable
