@@ -3,6 +3,7 @@ import type { PurchaseProgress } from "../services/assistPurchase";
 import { fit, selection, quantityOptions, stepQuantity, validQuantity, type Plan } from "../services/assistBudget";
 import { watchAssistAccess, type AccessState } from "../services/assistAccessWatch";
 import { quotationLines } from "../services/assistQuotation";
+import { mergeApproval } from "../services/assistMerge";
 import {
   deliveryLines,
   type DeliveryLine,
@@ -2217,6 +2218,15 @@ export function AssistChat({
               }}
             />
           </>
+        )}
+        {valid && !filtered && !editing && !pendingDecision && reply.catalog_kind === "merge_items" && (
+          <View testID="merge-balances" style={{ gap: 4 }}>
+            {mergeApproval(reply)?.merge_rows.map(([sku, action, before, after]) => (
+              <Text key={sku} style={{ color: p.ink, fontWeight: "600", lineHeight: 21 }}>
+                {sku} · {action} · {before} → {after}
+              </Text>
+            ))}
+          </View>
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {editing ? (
@@ -5515,6 +5525,27 @@ export function AssistChat({
                     <Text style={{color:p.muted}}>{t("assistDraftOnly")}</Text>
                   </View>
                 )}
+                {reply.intent === "duplicate_products" && reply.mergeChoices &&
+                  canApplyChanges && reply.catalog_branch === branchId &&
+                  reply.conversation_id === conversation && i === entries.length - 1 && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      {reply.mergeChoices.map(label => {
+                        const locked = busy || !!queue.length || !!pendingPayment.current;
+                        return (
+                          <Pressable key={label} accessibilityRole="button" accessibilityLabel={label}
+                            disabled={locked} accessibilityState={{ disabled: locked }}
+                            onPress={() => submitQuestion(label, false, undefined, true)}
+                            style={({ pressed }) => ({
+                              minHeight: 48, maxWidth: "100%", justifyContent: "center", borderRadius: 12,
+                              paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: p.line,
+                              backgroundColor: pressed ? p.paper : p.soft, opacity: locked ? 0.55 : 1,
+                            })}>
+                            <Text style={{ color: p.ink, fontWeight: "600" }}>{label}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
                 {(reply.intent === "clarification" ||
                   (reply.intent === "receipt_help" && reply.receiptDay?.outlet === branchId && canApplyChanges)) &&
                   reply.periods && i === entries.length - 1 && (

@@ -14,6 +14,48 @@ const rows = z
   );
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
+// Server choices are requests for a preview only. Rebuild the text from
+// the displayed codes instead of sending arbitrary suggestion strings.
+const mergeCode = z.string().regex(/^[\w.-]{1,100}$/);
+const duplicateReport = z.object({
+  intent: z.literal("duplicate_products"),
+  conversation_id: id,
+  catalog_branch: id,
+  presentation: z.object({
+    version: z.literal(1),
+    itemEditor: z.literal(true),
+    columns: z.tuple([z.literal("Current name"), z.literal("SKU"), z.literal("Reason")]),
+    itemIds: z.array(id).min(2).max(50),
+    rows: z.array(z.tuple([z.string().trim().min(1), z.string(), z.string()])).min(2).max(50),
+  }),
+  suggestions: z.array(z.string()).min(2).max(4),
+  action: z.undefined().optional(),
+  proposal: z.undefined().optional(),
+  presentations: z.undefined().optional(),
+});
+
+export function mergeChoices(raw: unknown) {
+  const parsed = duplicateReport.safeParse(raw);
+  if (!parsed.success) return undefined;
+  const { presentation: { rows, itemIds }, suggestions } = parsed.data;
+  if (new Set(itemIds).size !== rows.length || itemIds.length !== rows.length ||
+      (suggestions.length !== 2 && suggestions.length !== 4)) return undefined;
+  const codes = suggestions.map(text => text.slice("Keep SKU ".length));
+  if (new Set(codes.map(code => code.toLowerCase())).size !== codes.length) return undefined;
+  const choices: string[] = [];
+  const normalize = (name: string) => name.replace(/\s+/g, " ").toLowerCase();
+  for (const [i, code] of codes.entries()) {
+    if (!mergeCode.safeParse(code).success || suggestions[i] !== "Keep SKU " + code) return undefined;
+    const matches = rows.filter(row => row[1].toLowerCase() === code.toLowerCase());
+    const [match] = matches;
+    if (!match || matches.length !== 1 || match[1] !== code) return undefined;
+    const pair = rows.filter(row => normalize(row[0]) === normalize(match[0]));
+    if (pair.length !== 2 || !pair.every(row => codes.includes(row[1]))) return undefined;
+    choices.push("Keep SKU " + code);
+  }
+  return choices;
+}
+
 const review = z.object({
   intent: z.literal("catalog_review"),
   catalog_kind: z.literal("merge_items"),

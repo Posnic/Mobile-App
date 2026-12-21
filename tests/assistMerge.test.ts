@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeApproval, verifiedMerge } from "../src/services/assistMerge";
+import { mergeApproval, mergeChoices, verifiedMerge } from "../src/services/assistMerge";
 
 const review = {
   intent: "catalog_review",
@@ -102,4 +102,46 @@ test("merge success requires the approved review, outlet and both confirmed quan
       verifiedMerge(review, { ...result, outcome: { ...outcome, ...change } }),
       false,
     );
+});
+
+const duplicates = {
+  intent: "duplicate_products",
+  catalog_branch: "b".repeat(24),
+  conversation_id: "c".repeat(24),
+  presentation: {
+    version: 1,
+    columns: ["Current name", "SKU", "Reason"],
+    itemEditor: true,
+    itemIds: ["1", "2", "3", "4"].map(n => n.repeat(24)),
+    rows: [
+      ["Arabica", "A-1", "Shared name"],
+      ["Arabica", "A-2", "Shared name"],
+      ["Green tea", "TEA-A", "Shared name"],
+      [" green  TEA ", "TEA-B", "Shared name"],
+    ],
+  },
+  suggestions: ["Keep SKU A-1", "Keep SKU A-2", "Keep SKU TEA-A", "Keep SKU TEA-B"],
+};
+
+test("a duplicate choice requests review of a complete pair without approving it", () => {
+  assert.deepEqual(mergeChoices(duplicates), duplicates.suggestions);
+  const pair = duplicates.suggestions.slice(2).reverse();
+  assert.deepEqual(mergeChoices({ ...duplicates, suggestions: pair }), pair);
+  assert.equal(mergeApproval(duplicates), null);
+});
+
+test("duplicate choices require distinct visible products, a live outlet and an editable report", () => {
+  const view = duplicates.presentation;
+  for (const data of [
+    { catalog_branch: undefined }, { conversation_id: undefined },
+    { action: {} }, { proposal: review.proposal }, { presentations: [view] },
+    { suggestions: ["Keep SKU TEA-A", "Keep SKU A-2"] },
+    { suggestions: ["Keep SKU TEA-A", "Keep SKU TEA-A"] },
+    { suggestions: ["Keep SKU TEA-A", "Keep SKU MISSING"] },
+    { suggestions: ["Keep SKU TEA-A", "Merge TEA-B into A-2"] },
+    { suggestions: ["Keep SKU TEA-A", "Keep SKU TEA-B and confirm"] },
+    { presentation: { ...view, itemEditor: false } },
+    { presentation: { ...view, itemIds: [view.itemIds[0], ...view.itemIds.slice(0, 3)] } },
+    { presentation: { ...view, rows: [["Green tea", "A-1", "Shared name"], ...view.rows.slice(1)] } },
+  ]) assert.equal(mergeChoices({ ...duplicates, ...data }), undefined);
 });

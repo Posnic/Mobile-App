@@ -40,7 +40,7 @@ import {
   type ScheduleAction,
 } from "./assistSchedule";
 import { bundleApproval, verifiedBundle } from "./assistBundle";
-import { mergeApproval, verifiedMerge } from "./assistMerge";
+import { mergeApproval, mergeChoices, verifiedMerge } from "./assistMerge";
 import { healthTicket, verifiedHealthCsv } from "./assistHealthCsv";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
@@ -388,7 +388,9 @@ function checkTurn(raw: unknown) {
   const receiptDay = pending?.success && days && Array.isArray(suggestions) &&
     suggestions.length === days.length && days.every((day, i) => suggestions[i] === day)
     ? pending.data : undefined;
-  return { ...data, plan, receiptDay, periods: data.intent === "clarification" && data.period_selection === true
+  return { ...data, plan, receiptDay,
+    mergeChoices: data.intent === "duplicate_products" ? mergeChoices(data) : undefined,
+    periods: data.intent === "clarification" && data.period_selection === true
       ? suggestions : receiptDay ? ["today", "yesterday"] : undefined };
 }
 
@@ -420,6 +422,7 @@ const turn = z.object({
     lines_text: z.string().trim().min(1),
   }).optional().catch(undefined),
   receiptDay: receiptWindow.optional(),
+  mergeChoices: z.array(z.string()).optional(),
   receipt_window: z.object({
     outlet: id, receipt: id,
     label: z.string().max(110).regex(/^\d{4}-\d\d-\d\d · \d\d:\d\d–\d\d:\d\d \([a-zA-Z0-9_+./-]+\)$/),
