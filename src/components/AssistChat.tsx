@@ -379,7 +379,7 @@ function currentCart(entry?: Pick<Entry, "reply" | "result">) {
 }
 type QueuedQuestion = {
   model?: ModelChoice;
-  selection?: { label: string; cart?: string; check?: BasketCheck };
+  selection?: { label: string; cart?: string; check?: BasketCheck; movementItemId?: string };
   cashReview?: string;
   pausedCart?: string;
   tender?: string;
@@ -2480,6 +2480,7 @@ export function AssistChat({
               : undefined),
           entry.model,
           entry.selection?.check,
+          entry.selection?.movementItemId,
         );
         const basket = reply.intent === "sale_checkout_action" && reply.action &&
           canApplyChanges && !currentCart(pending) && !pending?.suspendedSale
@@ -5698,7 +5699,7 @@ export function AssistChat({
                   !result &&
                   branchId &&
                   reply.scope?.branch_id === branchId &&
-                  !!reply.promotion_choices?.length && (
+                  (!!reply.promotion_choices?.length || (reply.intent === "stock_movements" && !!reply.stock_choices?.length)) && (
                     <View
                       style={{
                         flexDirection: "row",
@@ -5707,13 +5708,20 @@ export function AssistChat({
                         marginVertical: 8,
                       }}
                     >
-                      {promotionOptions(reply).map(({ code, question }) => (
+                      {(reply.intent === "stock_movements"
+                        ? (reply.stock_choices ?? []).map(({ item_id, label, prompt }) => ({
+                            code: label, question: prompt, movementItemId: item_id,
+                          }))
+                        : promotionOptions(reply).map(option => ({ ...option, movementItemId: undefined }))
+                      ).map(({ code, question, movementItemId }) => (
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={code}
-                          key={code}
+                          key={movementItemId ?? code}
                           disabled={busy || queue.length > 0}
-                          onPress={() => submitQuestion(question, false)}
+                          onPress={() => submitQuestion(question, false,
+                            movementItemId ? { label: question, movementItemId } : undefined,
+                          )}
                           style={({ pressed }) => ({
                             borderWidth: 1,
                             borderColor: p.accent,

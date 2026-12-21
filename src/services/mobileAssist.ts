@@ -533,6 +533,13 @@ const turn = z.object({
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
   ranking_category: z.string().min(1).max(160).optional(),
+  stock_choices: z.array(z.object({
+    item_id: id,
+    label: z.string().trim().min(1).max(512),
+    prompt: z.string().trim().max(1000).regex(
+      /^Show (?:(?:(?:incoming|outgoing) )?stock transfers|stock movements|unusual stock adjustments) for [^\r\n]+$/i,
+    ),
+  })).min(1).max(5).optional().catch(undefined),
   stock_direction: z.enum(["incoming", "outgoing", "both", "outliers"]).optional().catch(undefined),
   ledger_export: z.object({
     when: z.string().min(1).max(40),
@@ -793,6 +800,7 @@ const savedMessage = z.object({
       health_export: turn.shape.health_export,
       catalog_branch: turn.shape.catalog_branch,
       ranking_category: turn.shape.ranking_category,
+      stock_choices: turn.shape.stock_choices,
       stock_direction: turn.shape.stock_direction,
       ledger_export: turn.shape.ledger_export,
       ranking_export: turn.shape.ranking_export,
@@ -1506,13 +1514,15 @@ export class MobileAssist {
     cartReview?: string,
     model?: ModelChoice,
     check?: BasketCheck,
+    movementItemId?: string,
   ) {
     const reply = z.object({ data: z.preprocess(checkTurn, turn) }).parse(
       await this.request("/ask", {
         question,
         conversation_id: conversation,
         receipt_context: receiptContext,
-        cart_review: check ? undefined : cartReview,
+        cart_review: check || movementItemId ? undefined : cartReview,
+        movement_item_id: movementItemId,
         basket_selection: check,
         ...modelFields(model),
         client: {
