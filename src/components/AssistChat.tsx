@@ -6240,6 +6240,14 @@ export function AssistChat({
                         })
                       }
                     >
+                      {reply.cash_review && !entries[i]?.staleSale && reply.receipt_summary?.customer &&
+                        reply.receipt_summary.lines?.some(line => line.customer_price) && (
+                          <Text testID="assist-priced-customer" style={{
+                            color: p.onAccent, paddingHorizontal: 12, textAlign: "center",
+                          }}>
+                            {reply.receipt_summary.customer} · {reply.receipt_summary.currency} {reply.receipt_summary.total.toFixed(reply.receipt_summary.currencyDigits)}
+                          </Text>
+                        )}
                       <Text
                         style={{
                           color: p.onAccent,
