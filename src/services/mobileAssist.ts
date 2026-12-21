@@ -448,6 +448,8 @@ const turn = z.object({
     .optional()
     .catch(undefined),
   ...reportFields,
+  employee_ids: z.array(id).min(1).max(500).optional().catch(undefined),
+  employee_revision: z.string().regex(/^[a-f0-9]{64}$/).optional().catch(undefined),
   intent: z.string().optional(),
   period: z.string().optional().catch(undefined),
   complete: z.boolean().optional().catch(undefined),
@@ -761,6 +763,8 @@ const savedMessage = z.object({
       taxId: id.nullish(),
       receipt_context: id.optional(),
       intent: turn.shape.intent,
+      employee_ids: turn.shape.employee_ids,
+      employee_revision: turn.shape.employee_revision,
       scope: turn.shape.scope,
       period: turn.shape.period,
       complete: turn.shape.complete,
@@ -1052,8 +1056,14 @@ export class MobileAssist {
     else await this.request(path + "/" + action, body);
     return this.schedules(scope);
   }
-  async authorizeAgeingExport(branch: string, expected: string) {
-    const result = await this.request("/access?check=stock-ageing&branch=" + encodeURIComponent(branch));
+  async authorizeStockExport(branch: string, expected: string, report: AssistTurn | SavedMessage["payload"]) {
+    const result = report.intent === "stock_movements"
+      ? await this.request("/reports/stock-movements/verify", {
+          report_branch: branch,
+          employee_ids: report.employee_ids,
+          employee_revision: report.employee_revision,
+        })
+      : await this.request("/access?check=stock-ageing&branch=" + encodeURIComponent(branch));
     const { data } = z.object({ data: z.object({ branch_id: z.string(), accessRevision: revision }) }).parse(result);
     if (data.branch_id !== branch || data.accessRevision !== expected)
       throw Object.assign(new Error("Access changed"), { status: 403 });

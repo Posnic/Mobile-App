@@ -17,8 +17,8 @@ const rawView = z
     openPayment: z.boolean().optional().catch(undefined),
     amount: z.string().optional().catch(undefined),
     title: z.string().trim().min(1),
-    columns: z.array(z.string().min(1)).min(2).max(8),
-    rows: z.array(z.array(scalar).max(8)).max(1000),
+    columns: z.array(z.string().min(1)).min(2).max(11),
+    rows: z.array(z.array(scalar).max(11)).max(1000),
     stats: z
       .array(z.tuple([z.string(), scalar]))
       .max(8)

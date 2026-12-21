@@ -2585,9 +2585,11 @@ export function AssistChat({
     });
   };
   function exportPermission(reply: AssistTurn | SavedMessage["payload"]) {
-    if (reply.intent !== "stock_ageing") return undefined;
+    if (reply.intent !== "stock_ageing" && reply.intent !== "stock_movements") return undefined;
+    if (reply.intent === "stock_movements" && reply.presentation?.columns.includes("Changed by") &&
+        (!reply.employee_ids?.length || !reply.employee_revision)) return null;
     return branchId && reply.scope?.branch_id === branchId && initialRevision
-      ? () => api.authorizeAgeingExport(branchId, initialRevision)
+      ? () => api.authorizeStockExport(branchId, initialRevision, reply)
       : null;
   }
 

@@ -18,6 +18,21 @@ import {
   type ReportView,
 } from "../src/services/assistReport";
 
+test("stock adjustments retain reason and operator limits and reject incomplete rows", () => {
+  const columns = ["Item", "Outlet time", "Reason", "Before", "After", "Change", "Item limit",
+    "Result", "Reason limit", "Changed by", "Operator limit"];
+  const row = ["Oil", "10:00", "Damage", 100, 96, -4, 23.5, "Above reason limit", 1, "Owner", 10];
+  const parse = (labels: string[], values: (string | number)[]) =>
+    reportFields.presentation.parse({ version: 1, title: "Stock adjustment review",
+      layout: "visitHistory", columns: labels, rows: [values] });
+  for (const width of [9, 11]) {
+    const values = row.slice(0, width);
+    assert.deepEqual(parse(columns.slice(0, width), values)?.rows, [values]);
+  }
+  assert.equal(parse(columns, row.slice(0, 9)), undefined);
+  assert.equal(parse([...columns, "Extra"], [...row, 0]), undefined);
+});
+
 test("inventory age validates all six cost bands and retains a zero-cost table", () => {
   const source = {
     version: 1,
