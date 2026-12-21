@@ -740,7 +740,7 @@ function ReportBody({
   const pairedFields =
     screenHeight < 420 &&
     screenWidth >= 600 * Math.max(1, fontScale) &&
-    v.columns.length === 4;
+    (v.columns.length === 4 || (v.columns.length === 5 && !!v.currencyColumns));
   const compactDates = availableWidth < 7 * Math.max(44, 32 * fontScale);
   const columns = compactDates ? 4 : 7;
   const lead = compactDates ? 0 : (month?.offset ?? 0);
@@ -1765,7 +1765,9 @@ function ReportBody({
                   pendingRow.current = null;
                   const element = node as unknown as HTMLElement;
                   element.focus({ preventScroll: true });
-                  element.scrollIntoView({ block: "nearest" });
+                  // In landscape the return button can make the row taller than
+                  // the transcript. Reveal the values before its action.
+                  element.scrollIntoView({ block: pairedFields ? "start" : "nearest" });
                 }
               }}
               onLayout={(e) => {
