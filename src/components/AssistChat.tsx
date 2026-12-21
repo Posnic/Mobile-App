@@ -2595,6 +2595,9 @@ export function AssistChat({
   }
 
   function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
+    if (reply.presentation?.layout === "stockPlanning" && reply.period === "reorder_planning")
+      return branchId && reply.scope?.branch_id === branchId && reply.scope.planning_export
+        ? () => api.planningCsv(reply, branchId) : null;
     if (reply.intent === "stock_movements" && reply.stock_direction !== "outliers")
       return branchId && reply.scope?.branch_id === branchId && initialRevision && reply.ledger_export
         ? () => api.ledgerCsv(reply, branchId, initialRevision) : null;
@@ -5265,7 +5268,7 @@ export function AssistChat({
                 {!user && !message.payload.recent_sales && (
                   <AssistReport
                     outletZone={message.payload.scope?.timezone}
-                    rankingCount={message.payload.ranking_export?.count ?? message.payload.ledger_export?.count}
+                    rankingCount={message.payload.ranking_export?.count ?? message.payload.ledger_export?.count ?? message.payload.scope?.planning_export?.count}
                     beginExport={() => watch.current?.beginExport()}
                     authorizeCsv={exportPermission(message.payload)}
                     checkedCsv={reportExport(message.payload)}
@@ -5627,7 +5630,7 @@ export function AssistChat({
                           : undefined
                       }
                       outletZone={reply.scope?.timezone}
-                      rankingCount={reply.ranking_export?.count ?? reply.ledger_export?.count}
+                      rankingCount={reply.ranking_export?.count ?? reply.ledger_export?.count ?? reply.scope?.planning_export?.count}
                       beginExport={() => watch.current?.beginExport()}
                       authorizeCsv={exportPermission(reply)}
                       checkedCsv={reportExport(reply)}

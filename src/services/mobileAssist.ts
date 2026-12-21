@@ -443,6 +443,15 @@ const turn = z.object({
       to: z.string().optional().catch(undefined),
       timezone: z.string().optional().catch(undefined),
       signature: z.string().optional(),
+      lookback_days: z.number().int().positive().max(90).optional().catch(undefined),
+      coverage_days: z.number().int().positive().max(90).optional().catch(undefined),
+      within_horizon: z.boolean().optional().catch(undefined),
+      product_count: z.number().int().nonnegative().optional().catch(undefined),
+      planning_export: z.object({
+        count: z.number().int().positive().max(5000),
+        check: z.string().regex(/^[a-f0-9]{64}$/),
+        digest: z.string().regex(/^[a-f0-9]{64}$/),
+      }).optional().catch(undefined),
       selected: id.optional(),
     })
     .optional()
@@ -895,12 +904,33 @@ export class MobileAssist {
     return this.verifiedCsv(result, ticket, false);
   }
 
-  private verifiedCsv(result: unknown, ticket: { count: number; check: string; digest: string }, breakdown: boolean) {
+  async planningCsv(report: AssistTurn | SavedMessage["payload"], branch: string) {
+    const { scope, intent, presentation } = report;
+    const ticket = scope?.planning_export;
+    if (!ticket || !intent || !scope?.from || !scope.to || scope.branch_id !== branch ||
+        !scope.lookback_days || !scope.coverage_days || ticket.count !== scope.product_count ||
+        presentation?.layout !== "stockPlanning" || presentation.rows.length !== Math.min(ticket.count, 500))
+      throw new ApiError("assistReportChanged", 409);
+    const result = await this.request("/reports/stock-planning", {
+      intent, report_branch: branch, from: scope.from, to: scope.to, planning_export: ticket,
+      lookback_days: scope.lookback_days, coverage_days: scope.coverage_days,
+      within_horizon: scope.within_horizon === true,
+    });
+    return this.verifiedCsv(result, ticket, false, { branch, preview: presentation });
+  }
+
+  private verifiedCsv(result: unknown, ticket: { count: number; check: string; digest: string },
+    breakdown: boolean, plan?: { branch: string; preview: NonNullable<AssistTurn["presentation"]> }) {
     const { data } = z.object({ data: z.object({
-      check: z.string(), columns: z.array(z.string()).min(2),
+      check: z.string().optional(), report_branch: id.optional(), columns: z.array(z.string()).min(2),
       rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),
     }) }).parse(result);
-    if (data.check !== ticket.check || data.rows.length !== ticket.count ||
+    const matches = plan
+      ? data.report_branch === plan.branch &&
+        JSON.stringify(data.columns) === JSON.stringify(plan.preview.columns) &&
+        JSON.stringify(data.rows.slice(0, 500)) === JSON.stringify(plan.preview.rows)
+      : data.check === ticket.check;
+    if (!matches || data.rows.length !== ticket.count ||
         data.rows.some(row => row.length !== data.columns.length) ||
         bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, data.rows])))) !== ticket.digest)
       throw new ApiError("assistReportChanged", 409);
