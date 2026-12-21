@@ -5763,7 +5763,11 @@ export function AssistChat({
                         const picker = reply.basket_picker!;
                         const lines = picker.lines.map((text, index) => index === picker.line
                           ? picker.quantity + " x @item:" + item.id : text).join("\n");
-                        const label = picker.quantity + " × " + item.name;
+                        // Stock checks use one unit internally to resolve the SKU.
+                        // That quantity was never requested by the operator.
+                        const label = picker.enquiry === "stock"
+                          ? [picker.actionLabel, item.name].filter(Boolean).join(" · ")
+                          : picker.quantity + " × " + item.name;
                         submitQuestion(label, false, { label, check: { enquiry: picker.enquiry, lines } });
                       }}
                     />

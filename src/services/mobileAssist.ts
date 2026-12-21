@@ -402,6 +402,7 @@ const turn = z.object({
   plan: z.unknown().transform(purchasePlan).optional(),
   basket_picker: z.object({
     enquiry, choices, query: z.string(),
+    actionLabel: z.string().trim().min(1).max(160).optional().catch(undefined),
     lines: z.array(z.string()),
     line: z.number().int().nonnegative(),
     quantity: z.number().finite().positive(),
