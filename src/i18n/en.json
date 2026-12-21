@@ -171,6 +171,7 @@
   "duplicateCode": "That quick code is already used.",
   "multipleMatches": "More than one item uses this code. Select the correct item.",
   "invalidCode": "Use up to six digits for the quick code.",
+  "assistCashEntry": "Enter the cash received or choose {exact}.",
   "assistTenderPrecision": "Enter a valid amount. Maximum decimal places: {digits}.",
   "invalidAmount": "Enter a valid amount with at most two decimal places.",
   "insufficientCash": "Cash received is less than the total.",

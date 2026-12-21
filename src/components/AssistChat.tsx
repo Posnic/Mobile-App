@@ -33,6 +33,7 @@ import React, {
   useState,
 } from "react";
 import {
+  Platform,
   AppState,
   ActivityIndicator,
   ScrollView,
@@ -2479,7 +2480,7 @@ export function AssistChat({
             const cash = tenderPreview(pending.reply.receipt_summary, pending.tender);
             if (cash?.problem) {
               setError(cash.problem === "invalidAmount"
-                ? tenderHint(cash.digits)
+                ? cash.raw.trim() ? tenderHint(cash.digits) : cashEntryHint(pending.reply)
                 : t(cash.problem));
               return;
             }
@@ -3185,6 +3186,11 @@ export function AssistChat({
       !b.bundle_offer
     );
   }
+  function cashEntryHint(reply: AssistTurn) {
+    const language = reply.receipt_summary?.review_language;
+    const wording = language ? translator(language) : t;
+    return wording("assistCashEntry").replace("{exact}", cashCopy(reply)?.exact ?? t("exact"));
+  }
   function tenderHint(digits: number) {
     return t("cashReceived") + " · " +
       t("assistTenderPrecision").replace("{digits}", String(digits));
@@ -3219,10 +3225,26 @@ export function AssistChat({
     };
     const labels = cashCopy(entry.reply);
     const label = (labels?.received ?? t("cashReceived")) + " · " + currency;
+    const feedbackId = "assist-tender-feedback-" + i;
+    const feedback = problem === "invalidAmount"
+      ? raw.trim()
+        ? t("assistTenderPrecision").replace("{digits}", String(digits))
+        : cashEntryHint(entry.reply)
+      : (problem ? labels?.due ?? t("assistBalanceDue") : labels?.change ?? t("change")) +
+        " · " + currency + " " + change;
+    const revealTender = () => {
+      if (Platform.OS !== "web") return;
+      requestAnimationFrame(() => {
+        const group = document.getElementById(feedbackId + "-group");
+        if (group?.contains(document.activeElement))
+          group.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+    };
     const editTender = (tender: string) => {
-      if (error === tenderHint(digits) || error === t("insufficientCash"))
+      if (error === tenderHint(digits) || error === cashEntryHint(entry.reply) || error === t("insufficientCash"))
         setError("");
       update(i, { tender });
+      revealTender();
     };
     const methods = bill.payment_choices;
     const selected = bill.split_draft ? undefined : bill.payment_method ?? "Cash";
@@ -3516,61 +3538,67 @@ export function AssistChat({
             {!!bill.payment_question && (
               <Text style={{ color: p.ink }}>{bill.payment_question}</Text>
             )}
-            <Text style={{ color: p.ink, fontWeight: "600" }}>{label}</Text>
-            <View style={{ ...row, flexWrap: "wrap", gap: 8 }}>
-              <TextInput
-                accessibilityLabel={label}
-                testID="assist-tender"
-                keyboardType="decimal-pad"
-                value={raw}
-                placeholder={entry.tender === "" ? labels?.received ?? t("cashReceived") : exact}
-                placeholderTextColor={p.muted}
-                editable={!busy && queue.length === 0 && canApplyChanges}
-                onChangeText={editTender}
-                style={{
-                  flexGrow: 1,
-                  flexBasis: 108,
-                  minHeight: 46,
-                  borderWidth: 1,
-                  borderColor: problem ? p.danger : p.line,
-                  borderRadius: 9,
-                  padding: 10,
-                  fontSize: 17,
-                  color: p.ink,
-                  textAlign: "right",
-                }}
-              />
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy || queue.length > 0 || !canApplyChanges}
-                onPress={() => editTender(exact)}
-                style={{
-                  minHeight: 46,
-                  justifyContent: "center",
-                  paddingHorizontal: 10,
-                  borderWidth: 1,
-                  borderRadius: 9,
-                  borderColor: p.line,
-                  backgroundColor: p.soft,
-                }}
+            <View nativeID={feedbackId + "-group"} style={{ gap: shortScreen ? 4 : 8 }}>
+              <View style={{ ...row, flexWrap: "wrap", gap: 8 }}>
+                <Text testID="assist-tender-label" style={{
+                  color: p.ink, fontWeight: "600",
+                  flexBasis: shortScreen && transcriptWidth >= 520 ? "auto" : "100%",
+                }}>{label}</Text>
+                <TextInput
+                  accessibilityLabel={label}
+                  accessibilityHint={feedback}
+                  {...(Platform.OS === "web" ? {
+                    "aria-describedby": feedbackId,
+                    "aria-invalid": !!problem,
+                  } : {})}
+                  testID="assist-tender"
+                  keyboardType="decimal-pad"
+                  value={raw}
+                  placeholder={entry.tender === "" ? labels?.received ?? t("cashReceived") : exact}
+                  placeholderTextColor={p.muted}
+                  editable={!busy && queue.length === 0 && canApplyChanges}
+                  onFocus={revealTender}
+                  onChangeText={editTender}
+                  style={{
+                    flexGrow: 1,
+                    flexBasis: 108,
+                    minHeight: 46,
+                    borderWidth: 1,
+                    borderColor: problem ? p.danger : p.line,
+                    borderRadius: 9,
+                    padding: 10,
+                    fontSize: 17,
+                    color: p.ink,
+                    textAlign: "right",
+                  }}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy || queue.length > 0 || !canApplyChanges}
+                  onPress={() => editTender(exact)}
+                  style={{
+                    minHeight: 46,
+                    justifyContent: "center",
+                    paddingHorizontal: 10,
+                    borderWidth: 1,
+                    borderRadius: 9,
+                    borderColor: p.line,
+                    backgroundColor: p.soft,
+                  }}
+                >
+                  <Text style={{ color: p.accent, fontWeight: "600" }}>
+                    {labels?.exact ?? t("exact")}
+                  </Text>
+                </Pressable>
+              </View>
+              <Text
+                nativeID={feedbackId}
+                accessibilityLiveRegion="polite"
+                style={{ color: problem ? p.danger : p.ink, fontWeight: "600" }}
               >
-                <Text style={{ color: p.accent, fontWeight: "600" }}>
-                  {labels?.exact ?? t("exact")}
-                </Text>
-              </Pressable>
+                {feedback}
+              </Text>
             </View>
-            <Text
-              accessibilityLiveRegion="polite"
-              style={{ color: problem ? p.danger : p.ink, fontWeight: "600" }}
-            >
-              {problem === "invalidAmount"
-                ? t("assistTenderPrecision").replace("{digits}", String(digits))
-                : (problem ? labels?.due ?? t("assistBalanceDue") : labels?.change ?? t("change")) +
-                  " · " +
-                  currency +
-                  " " +
-                  change}
-            </Text>
           </>
         )}
       </View>
