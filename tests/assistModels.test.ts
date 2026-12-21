@@ -2,10 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   modelCatalog,
+  modelSearch,
   chatModels,
   modelFields,
   selectedModel,
 } from "../src/services/assistModels";
+test("model search handles compact names without merging versions or accounts", () => {
+  const fields = ["GPT-5.4 Mini", "Shop account", "OpenAI"];
+  for (const term of [
+    "gpt5.4mini",
+    "open ai gpt5.4",
+    "mini_shop",
+    "  ",
+    "\uff27\uff30\uff34 5.4",
+  ])
+    assert.equal(modelSearch(term)(fields), true, term);
+  for (const term of ["gpt54", "minishop", "posnic", "5.5", "accountopen"])
+    assert.equal(modelSearch(term)(fields), false, term);
+  assert.ok(modelSearch("nova2 lite")(["Nova 2 Lite", "Posnic"]));
+});
+
 const managed = "a".repeat(32),
   own = "shop-" + "b".repeat(32);
 const model = {

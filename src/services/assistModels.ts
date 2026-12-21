@@ -45,6 +45,23 @@ export type ChatModel = {
   efforts: z.infer<typeof effort>[];
 };
 
+// Search only visible fields. Keep version dots significant and avoid
+// joining a model suffix to an account or provider prefix.
+export function modelSearch(query: string) {
+  const normalize = (text: string) =>
+    text
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[-_/\u00b7\u2013\u2014\s]+/g, " ")
+      .trim();
+  const words = normalize(query).split(" ").filter(Boolean);
+  return (fields: string[]) => {
+    if (!words.length) return true;
+    const compact = fields.map((field) => normalize(field).replace(/ /g, ""));
+    return words.every((word) => compact.some((field) => field.includes(word)));
+  };
+}
+
 export function chatModels(access?: {
   cloud: boolean;
   models?: z.infer<typeof modelCatalog>;

@@ -12,7 +12,11 @@ import {
   View,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
-import type { ChatModel, ModelChoice } from "../services/assistModels";
+import {
+  modelSearch,
+  type ChatModel,
+  type ModelChoice,
+} from "../services/assistModels";
 
 const reasoning = {
   low: "assistLow",
@@ -62,7 +66,7 @@ export function ModelPicker({
   if (!current) return null;
   const account = (r: ChatModel) =>
     r.account === "shop" ? t("assistShopAccount") : "Posnic";
-  const info = (r: ChatModel) =>
+  const fields = (r: ChatModel) =>
     [
       account(r),
       (
@@ -73,9 +77,8 @@ export function ModelPicker({
           openrouter: "OpenRouter",
         } as Record<string, string>
       )[r.provider] || r.provider,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    ].filter(Boolean);
+  const info = (r: ChatModel) => fields(r).join(" · ");
   const active = rows.find((r) => r.id === draft?.id);
   const caption = [
     rows.some(
@@ -90,11 +93,9 @@ export function ModelPicker({
   ]
     .filter(Boolean)
     .join(" · ");
-  const words = query.trim().toLowerCase().split(/\s+/);
+  const matches = modelSearch(query);
   const options = rows
-    .filter((r) =>
-      words.every((w) => (r.label + " " + info(r)).toLowerCase().includes(w)),
-    )
+    .filter((r) => matches([r.label, ...fields(r)]))
     .sort((a, b) => Number(b.id === active?.id) - Number(a.id === active?.id));
   const effortControls = draft && !!active?.efforts.length && (
     <View
