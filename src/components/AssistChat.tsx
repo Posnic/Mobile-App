@@ -2584,6 +2584,13 @@ export function AssistChat({
       ];
     });
   };
+  function exportPermission(reply: AssistTurn | SavedMessage["payload"]) {
+    if (reply.intent !== "stock_ageing") return undefined;
+    return branchId && reply.scope?.branch_id === branchId && initialRevision
+      ? () => api.authorizeAgeingExport(branchId, initialRevision)
+      : null;
+  }
+
   function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
     if (reply.intent && ["category_performance", "payment_mix", "top_items", "slow_items", "no_sale_items", "product_margin", "product_revenue", "product_profit", "product_loss"].includes(reply.intent))
       return branchId && reply.scope?.branch_id === branchId && reply.ranking_export
@@ -5254,6 +5261,7 @@ export function AssistChat({
                     outletZone={message.payload.scope?.timezone}
                     rankingCount={message.payload.ranking_export?.count}
                     beginExport={() => watch.current?.beginExport()}
+                    authorizeCsv={exportPermission(message.payload)}
                     checkedCsv={reportExport(message.payload)}
                     presentation={message.payload.presentation}
                     presentations={message.payload.presentations}
@@ -5615,6 +5623,7 @@ export function AssistChat({
                       outletZone={reply.scope?.timezone}
                       rankingCount={reply.ranking_export?.count}
                       beginExport={() => watch.current?.beginExport()}
+                      authorizeCsv={exportPermission(reply)}
                       checkedCsv={reportExport(reply)}
                       refreshReport={reply.intent === "no_sale_items" && reply.period === "all_time" &&
                         branchId && reply.scope?.branch_id === branchId && i === entries.length - 1

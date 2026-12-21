@@ -43,6 +43,7 @@ type Props = {
   rankingCount?: number;
   beginExport?: () => { authorize(): Promise<boolean>; release(): void } | undefined;
   refreshReport?: { run: () => void; disabled: boolean };
+  authorizeCsv?: (() => Promise<void>) | null;
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -66,6 +67,7 @@ type Props = {
 export function AssistReport({
   outletZone,
   rankingCount,
+  authorizeCsv,
   checkedCsv,
   refreshReport,
   beginExport,
@@ -145,6 +147,7 @@ export function AssistReport({
         rankingCount={rankingCount}
         beginExport={beginExport}
         refreshReport={refreshReport}
+        authorizeCsv={authorizeCsv}
         checkedCsv={checkedCsv}
         presentations={presentations}
         key={index}
@@ -666,6 +669,7 @@ function snapshotTime(at: string, zone = "UTC") {
 function ReportBody({
   outletZone,
   rankingCount,
+  authorizeCsv,
   checkedCsv,
   refreshReport,
   beginExport,
@@ -944,7 +948,8 @@ function ReportBody({
     setError("");
     setSavedFile(null);
     try {
-      if (checkedCsv === null) return;
+      if (checkedCsv === null || authorizeCsv === null) return;
+      if (authorizeCsv) await authorizeCsv();
       const csv = checkedCsv ? await checkedCsv() : reportCsv(v, rows, missing);
       if (!active.current) return;
       const guard = Platform.OS === "web" ? undefined : beginExport?.();
@@ -955,6 +960,7 @@ function ReportBody({
           if (guard && !(await guard.authorize())) throw Error("Access changed");
           // A native folder picker can stay open while another till changes the report.
           if (!active.current) return false;
+          if (authorizeCsv) await authorizeCsv();
           if (checkedCsv && (await checkedCsv()) !== csv)
             throw Object.assign(new Error("Report changed"), { status: 409 });
           return active.current;
@@ -964,7 +970,7 @@ function ReportBody({
         guard?.release();
       }
     } catch (failure) {
-      const status = checkedCsv && failure instanceof Error && "status" in failure ? failure.status : 0;
+      const status = (checkedCsv || authorizeCsv) && failure instanceof Error && "status" in failure ? failure.status : 0;
       if (active.current) setError(status === 409 ? "assistReportChanged" :
         status === 403 ? "permissionDenied" : "assistExportFailed");
     } finally {
@@ -1852,7 +1858,7 @@ function ReportBody({
             )}
         </View>
       )}
-      {!mismatch && error !== "assistReportChanged" && checkedCsv !== null &&
+      {!mismatch && error !== "assistReportChanged" && authorizeCsv !== null && checkedCsv !== null &&
         (fullReport || ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
         button(
           saving ? t("loading") : fullReport ? t("assistFullReportCsv") + (rankingCount ? " · " + rankingCount : "") :

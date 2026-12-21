@@ -1052,6 +1052,12 @@ export class MobileAssist {
     else await this.request(path + "/" + action, body);
     return this.schedules(scope);
   }
+  async authorizeAgeingExport(branch: string, expected: string) {
+    const result = await this.request("/access?check=stock-ageing&branch=" + encodeURIComponent(branch));
+    const { data } = z.object({ data: z.object({ branch_id: z.string(), accessRevision: revision }) }).parse(result);
+    if (data.branch_id !== branch || data.accessRevision !== expected)
+      throw Object.assign(new Error("Access changed"), { status: 403 });
+  }
   async accessRevision() {
     return z.object({ data: z.object({ accessRevision: revision }) })
       .parse(await this.request("/access?check=revision")).data.accessRevision;
