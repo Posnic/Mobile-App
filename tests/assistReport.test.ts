@@ -666,6 +666,22 @@ test("unsupported or malformed report leaves prose available", () => {
     view,
   );
 });
+test("monetary columns preserve product revenue and cost without rounding counts or percentages", () => {
+  const data = {
+    version: 1, title: "Product gross margin", currencyDigits: 3,
+    columns: ["Product", "Units", "Revenue", "Cost", "Margin"],
+    rows: [["Tea", 2, 20, 19.8, 1]], chartColumn: 4, percentageColumn: 4, currencyColumns: [2, 3],
+  };
+  const report = reportFields.presentation.parse(data)!;
+  assert.deepEqual(report.rows[0]!.map((cell, i) => reportValue(report, i, cell, "?")),
+    ["Tea", "2", "20.000", "19.800", "1%"]);
+  assert.deepEqual(matchingRows(report, "19.800", "?"), data.rows);
+  for (const change of [{ currencyColumn: 2 }, { currencyDigits: undefined },
+    ...[[], [0], [1.5], [2, 2], [2, 4], [5]].map(currencyColumns => ({ currencyColumns }))]) {
+    assert.equal(reportFields.presentation.parse({ ...data, ...change }), undefined);
+  }
+});
+
 test("report preserves monetary precision and missing values", () => {
   assert.equal(reportValue(view, 1, 10, "—"), "10.00");
   assert.equal(reportValue(view, 1, 10.123, "—"), "10.123");

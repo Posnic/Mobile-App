@@ -43,6 +43,7 @@ const rawView = z
     chartColumn: z.number().int().optional(),
     scatterColumn: z.number().int().optional().catch(undefined),
     currencyColumn: z.number().int().optional(),
+    currencyColumns: z.array(z.number().int().positive()).min(1).max(10).optional(),
     currencyDigits: z.number().int().min(0).max(4).optional(),
     percentageColumn: z.number().int().optional(),
     composition: z.boolean().optional(),
@@ -107,7 +108,13 @@ function reconciledHours(v: ReportView) {
   );
 }
 
-const view = rawView.refine(verifiedForecast).refine(reconciledHours);
+const view = rawView.refine(verifiedForecast).refine(reconciledHours).refine((v) => {
+  const columns = v.currencyColumns;
+  if (!columns) return true;
+  return v.currencyDigits !== undefined && v.currencyColumn === undefined &&
+    new Set(columns).size === columns.length &&
+    columns.every((i) => i < v.columns.length && i !== v.percentageColumn);
+});
 
 export function weekdayBreakdown(
   v: ReportView,
@@ -1399,7 +1406,7 @@ export function reportValue(
   if (
     ((v.layout === "profitReconciliation" && i > 0) ||
       v.groupColumns?.includes(i) ||
-      i === (v.currencyColumn ?? v.chartColumn)) &&
+      (v.currencyColumns?.includes(i) ?? (i === (v.currencyColumn ?? v.chartColumn)))) &&
     digits !== undefined
   ) {
     const fixed = value.toFixed(digits);
