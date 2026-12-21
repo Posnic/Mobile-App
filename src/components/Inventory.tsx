@@ -695,7 +695,18 @@ export function Inventory({
                       <View style={{ flex: 1 }} />
                       {glyph("arrow-up-right", 17)}
                     </View>
-                    <Text style={s.strong}>{t("inventory" + mode)}</Text>
+                    <View style={{ gap: 4 }}>
+                      <Text style={s.strong}>{t("inventory" + mode)}</Text>
+                      {(mode === "count" || mode === "receive") && (
+                        <Text style={s.muted}>
+                          {t(
+                            mode === "count"
+                              ? "stockTotalHint"
+                              : "stockDeliveryHint",
+                          )}
+                        </Text>
+                      )}
+                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -920,6 +931,11 @@ export function Inventory({
               true,
               "eye",
             )}
+          {draft?.state === "draft" &&
+            kind === "items" &&
+            rows.some((r) => "tracked" in r && r.tracked) && (
+              <Text style={s.text}>{t("stockTapHint")}</Text>
+            )}
           {rows.map((r) => (
             <Pressable
               key={r.id}
@@ -1030,6 +1046,15 @@ export function Inventory({
           })}
           {draft?.state === "draft" && selected.tracked && (
             <>
+              {(draft.mode === "count" || draft.mode === "receive") && (
+                <Text style={s.muted}>
+                  {t(
+                    draft.mode === "count"
+                      ? "stockTotalHint"
+                      : "stockDeliveryHint",
+                  )}
+                </Text>
+              )}
               <Text style={s.text}>
                 {t(draft.mode === "count" ? "inventoryCounted" : "quantity")}
               </Text>
