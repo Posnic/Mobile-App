@@ -600,7 +600,7 @@ function SaleChoices({
   choose,
 }: Pick<Props, "palette" | "t" | "currency"> & {
   enquiryOnly?: boolean;
-  picker: Pick<SalePicker, "query" | "choices" | "quantity" | "quoted">;
+  picker: Pick<SalePicker, "query" | "choices" | "quantity" | "quoted"> & { enquiry?: BasketCheck["enquiry"] };
   api: MobileAssist;
   disabled: boolean;
   choose: (item: SalePicker["choices"][number]) => void;
@@ -731,9 +731,11 @@ function SaleChoices({
                 <Text style={{ color: p.muted }}>{item.code}</Text>
               )}
             </View>
-            <Text style={{ color: p.accent, fontWeight: "600" }}>
-              {picker.quantity} ×
-            </Text>
+            {picker.enquiry !== "stock" && (
+              <Text style={{ color: p.accent, fontWeight: "600" }}>
+                {picker.quantity} ×
+              </Text>
+            )}
             <Feather name={enquiryOnly ? "search" : "plus-circle"} size={20} color={p.accent} />
           </Pressable>
         ))
