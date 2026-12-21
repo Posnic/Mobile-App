@@ -1163,6 +1163,12 @@ export function reportCalendar(v: ReportView) {
   };
 }
 
+export function salesPeriod(v: ReportView, index: number) {
+  if ((v.timeAxis !== "month" && v.timeAxis !== "week") || v.columns[3] !== "Period") return;
+  const period = v.rows[index]?.[3];
+  if (period === "Full" || period === "Partial") return period;
+}
+
 // Distances come from outlet calendar labels, never the device's timezone.
 // Missing periods create gaps. Only explicit numeric zeroes touch the baseline.
 export function reportTimeline(v: ReportView) {
@@ -1209,7 +1215,8 @@ export function reportTimeline(v: ReportView) {
     label: String(v.rows[i]![0]),
     x: (ticks[i]! - ticks[0]!) / (end - ticks[0]!),
     y: (max - value) / (max - min),
-    connected: i > 0 && ticks[i]! - ticks[i - 1]! < 1.0000001,
+    connected: i > 0 && ticks[i]! - ticks[i - 1]! < 1.0000001 &&
+      salesPeriod(v, i) !== "Partial" && salesPeriod(v, i - 1) !== "Partial",
   }));
   if (f)
     points.push({

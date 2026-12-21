@@ -199,6 +199,24 @@ test("bill and sales comparison retains coincident periods and exact source rows
   assert.equal(plot.pick(100, 100, 200, 100), 4);
 });
 
+test("monthly and weekly lines never join a partial period to a complete one", () => {
+  for (const timeAxis of ["month", "week"] as const) {
+    const v: ReportView = {
+      version: 1, title: "Sales", columns: ["Period starting", "Sales", "Bills", "Period"],
+      chartColumn: 1, timeAxis,
+      rows: ["Partial", "Full", "Full", "Partial"].map((status, i) => [
+        timeAxis === "month" ? "2026-0" + (i + 1) : "2026-01-" + String(5 + i * 7).padStart(2, "0"),
+        [900, 0, 55, 300][i]!, i === 1 ? 0 : 1, status,
+      ]),
+    };
+    const timeline = reportTimeline(v)!;
+    assert.deepEqual(timeline.points.map(p => p.connected), [false, false, true, false]);
+    assert.deepEqual(timeline.points.map(p => p.value), [900, 0, 55, 300]);
+    assert.equal(timeline.inspect(0), 0);
+    assert.equal(timeline.inspect(1), 3);
+  }
+});
+
 test("incomplete or ambiguous bill comparisons fall back to the original timeline", () => {
   const v: ReportView = {
     version: 1,

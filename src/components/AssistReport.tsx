@@ -12,6 +12,7 @@ import {
   reportCalendar,
   weekdayBreakdown,
   reportTimeline,
+  salesPeriod,
   forecastBasis,
   reportScatter,
   reportComposition,
@@ -197,7 +198,9 @@ function Timeline({
   const x = (n: number) => 8 + n * (width - 16);
   const [side, setSide] = useState(false);
   const { height: screenHeight } = useWindowDimensions();
-  const height = side
+  const period = salesPeriod(v, ix);
+  const compactPeriod = !!salesPeriod(v, 0) && screenHeight < 610;
+  const height = compactPeriod ? (side ? 60 : 104) : side
     ? screenHeight < 420
       ? 72
       : 102
@@ -243,7 +246,9 @@ function Timeline({
         point!.label,
         v.currency,
         value(point!.value),
-        ...(scatter ? [v.columns[scatter.xColumn], v.rows[ix]?.[scatter.xColumn]] : []),
+        ...(period ? [v.columns[3], period] : []),
+        ...(scatter ? [v.columns[scatter.xColumn], v.rows[ix]?.[scatter.xColumn]]
+          : period ? [v.columns[2], v.rows[ix]?.[2]] : []),
         ...(future && forecast ? [t("assistHistoryRange"), forecast.low + " – " + forecast.high] : []),
       ].filter((part) => part != null && part !== "").join(" · ");
   const move = (offset: number) => {
@@ -323,170 +328,183 @@ function Timeline({
         onLayout={(e) => setSide(e.nativeEvent.layout.width >= 500)}
         style={{ flexDirection: side ? "row" : "column", gap: side ? 16 : 5 }}
       >
-        <View style={side ? { flex: 1 } : { gap: 5 }}>
+        <View style={side ? { flex: 1 } : { gap: compactPeriod ? 2 : 5 }}>
           {!side && heading}
-          <Text style={muted}>{value(max)}</Text>
-          <Pressable
-            testID="trend-plot"
-            accessible
-            focusable
-            accessibilityLabel={v.title + " · " + v.columns[0]}
-            {...plotAccess}
-            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-            onPress={(event) => {
-              // React Native Web delivers a click with DOM offsets after a tap.
-              const touch = event.nativeEvent as typeof event.nativeEvent & {
-                offsetX?: number;
-                offsetY?: number;
-              };
-              choose(
-                touch.offsetX ?? touch.locationX,
-                touch.offsetY ?? touch.locationY,
-                true,
-              );
-            }}
-            {...(Platform.OS === "web"
-              ? {
-                  onMouseMove: (event: {
-                    clientX: number;
-                    clientY: number;
-                    nativeEvent?: {
-                      sourceCapabilities?: { firesTouchEvents?: boolean };
-                    };
-                    currentTarget: {
-                      getBoundingClientRect(): { left: number; top: number };
-                    };
-                  }) =>
-                    !event.nativeEvent?.sourceCapabilities?.firesTouchEvents &&
-                    choose(
-                      event.clientX -
-                        event.currentTarget.getBoundingClientRect().left,
-                      event.clientY -
-                        event.currentTarget.getBoundingClientRect().top,
-                    ),
-                }
-              : {})}
-            style={{ height, direction: "ltr" }}
-          >
-            {width > 16 && (
-              <View pointerEvents="none">
-                <Svg width={width} height={height}>
-                  {[0, 1, ...(zero > 0 && zero < 1 ? [zero] : [])].map(
-                    (level) => (
-                      <Line
-                        key={level}
-                        x1={8}
-                        x2={width - 8}
-                        y1={y(level)}
-                        y2={y(level)}
-                        stroke={level === zero ? p.muted : p.line}
-                        strokeDasharray={level === zero ? undefined : "4 3"}
-                      />
-                    ),
-                  )}
-                  <Line
-                    x1={x(gap?.x ?? point!.x)}
-                    x2={x(gap?.x ?? point!.x)}
-                    y1={8}
-                    y2={height - 8}
-                    stroke={p.muted}
-                    strokeDasharray="3 4"
-                  />
-                  {!scatter && (
-                    <Path
-                      d={points
-                        .map(
-                          (a) =>
-                            (a.connected ? "L" : "M") + x(a.x) + " " + y(a.y),
-                        )
-                        .join(" ")}
-                      fill="none"
-                      stroke={p.accent}
-                      strokeWidth={2}
-                      strokeLinejoin="round"
-                    />
-                  )}
-                  {points.map((a, i) =>
-                    i !== ix &&
-                    i < v.rows.length &&
-                    (scatter ||
-                      points.length <= 48 ||
-                      (!a.connected && !points[i + 1]?.connected)) ? (
-                      <Circle
-                        key={i}
-                        cx={x(a.x)}
-                        cy={y(a.y)}
-                        r={3}
-                        fill={p.accent}
-                      />
-                    ) : null,
-                  )}
-                  {!!series.interval && (
-                    <React.Fragment>
-                      <Line
-                        x1={x(1)}
-                        x2={x(1)}
-                        y1={y(series.interval.top)}
-                        y2={y(series.interval.bottom)}
-                        stroke={p.ink}
-                        strokeWidth={2}
-                      />
-                      {[series.interval.top, series.interval.bottom].map(
-                        (n, i) => (
+          <View style={compactPeriod ? { flexDirection: "row", gap: 6, direction: "ltr" } : undefined}>
+            {compactPeriod ? (
+              <View style={{ height, justifyContent: "space-between", maxWidth: "35%" }}>
+                <Text style={muted}>{value(max)}</Text>
+                <Text style={muted}>{value(min)}</Text>
+              </View>
+            ) : (
+              <Text style={muted}>{value(max)}</Text>
+            )}
+            <View style={compactPeriod ? { flex: 1 } : side ? undefined : { gap: 5 }}>
+              <Pressable
+                testID="trend-plot"
+                accessible
+                focusable
+                accessibilityLabel={v.title + " · " + v.columns[0]}
+                {...plotAccess}
+                onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+                onPress={(event) => {
+                  // React Native Web delivers a click with DOM offsets after a tap.
+                  const touch = event.nativeEvent as typeof event.nativeEvent & {
+                    offsetX?: number;
+                    offsetY?: number;
+                  };
+                  choose(
+                    touch.offsetX ?? touch.locationX,
+                    touch.offsetY ?? touch.locationY,
+                    true,
+                  );
+                }}
+                {...(Platform.OS === "web"
+                  ? {
+                      onMouseMove: (event: {
+                        clientX: number;
+                        clientY: number;
+                        nativeEvent?: {
+                          sourceCapabilities?: { firesTouchEvents?: boolean };
+                        };
+                        currentTarget: {
+                          getBoundingClientRect(): { left: number; top: number };
+                        };
+                      }) =>
+                        !event.nativeEvent?.sourceCapabilities?.firesTouchEvents &&
+                        choose(
+                          event.clientX -
+                            event.currentTarget.getBoundingClientRect().left,
+                          event.clientY -
+                            event.currentTarget.getBoundingClientRect().top,
+                        ),
+                    }
+                  : {})}
+                style={{ height, direction: "ltr" }}
+              >
+                {width > 16 && (
+                  <View pointerEvents="none">
+                    <Svg width={width} height={height}>
+                      {[0, 1, ...(zero > 0 && zero < 1 ? [zero] : [])].map(
+                        (level) => (
                           <Line
-                            key={i}
-                            x1={x(1) - 6}
-                            x2={x(1) + 6}
-                            y1={y(n)}
-                            y2={y(n)}
-                            stroke={p.ink}
-                            strokeWidth={2}
+                            key={level}
+                            x1={8}
+                            x2={width - 8}
+                            y1={y(level)}
+                            y2={y(level)}
+                            stroke={level === zero ? p.muted : p.line}
+                            strokeDasharray={level === zero ? undefined : "4 3"}
                           />
                         ),
                       )}
-                      <Path
-                        d={
-                          "M" +
-                          x(1) +
-                          " " +
-                          (y(points[points.length - 1]!.y) - 6) +
-                          " l6 6 -6 6 -6 -6 Z"
-                        }
-                        fill={future ? p.accent : p.paper}
-                        stroke={p.ink}
-                        strokeWidth={1.5}
+                      <Line
+                        x1={x(gap?.x ?? point!.x)}
+                        x2={x(gap?.x ?? point!.x)}
+                        y1={8}
+                        y2={height - 8}
+                        stroke={p.muted}
+                        strokeDasharray="3 4"
                       />
-                    </React.Fragment>
-                  )}
-                  {!future && point && (
-                    <Circle
-                      cx={x(point.x)}
-                      cy={y(point.y)}
-                      r={6}
-                      fill={p.accent}
-                      stroke={p.paper}
-                      strokeWidth={2}
-                    />
-                  )}
-                </Svg>
+                      {!scatter && (
+                        <Path
+                          d={points
+                            .map(
+                              (a) =>
+                                (a.connected ? "L" : "M") + x(a.x) + " " + y(a.y),
+                            )
+                            .join(" ")}
+                          fill="none"
+                          stroke={p.accent}
+                          strokeWidth={2}
+                          strokeLinejoin="round"
+                        />
+                      )}
+                      {points.map((a, i) =>
+                        i !== ix &&
+                        i < v.rows.length &&
+                        (scatter ||
+                          points.length <= 48 ||
+                          (!a.connected && !points[i + 1]?.connected)) ? (
+                          <Circle
+                            key={i}
+                            cx={x(a.x)}
+                            cy={y(a.y)}
+                            r={3}
+                            fill={salesPeriod(v, i) === "Partial" ? p.paper : p.accent}
+                            stroke={salesPeriod(v, i) === "Partial" ? p.accent : undefined}
+                            strokeWidth={2}
+                          />
+                        ) : null,
+                      )}
+                      {!!series.interval && (
+                        <React.Fragment>
+                          <Line
+                            x1={x(1)}
+                            x2={x(1)}
+                            y1={y(series.interval.top)}
+                            y2={y(series.interval.bottom)}
+                            stroke={p.ink}
+                            strokeWidth={2}
+                          />
+                          {[series.interval.top, series.interval.bottom].map(
+                            (n, i) => (
+                              <Line
+                                key={i}
+                                x1={x(1) - 6}
+                                x2={x(1) + 6}
+                                y1={y(n)}
+                                y2={y(n)}
+                                stroke={p.ink}
+                                strokeWidth={2}
+                              />
+                            ),
+                          )}
+                          <Path
+                            d={
+                              "M" +
+                              x(1) +
+                              " " +
+                              (y(points[points.length - 1]!.y) - 6) +
+                              " l6 6 -6 6 -6 -6 Z"
+                            }
+                            fill={future ? p.accent : p.paper}
+                            stroke={p.ink}
+                            strokeWidth={1.5}
+                          />
+                        </React.Fragment>
+                      )}
+                      {!future && point && (
+                        <Circle
+                          cx={x(point.x)}
+                          cy={y(point.y)}
+                          r={6}
+                          fill={period === "Partial" ? p.paper : p.accent}
+                          stroke={period === "Partial" ? p.accent : p.paper}
+                          strokeWidth={2}
+                        />
+                      )}
+                    </Svg>
+                  </View>
+                )}
+              </Pressable>
+              {!compactPeriod && <Text style={muted}>{value(min)}</Text>}
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  direction: "ltr",
+                }}
+              >
+                <Text style={muted}>{scatter ? "0" : points[0]!.label}</Text>
+                {!!scatter && (
+                  <Text style={muted}>{v.columns[scatter.xColumn]}</Text>
+                )}
+                <Text style={muted}>
+                  {scatter ? scatter.limit : points[points.length - 1]!.label}
+                </Text>
               </View>
-            )}
-          </Pressable>
-          <Text style={muted}>{value(min)}</Text>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              direction: "ltr",
-            }}
-          >
-            <Text style={muted}>{scatter ? "0" : points[0]!.label}</Text>
-            {!!scatter && (
-              <Text style={muted}>{v.columns[scatter.xColumn]}</Text>
-            )}
-            <Text style={muted}>
-              {scatter ? scatter.limit : points[points.length - 1]!.label}
-            </Text>
+            </View>
           </View>
         </View>
         <View
@@ -494,7 +512,7 @@ function Timeline({
             side ? { width: 242, justifyContent: "center", gap: 10 } : undefined
           }
         >
-          {side && heading}
+          {side && !compactPeriod && heading}
           <View
             style={{
               backgroundColor: p.soft,
@@ -514,14 +532,16 @@ function Timeline({
               <Text style={muted}>
                 {future ? t("assistForecast") + " · " : ""}
                 {gap?.label ?? point!.label}
+                {period && !scatter ? " · " + period : ""}
               </Text>
               <Text style={{ color: p.ink, fontSize: 18, fontWeight: "700" }}>
-                {scatter && v.currency ? v.currency + " " : ""}
+                {(scatter || (side && compactPeriod)) && v.currency ? v.currency + " " : ""}
                 {point ? value(point.value) : missing}
               </Text>
               {v.rows[ix]?.map((cell, j) =>
                 j !== 0 &&
                 j !== column &&
+                !(period && j === 3) &&
                 (!scatter || j === scatter.xColumn) ? (
                   <Text key={j} style={muted}>
                     {v.columns[j]} ·{" "}
