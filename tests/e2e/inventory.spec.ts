@@ -121,11 +121,22 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
         await route.fulfill({ json });
       });
       await login(page);
+      const hint =
+        mode === "Count stock"
+          ? "Set the total on hand"
+          : mode === "Receive stock"
+            ? "Add a new delivery"
+            : null;
+      if (hint) await expect(page.getByText(hint)).toBeVisible();
       await page.getByRole("button", { name: mode, exact: true }).click();
+      await expect(
+        page.getByText("Tap an item to enter the quantity."),
+      ).toBeVisible();
       await page
         .getByRole("button")
         .filter({ hasText: "Warehouse beans" })
         .click();
+      if (hint) await expect(page.getByText(hint)).toBeVisible();
       await page
         .getByRole("textbox", { name: "Quantity", exact: true })
         .fill("2");
