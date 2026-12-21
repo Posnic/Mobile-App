@@ -372,6 +372,22 @@ const receiptWindow = z.object({
 }).refine(value => value.start < value.end);
 export const receiptDays = { en: ["Today", "Yesterday"], es: ["Hoy", "Ayer"], pt: ["Hoje", "Ontem"] } as const;
 
+const cashierPicker = z.object({
+  intent: z.literal("employee_sales"),
+  conversation_id: id,
+  scope: z.object({ branch_id: id, to: z.string().min(1) }),
+  employee_options: z.array(z.object({
+    id,
+    name: z.string().max(100).regex(/^[\p{L}\p{M}\p{N}._+’-]+@[\p{L}\p{M}\p{N}.-]+$/u),
+  })).min(2).max(3),
+  suggestions: z.array(z.string()).min(2).max(3),
+}).refine(({ employee_options: options, suggestions }) =>
+  options.length === suggestions.length &&
+  options.every((option, i) => option.name === suggestions[i]) &&
+  new Set(options.map(option => option.id)).size === options.length &&
+  new Set(suggestions.map(name => name.toLowerCase())).size === suggestions.length
+);
+
 function checkTurn(raw: unknown) {
   const reply = checkReportReply(raw);
   if (!reply || typeof reply !== "object") return reply;
@@ -388,7 +404,10 @@ function checkTurn(raw: unknown) {
   const receiptDay = pending?.success && days && Array.isArray(suggestions) &&
     suggestions.length === days.length && days.every((day, i) => suggestions[i] === day)
     ? pending.data : undefined;
+  const picker = data.intent === "employee_sales" && data.employee_options
+    ? cashierPicker.safeParse(data) : undefined;
   return { ...data, plan, receiptDay,
+    cashierChoices: picker?.success ? picker.data.suggestions : undefined,
     mergeChoices: data.intent === "duplicate_products" ? mergeChoices(data) : undefined,
     periods: data.intent === "clarification" && data.period_selection === true
       ? suggestions : receiptDay ? ["today", "yesterday"] : undefined };
@@ -423,6 +442,7 @@ const turn = z.object({
     lines_text: z.string().trim().min(1),
   }).optional().catch(undefined),
   receiptDay: receiptWindow.optional(),
+  cashierChoices: z.array(z.string()).optional(),
   mergeChoices: z.array(z.string()).optional(),
   receipt_window: z.object({
     outlet: id, receipt: id,

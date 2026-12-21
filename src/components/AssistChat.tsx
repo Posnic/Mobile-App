@@ -377,6 +377,22 @@ function currentCart(entry?: Pick<Entry, "reply" | "result">) {
     ? entry.reply.cash_review + ":" + (entry.reply.revision ?? 0)
     : undefined;
 }
+function reportOptions(reply: AssistTurn, conversation?: string): {
+  code: string;
+  question: string;
+  movementItemId?: string;
+}[] {
+  if (reply.intent === "employee_sales") {
+    if (!conversation || reply.conversation_id !== conversation) return [];
+    return (reply.cashierChoices ?? []).map(name => ({ code: name, question: name }));
+  }
+  if (reply.intent === "stock_movements")
+    return (reply.stock_choices ?? []).map(({ item_id, label, prompt }) => ({
+      code: label, question: prompt, movementItemId: item_id,
+    }));
+  return promotionOptions(reply);
+}
+
 type QueuedQuestion = {
   model?: ModelChoice;
   selection?: { label: string; cart?: string; check?: BasketCheck; movementItemId?: string };
@@ -5699,7 +5715,8 @@ export function AssistChat({
                   !result &&
                   branchId &&
                   reply.scope?.branch_id === branchId &&
-                  (!!reply.promotion_choices?.length || (reply.intent === "stock_movements" && !!reply.stock_choices?.length)) && (
+                  (!!reply.promotion_choices?.length || !!reply.cashierChoices?.length ||
+                    (reply.intent === "stock_movements" && !!reply.stock_choices?.length)) && (
                     <View
                       style={{
                         flexDirection: "row",
@@ -5708,19 +5725,14 @@ export function AssistChat({
                         marginVertical: 8,
                       }}
                     >
-                      {(reply.intent === "stock_movements"
-                        ? (reply.stock_choices ?? []).map(({ item_id, label, prompt }) => ({
-                            code: label, question: prompt, movementItemId: item_id,
-                          }))
-                        : promotionOptions(reply).map(option => ({ ...option, movementItemId: undefined }))
-                      ).map(({ code, question, movementItemId }) => (
+                      {reportOptions(reply, conversation).map(({ code, question, movementItemId }) => (
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={code}
                           key={movementItemId ?? code}
                           disabled={busy || queue.length > 0}
                           onPress={() => submitQuestion(question, false,
-                            movementItemId ? { label: question, movementItemId } : undefined,
+                            movementItemId || reply.cashierChoices ? { label: question, movementItemId } : undefined,
                           )}
                           style={({ pressed }) => ({
                             borderWidth: 1,
