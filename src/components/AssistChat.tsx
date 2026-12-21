@@ -93,6 +93,7 @@ import {
 } from "../services/assistCart";
 import { splitPreview, splitInputError } from "../services/assistSplit";
 import { revisedTender, tenderPreview } from "../services/assistTender";
+import { translator } from "../i18n";
 import { cashReply } from "../services/assistCashReply";
 import { readAssistCsv } from "../services/assistCsv";
 import { documentReadingPrompt } from "../services/assistDocumentPrompts";
@@ -1650,7 +1651,7 @@ export function AssistChat({
         return [
           ...all.slice(0, -1),
           { ...last, suspendedSale: undefined },
-          { question, reply: { answer: t("assistCheckoutCancelled") } },
+          { question, reply: { answer: checkoutMessage(sale.reply, "assistCheckoutCancelled") } },
         ];
       });
     });
@@ -2441,7 +2442,7 @@ export function AssistChat({
             }
           } else if (choice === "cancel") {
             await api.cancelCheckout(pending.reply);
-            update(pendingIndex, { result: t("assistCheckoutCancelled") });
+            update(pendingIndex, { result: checkoutMessage(pending.reply, "assistCheckoutCancelled") });
           } else {
             update(pendingIndex, { waitingForCash: true });
           }
@@ -3113,6 +3114,17 @@ export function AssistChat({
   function tenderHint(digits: number) {
     return t("cashReceived") + " · " +
       t("assistTenderPrecision").replace("{digits}", String(digits));
+  }
+  function checkoutMessage(reply: AssistTurn, key: "assistCheckoutCancelled" | "assistWaitingCash") {
+    const language = reply.receipt_summary?.review_language;
+    return language ? translator(language)(key) : t(key);
+  }
+  function closedReceipt(reply: AssistTurn) {
+    // Preserve item lines and amounts, but never ask again after cancellation.
+    const prompt = reply.receipt_summary?.payment_question;
+    return prompt && reply.answer.startsWith(prompt + "\n")
+      ? reply.answer.slice(prompt.length + 1)
+      : reply.answer;
   }
   function cashCopy(reply: Entry["reply"]) {
     const bill = reply.receipt_summary;
@@ -5451,7 +5463,7 @@ export function AssistChat({
                     selectable
                     style={{ color: p.ink, fontSize: 16, lineHeight: 23 }}
                   >
-                    {reply.answer}
+                    {result && reply.cash_review ? closedReceipt(reply) : reply.answer}
                   </Text>
                 )}
                 {reply.purchase_return_token && reply.presentation && (
@@ -6096,7 +6108,7 @@ export function AssistChat({
                           ? t("assistNotYet") +
                             " · " +
                             paymentLabel(reply.receipt_summary.payment_method)
-                          : t("assistWaitingCash")}
+                          : checkoutMessage(reply, "assistWaitingCash")}
                       </Text>
                     )}
                     <View style={{ ...row, gap: 10, flexWrap: "wrap" }}>
@@ -6112,7 +6124,7 @@ export function AssistChat({
                         () =>
                           void run(async () => {
                             await api.cancelCheckout(reply);
-                            update(i, { result: t("assistCheckoutCancelled") });
+                            update(i, { result: checkoutMessage(reply, "assistCheckoutCancelled") });
                           }),
                         busy || !canApplyChanges,
                       )}

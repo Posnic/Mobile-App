@@ -192,6 +192,7 @@ const cashLabels = z.object({
   change: cashLabel,
 });
 const checkoutSummary = z.object({
+  review_language: z.enum(["ta", "hi", "te", "kn", "ml", "ar", "fr", "es", "en"]).optional().catch(undefined),
   payment_question: z.string().trim().min(1).max(1024).optional().catch(undefined),
   cash_labels: cashLabels.optional().catch(undefined),
   pricing_version: z.literal(1).optional(),
