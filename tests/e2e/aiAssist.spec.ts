@@ -1183,6 +1183,9 @@ for (const edition of [
       await page
         .getByLabel("Description", { exact: true })
         .fill("Please check this answer.");
+      await expect(page.getByTestId("support-include-chat")).not.toBeChecked();
+      await page.getByTestId("support-include-chat").click();
+      await expect(page.getByTestId("support-transcript")).toBeVisible();
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(page.getByText("Support reference · AB1234")).toBeVisible();
       await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -1468,6 +1471,9 @@ for (const edition of [
       await page
         .getByLabel("Description", { exact: true })
         .fill("Please check this answer.");
+      await expect(page.getByTestId("support-include-chat")).not.toBeChecked();
+      await page.getByTestId("support-include-chat").click();
+      await expect(page.getByTestId("support-transcript")).toBeVisible();
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect.poll(() => tickets).toBe(2);
       if (edition === "Community") {

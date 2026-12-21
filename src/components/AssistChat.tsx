@@ -1486,6 +1486,12 @@ export function AssistChat({
   const [settings, setSettings] = useState(initialSettings);
   const [managed, setManaged] = useState<HistoryPage | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string>();
+  const [supportAttachment, setSupportAttachment] = useState<{
+    original: string;
+    text: string;
+    conversation?: string;
+    exchange?: string;
+  }>();
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportChat, setSupportChat] = useState<{
     id: string;
@@ -3725,6 +3731,7 @@ export function AssistChat({
   const displayChat = (id: string | undefined, messages: SavedMessage[]) => {
     setShowStarter(false);
     setSupportOpen(false);
+    setSupportAttachment(undefined);
     setReference("");
     setIssue("");
     setFile(null);
@@ -3961,44 +3968,65 @@ export function AssistChat({
     );
   }
   if (supportOpen) {
+    const toggleAttachment = () => {
+      setError("");
+      if (supportAttachment) {
+        setSupportAttachment(undefined);
+        return;
+      }
+      const source = supportChat?.messages ?? saved;
+      const lines = source.flatMap(({ role, payload }) => {
+        const text = role === "user" ? payload.question : payload.answer;
+        return text
+          ? [(role === "user" ? "Operator: " : "AI Assist: ") + text]
+          : [];
+      });
+      let exchange = source
+        .map((message) => message.payload.exchange_id)
+        .filter(Boolean)
+        .pop();
+      for (const entry of supportChat ? [] : entries) {
+        if (entry.localDocument) continue;
+        lines.push(
+          "Operator: " + entry.question,
+          "AI Assist: " + entry.reply.answer,
+        );
+        if (entry.result) lines.push("AI Assist: " + entry.result);
+        if (entry.reply.exchange_id) exchange = entry.reply.exchange_id;
+      }
+      const chat = lines.join("\n");
+      const text = chat.length > 80000
+        ? "[Most recent part of the displayed conversation]\n" + chat.slice(-79920)
+        : chat;
+      setSupportAttachment({original: text, text, conversation: supportChat?.id ?? conversation, exchange});
+    };
+    const disableSend = busy ||
+      (supportAttachment !== undefined && !supportAttachment.text.trim()) ||
+      !issue.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     const sendTicket = () =>
       void run(async () => {
-        const source = supportChat?.messages ?? saved;
-        const lines = source.flatMap(({ role, payload }) => {
-          const text = role === "user" ? payload.question : payload.answer;
-          return text
-            ? [(role === "user" ? "Operator: " : "AI Assist: ") + text]
-            : [];
-        });
-        let exchange = source
-          .map((message) => message.payload.exchange_id)
-          .filter(Boolean)
-          .pop();
-        for (const entry of supportChat ? [] : entries) {
-          if (entry.localDocument) continue;
-          lines.push(
-            "Operator: " + entry.question,
-            "AI Assist: " + entry.reply.answer,
-          );
-          if (entry.result) lines.push("AI Assist: " + entry.result);
-          if (entry.reply.exchange_id) exchange = entry.reply.exchange_id;
+        // Redacting the attachment also removes links to the original chat.
+        const original = supportAttachment?.text === supportAttachment?.original ? supportAttachment : undefined;
+        let value: string;
+        try {
+          value = await api.support(email, issue, original?.conversation, original?.exchange, supportAttachment?.text);
+        } catch (e) {
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500) throw e;
+          if (mounted.current) setError(t("assistSupportUnconfirmed"));
+          return;
         }
-        const value = await api.support(
-          email,
-          issue,
-          supportChat?.id ?? conversation,
-          exchange,
-          lines,
-        );
         if (mounted.current) {
+          setSupportAttachment(undefined);
           setReference(value);
           setIssue("");
         }
       });
     return (
-      <View style={{ gap: 14 }}>
+      <ScrollView ref={scrollRef} testID="screen-scroll" keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ gap: 14, padding: 18 }}>
         <View style={row}>
           {control("arrow-left", t("back"), () => {
+            setSupportAttachment(undefined);
             setSupportOpen(false);
             setSupportChat(undefined);
             setError("");
@@ -4016,7 +4044,6 @@ export function AssistChat({
           </Text>
         ) : (
           <>
-            <Text style={{ color: p.muted }}>{t("assistSupportIncludes")}</Text>
             {supportChat && (
               <Text style={{ color: p.ink }}>{supportChat.title}</Text>
             )}
@@ -4041,22 +4068,53 @@ export function AssistChat({
               maxLength={6500}
               style={{ padding: 12, color: p.ink, backgroundColor: p.soft }}
             />
-            {control(
-              "send",
-              t("assistSend"),
-              sendTicket,
-              busy ||
-                !issue.trim() ||
-                !/^\S+@[^\s@]+\.[^\s@]+$/.test(email.trim()),
+            {!!(supportChat?.messages.length || saved.length || entries.some(entry => !entry.localDocument)) && (
+              <Pressable
+                testID="support-include-chat"
+                accessibilityRole="checkbox"
+                accessibilityLabel={t("assistSupportIncludes")}
+                accessibilityState={{checked: !!supportAttachment}}
+                disabled={busy}
+                onPress={toggleAttachment}
+                style={[row, {minHeight: 44, gap: 10}]}
+              >
+                <Feather name={supportAttachment ? "check-square" : "square"} color={p.accent} size={22} />
+                <Text style={{color: p.ink, flex: 1}}>{t("assistSupportIncludes")}</Text>
+              </Pressable>
             )}
+            {supportAttachment && (
+              <View style={{gap: 6}}>
+                <Text style={{color: p.ink, fontWeight: "600"}}>{t("inventoryReview")} · conversation.txt</Text>
+                <TextInput
+                  testID="support-transcript"
+                  accessibilityLabel="conversation.txt"
+                  value={supportAttachment.text}
+                  editable={!busy}
+                  multiline
+                  maxLength={80000}
+                  onChangeText={text => setSupportAttachment(current => current && {...current, text})}
+                  style={{padding: 12, color: p.ink, backgroundColor: p.soft, height: 136, textAlignVertical: "top"}}
+                />
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("assistSend")}
+              disabled={disableSend}
+              onPress={sendTicket}
+              style={{minHeight: 46, borderRadius: 10, justifyContent: "center", backgroundColor: disableSend ? p.soft : p.accent}}
+            >
+              <Text style={{textAlign: "center", fontWeight: "700", color: disableSend ? p.muted : p.onAccent}}>{t("assistSend")}</Text>
+            </Pressable>
             {!!error && (
-              <Text accessibilityRole="alert" style={{ color: p.danger }}>
+              <Text accessibilityRole="alert" style={{ color: p.danger }}
+                onLayout={() => scrollRef.current?.scrollToEnd({animated: false})}>
                 {error}
               </Text>
             )}
           </>
         )}
-      </View>
+      </ScrollView>
     );
   }
   async function clearRefund(raw: string) {

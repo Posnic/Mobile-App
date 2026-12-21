@@ -2135,21 +2135,17 @@ export class MobileAssist {
     detail: string,
     conversation: string | undefined,
     exchange: string | undefined,
-    lines: string[],
+    transcript?: string,
   ) {
-    const text = lines.join("\n") || "No messages in the current chat.";
-    const transcript =
-      text.length > 80000
-        ? "[Most recent part of the displayed conversation]\n" +
-          text.slice(-79920)
-        : text;
-    return z.object({ data: z.object({ reference: z.string().min(1) }) }).parse(
+    return z.object({ data: z.object({ reference: z.string().regex(/^[A-Z0-9-]{1,32}$/i) }) }).parse(
       await this.request("/support", {
         email: email.trim(),
         detail: detail.trim(),
-        conversation_id: conversation,
-        exchange_id: exchange,
-        transcript,
+        ...(transcript === undefined ? { include_chat: false } : {
+          conversation_id: conversation,
+          exchange_id: exchange,
+          transcript,
+        }),
       }),
     ).data.reference;
   }
