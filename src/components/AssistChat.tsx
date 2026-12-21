@@ -3254,6 +3254,26 @@ export function AssistChat({
     ]));
     const fields = entry.splitFields ?? (bill.split_draft ? initial() : undefined);
     const split = fields && splitPreview(bill, fields);
+    const splitId = "assist-split-" + i;
+    const compactSplit = shortScreen && transcriptWidth >= 610 && (bill.split_choices?.length ?? 0) <= 3;
+    const balance = split && (split.singleMethod
+      ? t("assistSplitMinimum")
+      : t(split.over ? "assistReduceSplit" : "assistRemaining") + " · " + currency + " " + split.remaining);
+    const splitErrors = (fields ? bill.split_choices ?? [] : []).flatMap(method => {
+      const issue = splitInputError(fields?.[method] ?? "", digits);
+      return issue ? [{ method, hint: t(issue).replace("{digits}", String(digits)) }] : [];
+    });
+    const revealSplit = (method: string) => {
+      if (Platform.OS !== "web") return;
+      requestAnimationFrame(() => {
+        const input = document.getElementById(splitId + "-" + method);
+        if (!input || document.activeElement !== input) return;
+        input.scrollIntoView({ block: "nearest", inline: "nearest" });
+        const description = input.getAttribute("aria-describedby");
+        if (description)
+          document.getElementById(description)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+    };
     const editable =
       !!bill?.lines?.length &&
       !bill.bundle_offer &&
@@ -3421,43 +3441,55 @@ export function AssistChat({
         {fields && bill.split_choices ? (
           <View style={{ gap: 10, borderTopWidth: 1, borderColor: p.line, paddingTop: 12 }} testID="assist-split-editor">
             <Text style={{ fontWeight: "600", color: p.ink }}>{t("assistSplit")} · {currency}</Text>
-            {bill.split_choices.map(method => {
-              const issue = splitInputError(fields[method] ?? "", digits);
-              const hint = issue ? t(issue).replace("{digits}", String(digits)) : "";
-              return (
-                <View key={method} style={{ ...row, flexWrap: "wrap", gap: 8 }}>
-                  <Text style={{ color: p.ink, flexGrow: 1, flexBasis: 90 }}>
-                    {paymentLabel(method)}
-                  </Text>
-                  <TextInput
-                    testID={"assist-split-" + method}
-                    accessibilityLabel={[paymentLabel(method), currency, hint].filter(Boolean).join(" · ")}
-                    keyboardType="decimal-pad"
-                    editable={!locked}
-                    maxLength={22}
-                    value={fields[method] ?? ""}
-                    onChangeText={text => update(i, { splitFields: { ...fields, [method]: text } })}
-                    placeholder={(0).toFixed(digits)}
-                    placeholderTextColor={p.muted}
-                    style={{ borderWidth: 1, borderColor: issue ? p.danger : p.line, borderRadius: 10,
-                      minHeight: 46, width: 132, paddingHorizontal: 12, textAlign: "right",
-                      color: p.ink, backgroundColor: p.paper, fontVariant: ["tabular-nums"] }}
-                  />
-                  {issue && (
-                    <Text testID={"assist-split-error-" + method} accessibilityLiveRegion="polite"
-                      style={{ color: p.danger, flexBasis: "100%" }}>
-                      {paymentLabel(method)} · {hint}
+            <View style={{ flexDirection: compactSplit ? "row" : "column", gap: 10, flexWrap: compactSplit ? "wrap" : "nowrap" }}>
+              {bill.split_choices.map(method => {
+                const issue = splitErrors.find(error => error.method === method);
+                const description = issue ? splitId + "-error-" + method : balance ? splitId + "-balance" : undefined;
+                return (
+                  <View key={method} style={{ ...row, flexWrap: "wrap", gap: 8,
+                    ...(compactSplit ? { flexGrow: 1, flexBasis: 160 } : {}) }}>
+                    <Text style={{ color: p.ink, flexGrow: 1, flexBasis: compactSplit ? 42 : 90 }}>
+                      {paymentLabel(method)}
                     </Text>
-                  )}
-                </View>
-              );
-            })}
+                    <TextInput
+                      nativeID={splitId + "-" + method}
+                      testID={"assist-split-" + method}
+                      accessibilityLabel={paymentLabel(method) + " · " + currency}
+                      accessibilityHint={issue?.hint ?? balance}
+                      {...(Platform.OS === "web" ? {
+                        "aria-describedby": description,
+                        "aria-invalid": !!issue,
+                      } : {})}
+                      keyboardType="decimal-pad"
+                      editable={!locked}
+                      maxLength={22}
+                      value={fields[method] ?? ""}
+                      onFocus={() => revealSplit(method)}
+                      onChangeText={text => {
+                        update(i, { splitFields: { ...fields, [method]: text } });
+                        revealSplit(method);
+                      }}
+                      placeholder={(0).toFixed(digits)}
+                      placeholderTextColor={p.muted}
+                      style={{ borderWidth: 1, borderColor: issue ? p.danger : p.line, borderRadius: 10,
+                        minHeight: 46, width: compactSplit ? 108 : 132, paddingHorizontal: 12, textAlign: "right",
+                        color: p.ink, backgroundColor: p.paper, fontVariant: ["tabular-nums"] }}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+            {splitErrors.map(({ method, hint }) => (
+              <Text key={method} nativeID={splitId + "-error-" + method}
+                testID={"assist-split-error-" + method} accessibilityLiveRegion="polite"
+                style={{ color: p.danger }}>
+                {paymentLabel(method)} · {hint}
+              </Text>
+            ))}
             {split && (
-              <Text testID="assist-split-balance" accessibilityLiveRegion="polite"
+              <Text nativeID={splitId + "-balance"} testID="assist-split-balance" accessibilityLiveRegion="polite"
                 style={{ color: split.over || split.singleMethod ? p.danger : p.ink }}>
-                {split.singleMethod
-                  ? t("assistSplitMinimum")
-                  : t(split.over ? "assistReduceSplit" : "assistRemaining") + " · " + currency + " " + split.remaining}
+                {balance}
               </Text>
             )}
             {split && split.suggestion.length > 0 && (
@@ -3471,6 +3503,12 @@ export function AssistChat({
                   const next = { ...fields };
                   for (const { method, amount } of split.suggestion) next[method] = amount;
                   update(i, { splitFields: next });
+                  // The allocation button disappears. Return keyboard focus to the first edited amount.
+                  if (Platform.OS === "web" && split.suggestion[0]) {
+                    const method = split.suggestion[0].method;
+                    document.getElementById(splitId + "-" + method)?.focus({ preventScroll: true });
+                    revealSplit(method);
+                  }
                 }}
                 style={({ pressed }) => ({
                   minHeight: 46, borderWidth: 1, borderColor: p.accent, borderRadius: 10,
@@ -5096,7 +5134,8 @@ export function AssistChat({
         }}
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        // React Native Web dismisses the focused input on programmatic scroll too.
+        keyboardDismissMode={Platform.OS === "web" ? "none" : "on-drag"}
         contentContainerStyle={{
           gap: 14,
           paddingHorizontal: 16,
