@@ -3114,6 +3114,12 @@ export function AssistChat({
     return t("cashReceived") + " · " +
       t("assistTenderPrecision").replace("{digits}", String(digits));
   }
+  function cashCopy(reply: Entry["reply"]) {
+    const bill = reply.receipt_summary;
+    if (!reply.cash_review || !bill || bill.credit || bill.payment_method ||
+        bill.allocation || bill.split_draft) return undefined;
+    return bill.cash_labels;
+  }
   function cashField(entry: Entry, i: number) {
     const preview = tenderPreview(entry.reply.receipt_summary, entry.tender);
     const bill = entry.reply.receipt_summary;
@@ -3125,7 +3131,8 @@ export function AssistChat({
       raw: "",
       change: "",
     };
-    const label = t("cashReceived") + " · " + currency;
+    const labels = cashCopy(entry.reply);
+    const label = (labels?.received ?? t("cashReceived")) + " · " + currency;
     const editTender = (tender: string) => {
       if (error === tenderHint(digits) || error === t("insufficientCash"))
         setError("");
@@ -3416,10 +3423,13 @@ export function AssistChat({
             accessibilityLiveRegion="polite"
             style={{ color: p.ink, fontWeight: "600" }}
           >
-            {entry.reply.answer.split("\n")[0]}
+            {bill.payment_question ?? entry.reply.answer.split("\n")[0]}
           </Text>
         ) : (
           <>
+            {!!bill.payment_question && (
+              <Text style={{ color: p.ink }}>{bill.payment_question}</Text>
+            )}
             <Text style={{ color: p.ink, fontWeight: "600" }}>{label}</Text>
             <View style={{ ...row, flexWrap: "wrap", gap: 8 }}>
               <TextInput
@@ -3427,7 +3437,7 @@ export function AssistChat({
                 testID="assist-tender"
                 keyboardType="decimal-pad"
                 value={raw}
-                placeholder={entry.tender === "" ? t("cashReceived") : exact}
+                placeholder={entry.tender === "" ? labels?.received ?? t("cashReceived") : exact}
                 placeholderTextColor={p.muted}
                 editable={!busy && queue.length === 0 && canApplyChanges}
                 onChangeText={editTender}
@@ -3459,7 +3469,7 @@ export function AssistChat({
                 }}
               >
                 <Text style={{ color: p.accent, fontWeight: "600" }}>
-                  {t("exact")}
+                  {labels?.exact ?? t("exact")}
                 </Text>
               </Pressable>
             </View>
@@ -3469,7 +3479,7 @@ export function AssistChat({
             >
               {problem === "invalidAmount"
                 ? t("assistTenderPrecision").replace("{digits}", String(digits))
-                : (problem ? t("assistBalanceDue") : t("change")) +
+                : (problem ? labels?.due ?? t("assistBalanceDue") : labels?.change ?? t("change")) +
                   " · " +
                   currency +
                   " " +
@@ -6064,7 +6074,7 @@ export function AssistChat({
                                 reply.receipt_summary.total.toFixed(
                                   reply.receipt_summary.currencyDigits,
                                 )
-                              : t(
+                              : cashCopy(reply)?.yes ?? t(
                                   reply.cash_review &&
                                     !reply.receipt_summary?.credit &&
                                     !reply.receipt_summary?.allocation
@@ -6092,13 +6102,13 @@ export function AssistChat({
                     <View style={{ ...row, gap: 10, flexWrap: "wrap" }}>
                       {checkoutControl(
                         "clock",
-                        t("assistNotYet"),
+                        cashCopy(reply)?.no ?? t("assistNotYet"),
                         () => update(i, { waitingForCash: true }),
                         busy,
                       )}
                       {checkoutControl(
                         "x",
-                        t("cancel"),
+                        cashCopy(reply)?.cancel ?? t("cancel"),
                         () =>
                           void run(async () => {
                             await api.cancelCheckout(reply);

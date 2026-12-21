@@ -180,7 +180,20 @@ const splitName = z.string().trim().min(1).refine(
 );
 const shares = z.record(splitName, z.number().finite().positive());
 import { reconcilesPricing } from "./assistPricing";
+// Display-only copy. Never use remote labels to interpret typed consent.
+const cashLabel = z.string().trim().min(1).max(160);
+const cashLabels = z.object({
+  yes: cashLabel,
+  no: cashLabel,
+  cancel: cashLabel,
+  received: cashLabel,
+  exact: cashLabel,
+  due: cashLabel,
+  change: cashLabel,
+});
 const checkoutSummary = z.object({
+  payment_question: z.string().trim().min(1).max(1024).optional().catch(undefined),
+  cash_labels: cashLabels.optional().catch(undefined),
   pricing_version: z.literal(1).optional(),
   rounding: z.number().finite().optional(),
   line_adjustment: z.number().finite().optional(),
