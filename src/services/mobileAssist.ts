@@ -453,6 +453,7 @@ const turn = z.object({
   invoice_review: z.string().min(1).max(16384).optional(),
   conversion: invoiceConversion.optional().catch(undefined),
   invoice_payment_review: z.string().min(1).max(16384).optional(),
+  invoice_payment_language: z.enum(["hi","ta"]).optional().catch(undefined),
   invoice_id: id.optional().catch(undefined),
   collection: invoiceCollection.optional().catch(undefined),
   suggestions: z.array(invoiceMethod).max(5).optional().catch(undefined),

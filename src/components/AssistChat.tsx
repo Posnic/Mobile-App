@@ -1368,6 +1368,20 @@ function AssistDelivery({
   );
 }
 
+// Labels follow the invoice request. The signed method stays canonical.
+const invoiceWording = {
+  hi: {
+    methods: { Cash: "नकद", Card: "कार्ड", UPI: "यूपीआई", Cheque: "चेक", "Bank transfer": "बैंक ट्रांसफर" },
+    due: "बकाया", confirm: "भुगतान की पुष्टि करें", saved: "भुगतान दर्ज हुआ।",
+    retry: "फिर जाँचें", warning: "पुष्टि नहीं मिली। उसी भुगतान की जाँच करें। फिर से पैसे न लें।",
+  },
+  ta: {
+    methods: { Cash: "ரொக்கம்", Card: "கார்டு", UPI: "யுபிஐ", Cheque: "காசோலை", "Bank transfer": "வங்கி பரிமாற்றம்" },
+    due: "மீதி", confirm: "வரவை உறுதிசெய்", saved: "பணம் பதிவு செய்யப்பட்டது.",
+    retry: "மீண்டும் சரிபார்", warning: "வரவு உறுதியாகவில்லை. அதே வரவைச் சரிபார்க்கவும். மறுபடியும் பணம் வாங்க வேண்டாம்.",
+  },
+} as const;
+
 export function AssistChat({
   shopId,
   staffId,
@@ -1934,6 +1948,9 @@ export function AssistChat({
 
   function collectionPanel(i: number, entry: Entry) {
     const { reply, collectionState: state } = entry;
+    const language = reply.invoice_payment_language;
+    const wording = language ? translator(language) : t;
+    const copy = language && invoiceWording[language];
     const latest = i === entries.length - 1;
     const locked = busy || queue.length > 0 || !canApplyChanges || pendingPayment.current;
     const compact = transcriptHeight > 0 && transcriptHeight < 320;
@@ -1965,14 +1982,14 @@ export function AssistChat({
           {latest && canApplyChanges && !!reply.suggestions?.length && (
             <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
               {[...new Set(reply.suggestions)].map(method =>
-                button(method, method, () => submitQuestion(method, false)))}
+                button(method, copy?.methods[method] ?? method, () => submitQuestion(method, false)))}
             </View>
           )}
         </View>
       );
     const c = verifiedCollection(reply, branchId);
     if (!c)
-      return <Text testID="invoice-invalid" accessibilityRole="alert" style={{color:p.danger}}>{t("supplierReviewMismatch")}</Text>;
+      return <Text testID="invoice-invalid" accessibilityRole="alert" style={{color:p.danger}}>{wording("supplierReviewMismatch")}</Text>;
     const retry = state === "uncertain";
     const done = state === "saved";
     const closed = done || state === "cancelled" || state === "rejected";
@@ -1985,7 +2002,7 @@ export function AssistChat({
         const refused = e instanceof ApiError && [400,403,409].includes(e.status);
         update(i, {
           collectionState: refused ? "rejected" : "uncertain",
-          collectionError: refused ? e.detail || t("supplierReviewMismatch") : t("assistDecisionRetry"),
+          collectionError: refused ? e.detail || wording("supplierReviewMismatch") : copy?.warning ?? t("assistDecisionRetry"),
         });
       }
     });
@@ -2003,26 +2020,26 @@ export function AssistChat({
         style={{ borderRadius:16, borderColor:p.line, borderWidth:1, padding:compact ? 8 : 12, gap:compact ? 6 : 10 }}>
         <View style={{flexDirection:"row", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:6}}>
           <Text selectable accessibilityRole="header" style={{color:p.ink,fontWeight:"700",fontSize:17,flexShrink:1}}>{c.number}</Text>
-          <Text style={{backgroundColor:p.soft,color:p.ink,paddingHorizontal:10,paddingVertical:5,borderRadius:12}}>{c.method}</Text>
+          <Text style={{backgroundColor:p.soft,color:p.ink,paddingHorizontal:10,paddingVertical:5,borderRadius:12}}>{copy?.methods[c.method] ?? c.method}</Text>
         </View>
         <View style={{backgroundColor:p.soft,borderRadius:10,padding:compact ? 6 : 10,gap:compact ? 3 : 5}}>
-          <Text style={{color:p.muted}}>{t("amount")}</Text>
+          <Text style={{color:p.muted}}>{wording("amount")}</Text>
           <Text selectable style={{color:p.ink,fontSize:21,fontWeight:"700"}}>{money(c.amount)}</Text>
           {(!closed || done) && !retry && (
-            <Text selectable style={{color:p.ink}}>{t("assistBalanceDue")} · {money(c.due)} → {money(c.due-c.amount)}</Text>
+            <Text selectable style={{color:p.ink}}>{copy?.due ?? t("assistBalanceDue")} · {money(c.due)} → {money(c.due-c.amount)}</Text>
           )}
         </View>
         {(closed || retry) && (
           <Text testID="invoice-state" accessibilityLiveRegion="polite" style={{color:entry.collectionError?p.danger:p.ink,fontWeight:"600"}}>
-            {entry.collectionError || t(done ? "supplierRecorded" : "inventorycancelled")}
+            {entry.collectionError || (done ? copy?.saved ?? t("supplierRecorded") : wording("inventorycancelled"))}
           </Text>
         )}
         {!closed && (latest || retry) && (canApplyChanges ? (
           <View style={{flexDirection:"row", flexWrap:"wrap", gap:8}}>
-            {button("confirm",retry ? t("retry") + " · " + t("supplierRecord") : t("recordPayment"),record,true)}
-            {!retry && button("cancel",t("cancel"),()=>update(i,{collectionState:"cancelled"}))}
+            {button("confirm",retry ? copy?.retry ?? t("retry") + " · " + t("supplierRecord") : copy?.confirm ?? t("recordPayment"),record,true)}
+            {!retry && button("cancel",wording("cancel"),()=>update(i,{collectionState:"cancelled"}))}
           </View>
-        ) : <Text style={{color:p.muted}}>{t("assistRead")}</Text>)}
+        ) : <Text style={{color:p.muted}}>{wording("assistRead")}</Text>)}
       </View>
     );
   }
