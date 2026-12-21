@@ -556,6 +556,24 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
       if (request.method() === "POST") {
         const body = request.postDataJSON();
         expect(body.scope).toEqual(scope);
+        if (body.product) {
+          expect(body.product).toMatchObject({
+            barcode: "00090",
+            name: "Rice",
+            opening: 1500,
+            weighed: true,
+            unit: "kg",
+            categoryId: "food",
+            taxId: "vat",
+            taxInclusive: true,
+            price: 550,
+          });
+          writes++;
+          await route.fulfill({
+            json: { item: { ...product, quantity: 1500 } },
+          });
+          return;
+        }
         expect(body.quantity).toBe(2000);
         writes++;
         json = {
@@ -577,6 +595,19 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
         };
       } else {
         const q = url.searchParams.get("q");
+        if (q === "00090") {
+          await route.fulfill({
+            json: {
+              scope,
+              branch: "Main",
+              digits: 2,
+              prices: true,
+              exact: false,
+              rows: [],
+            },
+          });
+          return;
+        }
         if (q) expect(q).toBe("00123");
         json = {
           scope,
@@ -595,7 +626,14 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
                   },
                 ],
               }
-            : { options: { suppliers: [] } }),
+            : {
+                options: {
+                  suppliers: [],
+                  categories: [{ id: "food", name: "Food" }],
+                  units: [{ id: "k", name: "kg" }],
+                  taxes: [{ id: "vat", name: "VAT", rate: 10 }],
+                },
+              }),
         };
       }
     }
@@ -622,4 +660,25 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await qty.press("Enter");
   await expect(scan).toBeFocused();
   expect(writes).toBe(1);
+  await scan.fill("00090");
+  await scan.press("Enter");
+  await page.getByPlaceholder("Item name", { exact: true }).fill("Rice");
+  await qty.fill("1.5");
+  const choose = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await choose("Fractional quantities");
+  await page.getByLabel("Selling price", { exact: true }).fill("5.50");
+  await choose("Create Item & Scan Next");
+  await expect(page.getByText("Choose a tax or select No tax.")).toBeVisible();
+  expect(writes).toBe(1);
+  await choose("Category · No category ▾");
+  await choose("Food");
+  await choose("Unit · piece ▾");
+  await choose("kg");
+  await choose("Tax · Select ▾");
+  await choose("VAT");
+  await choose("Tax exclusive");
+  await choose("Create Item & Scan Next");
+  await expect(scan).toBeFocused();
+  expect(writes).toBe(2);
 });

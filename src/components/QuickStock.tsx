@@ -39,6 +39,13 @@ export function QuickStock({
     [message, setMessage] = useState(""),
     [camera, setCamera] = useState(false),
     [filter, setFilter] = useState("");
+  const [categoryId, setCategory] = useState(""),
+    [unit, setUnit] = useState(""),
+    [taxId, setTax] = useState<string>(),
+    [inclusive, setInclusive] = useState(false),
+    [weighed, setWeighed] = useState(false),
+    [sku, setSku] = useState("");
+  const revision = useRef(0);
   const numberField = useRef<TextInput>(null);
   const scanner = useRef<TextInput>(null);
   React.useEffect(() => {
@@ -81,6 +88,13 @@ export function QuickStock({
   }
   function reset() {
     pending.current = null;
+    revision.current++;
+    setCategory("");
+    setUnit("");
+    setTax(undefined);
+    setWeighed(false);
+    setInclusive(false);
+    setSku("");
     setItem(undefined);
     setQty("");
     setName("");
@@ -101,6 +115,7 @@ export function QuickStock({
       setMessage("Use full Inventory for this item.");
       return;
     }
+    revision.current++;
     setChoices([]);
     setItem(row);
     setCost(String(row?.cost ?? 0));
@@ -113,7 +128,9 @@ export function QuickStock({
       setScan(code);
       setChoices([]);
       if (!code.trim()) return;
+      const request = ++revision.current;
       const result = await api.quickLookup(code.trim());
+      if (request !== revision.current) return;
       if (!result.rows) throw Error("Check the shop server.");
       if (!result.rows.length) {
         if (!result.prices) throw Error("Ask a manager to create the item.");
@@ -127,11 +144,17 @@ export function QuickStock({
     return run(async () => {
       if (
         !/^\d+(\.\d{1,3})?$/.test(qty) ||
-        Number(qty) <= 0 ||
-        (!item?.quantityScale && !Number.isInteger(Number(qty)))
+        Number(qty) > 999999.999 ||
+        (item && Number(qty) === 0) ||
+        (!(item ? item.quantityScale : weighed) &&
+          !Number.isInteger(Number(qty)))
       )
         throw Error(t("invalidQuantity"));
       if (!page) return;
+      if (reason && !reason.trim())
+        throw Error("Enter a reason for reduction.");
+      if (!item && page.options?.taxes.length && taxId === undefined)
+        throw Error("Choose a tax or select No tax.");
       const validMoney = (v: string) =>
         /^\d+(\.\d+)?$/.test(v) &&
         (v.split(".")[1]?.length ?? 0) <= page.digits;
@@ -159,8 +182,13 @@ export function QuickStock({
               supplierId: supplier,
               opening: quantity,
               tracked: true,
-              weighed: false,
-              taxInclusive: false,
+              weighed,
+              sku: sku.trim(),
+              categoryId,
+              unit:
+                page.options?.units.find((u) => u.id === unit)?.name || "piece",
+              taxId: taxId || "",
+              taxInclusive: inclusive && !!taxId,
               available: true,
             },
           };
@@ -190,7 +218,15 @@ export function QuickStock({
   const action = reason ? "#b33c35" : colors.accent;
   const amount = (item?.quantity ?? 0) / 1000;
   const net =
-    Number(price) / (item?.taxInclusive ? 1 + item.taxBps / 10000 : 1);
+    Number(price) /
+    (item
+      ? item.taxInclusive
+        ? 1 + item.taxBps / 10000
+        : 1
+      : inclusive
+        ? 1 +
+          (page?.options?.taxes.find((t) => t.id === taxId)?.rate || 0) / 100
+        : 1);
   const row = {
     flexDirection: "row" as const,
     alignItems: "center" as const,
@@ -231,7 +267,11 @@ export function QuickStock({
               accessibilityLabel="Barcode"
               placeholder="Scan barcode or search item"
               value={scan}
-              onChangeText={setScan}
+              onChangeText={(value) => {
+                revision.current++;
+                setScan(value);
+                setChoices([]);
+              }}
               onSubmitEditing={(e) => lookup(e.nativeEvent.text)}
             />
             {button("Search", () => lookup(scan))}
@@ -426,6 +466,48 @@ export function QuickStock({
                 </Text>
               </View>
             </View>
+            {!item && page.options && (
+              <>
+                <TextInput
+                  style={style}
+                  accessibilityLabel="Item code"
+                  placeholder="Item code"
+                  value={sku}
+                  onChangeText={setSku}
+                />
+                <Choice
+                  label="Category"
+                  empty="No category"
+                  options={page.options.categories}
+                  value={categoryId}
+                  select={setCategory}
+                  colors={colors}
+                />
+                <Choice
+                  label="Unit"
+                  empty="piece"
+                  options={page.options.units}
+                  value={unit}
+                  select={setUnit}
+                  colors={colors}
+                />
+                {button((weighed ? "✓ " : "") + "Fractional quantities", () =>
+                  setWeighed(!weighed),
+                )}
+                <Choice
+                  label="Tax"
+                  empty="No tax"
+                  options={page.options.taxes}
+                  value={taxId}
+                  select={setTax}
+                  colors={colors}
+                />
+                {!!taxId &&
+                  button(inclusive ? "Tax inclusive" : "Tax exclusive", () =>
+                    setInclusive(!inclusive),
+                  )}
+              </>
+            )}
             {!!page.options?.suppliers.length && (
               <>
                 <TextInput
@@ -527,6 +609,84 @@ export function QuickStock({
             </View>
           </>
         ))}
+    </View>
+  );
+}
+
+function Choice({
+  label,
+  empty,
+  options,
+  value,
+  select,
+  colors,
+}: {
+  label: string;
+  empty: string;
+  options: { id: string; name: string }[];
+  value: string | undefined;
+  select: (id: string) => void;
+  colors: { ink: string; line: string; accent: string };
+}) {
+  const [open, setOpen] = useState(false),
+    [search, setSearch] = useState("");
+  if (!options.length) return null;
+  const style = {
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    minHeight: 48,
+    color: colors.ink,
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={style}
+        onPress={() => setOpen(!open)}
+      >
+        <Text style={{ color: colors.ink }}>
+          {label} ·{" "}
+          {options.find((o) => o.id === value)?.name ??
+            (value === undefined ? "Select" : empty)}{" "}
+          ▾
+        </Text>
+      </Pressable>
+      {open && (
+        <>
+          {options.length > 6 && (
+            <TextInput
+              style={style}
+              placeholder={"Search " + label}
+              value={search}
+              onChangeText={setSearch}
+            />
+          )}
+          {[
+            { id: "", name: empty },
+            ...options
+              .filter((o) =>
+                o.name.toLowerCase().includes(search.toLowerCase()),
+              )
+              .slice(0, 6),
+          ].map((o) => (
+            <Pressable
+              key={o.id}
+              style={style}
+              accessibilityRole="button"
+              onPress={() => {
+                select(o.id);
+                setOpen(false);
+                setSearch("");
+              }}
+            >
+              <Text style={{ color: colors.accent }}>{o.name}</Text>
+            </Pressable>
+          ))}
+        </>
+      )}
     </View>
   );
 }

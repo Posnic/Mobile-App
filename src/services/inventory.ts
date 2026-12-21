@@ -91,6 +91,21 @@ export class InventoryApi {
         options: z
           .object({
             suppliers: z.array(z.object({ id: z.string(), name: z.string() })),
+            categories: z
+              .array(z.object({ id: z.string(), name: z.string() }))
+              .default([]),
+            units: z
+              .array(z.object({ id: z.string(), name: z.string() }))
+              .default([]),
+            taxes: z
+              .array(
+                z.object({
+                  id: z.string(),
+                  name: z.string(),
+                  rate: z.number(),
+                }),
+              )
+              .default([]),
           })
           .optional(),
         rows: z
