@@ -444,6 +444,7 @@ export const bootstrap = z.object({
     quickTaxBps: z.number().int().min(0).max(10000),
     quickTaxInclusive: z.boolean(),
     permissions: z.object({
+      quickStock: z.boolean().optional(),
       inventoryWrite: z.boolean().optional(),
       supplierRead: z.boolean().optional(),
       sell: z.boolean(),

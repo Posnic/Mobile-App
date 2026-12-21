@@ -91,6 +91,7 @@ export interface Shop {
   quickTaxBps: number;
   quickTaxInclusive: boolean;
   permissions: {
+    quickStock?: boolean;
     inventoryWrite?: boolean;
     supplierRead?: boolean;
     sell: boolean;

@@ -1,0 +1,692 @@
+import React, { useRef, useState } from "react";
+import { View, Text, TextInput, Pressable } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import { CameraView } from "expo-camera";
+import * as Crypto from "expo-crypto";
+import { useScanPermission } from "../platform/useScanPermission";
+import type { InventoryApi } from "../services/inventory";
+
+type Page = Awaited<ReturnType<InventoryApi["quickLookup"]>>;
+type Row = NonNullable<Page["rows"]>[number];
+export function QuickStock({
+  api,
+  onActive,
+  colors,
+  t,
+}: {
+  api: InventoryApi;
+  onActive: (active: boolean) => void;
+  colors: {
+    ink: string;
+    accent: string;
+    line: string;
+    surface: string;
+    tint: string;
+    muted: string;
+  };
+  t: (key: string) => string;
+}) {
+  const [page, setPage] = useState<Page>(),
+    [choices, setChoices] = useState<Row[]>([]),
+    [item, setItem] = useState<Row | null>(),
+    [scan, setScan] = useState(""),
+    [qty, setQty] = useState(""),
+    [name, setName] = useState(""),
+    [cost, setCost] = useState("0"),
+    [price, setPrice] = useState(""),
+    [reason, setReason] = useState(""),
+    [supplier, setSupplier] = useState(""),
+    [message, setMessage] = useState(""),
+    [camera, setCamera] = useState(false),
+    [filter, setFilter] = useState("");
+  const [categoryId, setCategory] = useState(""),
+    [unit, setUnit] = useState(""),
+    [taxId, setTax] = useState<string>(),
+    [inclusive, setInclusive] = useState(false),
+    [weighed, setWeighed] = useState(false),
+    [sku, setSku] = useState("");
+  const revision = useRef(0);
+  const numberField = useRef<TextInput>(null);
+  const scanner = useRef<TextInput>(null);
+  React.useEffect(() => {
+    if (!page) return;
+    const frame = requestAnimationFrame(() => {
+      if (item) numberField.current?.focus();
+      else if (item === undefined) scanner.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [item, page]);
+  const quantityBurst = useRef({ time: 0, count: 0 });
+  const [permission, ask] = useScanPermission();
+  const lock = useRef(false),
+    pending = useRef<{ id: string; body: string } | null>(null);
+  const style = {
+    color: colors.ink,
+    borderColor: colors.line,
+    borderWidth: 1,
+    padding: 12,
+    borderRadius: 10,
+    minHeight: 48,
+    minWidth: 44,
+  };
+  const button = (label: string, press: () => void) => (
+    <Pressable accessibilityRole="button" style={style} onPress={press}>
+      <Text style={{ color: colors.accent, fontWeight: "700" }}>{label}</Text>
+    </Pressable>
+  );
+  async function run(fn: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setMessage("");
+    try {
+      await fn();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : t("inventoryUncertain"));
+    } finally {
+      lock.current = false;
+    }
+  }
+  function reset() {
+    pending.current = null;
+    revision.current++;
+    setCategory("");
+    setUnit("");
+    setTax(undefined);
+    setWeighed(false);
+    setInclusive(false);
+    setSku("");
+    setItem(undefined);
+    setQty("");
+    setName("");
+    setPrice("");
+    setCost("0");
+    setScan("");
+    setReason("");
+    setChoices([]);
+    setSupplier("");
+    setFilter("");
+    setCamera(false);
+  }
+  function select(row: Row | null) {
+    if (
+      row &&
+      (!row.tracked || row.requiresConfiguration || row.quantity === null)
+    ) {
+      setMessage("Use full Inventory for this item.");
+      return;
+    }
+    revision.current++;
+    setChoices([]);
+    setItem(row);
+    setCost(String(row?.cost ?? 0));
+    setPrice(row ? String(row.selling) : "");
+    setSupplier(row?.supplierId || "");
+  }
+  function lookup(code: string) {
+    return run(async () => {
+      setCamera(false);
+      setScan(code);
+      setChoices([]);
+      if (!code.trim()) return;
+      const request = ++revision.current;
+      const result = await api.quickLookup(code.trim());
+      if (request !== revision.current) return;
+      if (!result.rows) throw Error("Check the shop server.");
+      if (!result.rows.length) {
+        if (!result.prices) throw Error("Ask a manager to create the item.");
+        select(null);
+      } else if (result.rows.length === 1 && result.exact)
+        select(result.rows[0]!);
+      else setChoices(result.rows);
+    });
+  }
+  function save() {
+    return run(async () => {
+      if (
+        !/^\d+(\.\d{1,3})?$/.test(qty) ||
+        Number(qty) > 999999.999 ||
+        (item && Number(qty) === 0) ||
+        (!(item ? item.quantityScale : weighed) &&
+          !Number.isInteger(Number(qty)))
+      )
+        throw Error(t("invalidQuantity"));
+      if (!page) return;
+      if (reason && !reason.trim())
+        throw Error("Enter a reason for reduction.");
+      if (!item && page.options?.taxes.length && taxId === undefined)
+        throw Error("Choose a tax or select No tax.");
+      const validMoney = (v: string) =>
+        /^\d+(\.\d+)?$/.test(v) &&
+        (v.split(".")[1]?.length ?? 0) <= page.digits;
+      if (!validMoney(price) || (!item && (!validMoney(cost) || !name.trim())))
+        throw Error("Check name and selling price.");
+      const quantity = Math.round(Number(qty) * 1000),
+        selling = Math.round(Number(price) * 10 ** page.digits);
+      const body = item
+        ? {
+            itemId: item.id,
+            quantity,
+            supplierId: supplier,
+            mode: reason ? "loss" : "receive",
+            reason: reason.trim() || "Quick Stock",
+            ...(Number(price) !== item.selling
+              ? { selling, previous: item.selling }
+              : {}),
+          }
+        : {
+            product: {
+              name,
+              barcode: scan.trim(),
+              price: selling,
+              cost: Math.round(Number(cost) * 10 ** page.digits),
+              supplierId: supplier,
+              opening: quantity,
+              tracked: true,
+              weighed,
+              sku: sku.trim(),
+              categoryId,
+              unit:
+                page.options?.units.find((u) => u.id === unit)?.name || "piece",
+              taxId: taxId || "",
+              taxInclusive: inclusive && !!taxId,
+              available: true,
+            },
+          };
+      if (pending.current && pending.current.body !== JSON.stringify(body))
+        throw Error(t("inventoryUncertain"));
+      pending.current ??= {
+        id: Crypto.randomUUID(),
+        body: JSON.stringify(body),
+      };
+      const closing = await api.quickSave({
+        ...body,
+        digits: page.digits,
+        id: pending.current.id,
+      });
+      if (closing == null) throw Error(t("inventoryUncertain"));
+      setMessage(
+        (item?.name || name) +
+          " · " +
+          (reason ? "−" : "+") +
+          qty +
+          " → " +
+          closing / 1000,
+      );
+      reset();
+    });
+  }
+  const action = reason ? "#b33c35" : colors.accent;
+  const amount = (item?.quantity ?? 0) / 1000;
+  const net =
+    Number(price) /
+    (item
+      ? item.taxInclusive
+        ? 1 + item.taxBps / 10000
+        : 1
+      : inclusive
+        ? 1 +
+          (page?.options?.taxes.find((t) => t.id === taxId)?.rate || 0) / 100
+        : 1);
+  const row = {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
+  };
+  const muted = { color: colors.muted, fontSize: 13 };
+  const change = (delta: number) =>
+    setQty(
+      String(Math.max(0, Number(((Number(qty) || 0) + delta).toFixed(3)))),
+    );
+  return (
+    <View style={{ gap: 12 }}>
+      {button("Quick Stock" + (page ? " · " + page.branch : ""), () =>
+        run(async () => {
+          if (page) {
+            if (item !== undefined) throw Error("Cancel the item first.");
+            reset();
+            setPage(undefined);
+            onActive(false);
+          } else {
+            setPage(await api.quickLookup(""));
+            onActive(true);
+          }
+        }),
+      )}
+      {!!message && (
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>
+          {message}
+        </Text>
+      )}
+      {page &&
+        (item === undefined ? (
+          <>
+            <TextInput
+              autoFocus
+              style={style}
+              ref={scanner}
+              accessibilityLabel="Barcode"
+              placeholder="Scan barcode or search item"
+              value={scan}
+              onChangeText={(value) => {
+                revision.current++;
+                setScan(value);
+                setChoices([]);
+              }}
+              onSubmitEditing={(e) => lookup(e.nativeEvent.text)}
+            />
+            {button("Search", () => lookup(scan))}
+            {button(t("scan"), () =>
+              run(async () => {
+                if (permission?.granted || (await ask()).granted)
+                  setCamera(!camera);
+                else setMessage(t("cameraPermission"));
+              }),
+            )}
+            {camera && (
+              <CameraView
+                style={{ height: 220 }}
+                onMountError={() => {
+                  setCamera(false);
+                  setMessage(t("cameraPermission"));
+                }}
+                onBarcodeScanned={(e) => lookup(e.data)}
+              />
+            )}
+            {choices.map((r) => (
+              <View key={r.id}>
+                {button(r.name + " · " + r.barcode, () => select(r))}
+              </View>
+            ))}
+            {page.prices && button("+ Create Item", () => select(null))}
+          </>
+        ) : (
+          <>
+            <View style={row}>
+              <View
+                style={{
+                  padding: 12,
+                  backgroundColor: colors.tint,
+                  borderRadius: 12,
+                }}
+              >
+                <Feather name="package" color={colors.accent} size={26} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{ color: colors.ink, fontSize: 20, fontWeight: "700" }}
+                >
+                  {item?.name || "Create Item"}
+                </Text>
+                <Text style={muted}>
+                  {[scan, item?.category, item?.sku]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </View>
+            </View>
+            {!item && (
+              <TextInput
+                autoFocus
+                style={style}
+                value={name}
+                placeholder="Item name"
+                onChangeText={setName}
+              />
+            )}
+            <View
+              style={{
+                backgroundColor: colors.tint,
+                padding: 12,
+                borderRadius: 14,
+                gap: 10,
+              }}
+            >
+              {item && (
+                <View style={row}>
+                  {[false, true].map((reduce) => (
+                    <Pressable
+                      key={String(reduce)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: reduce === !!reason }}
+                      onPress={() => setReason(reduce ? " " : "")}
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: 44,
+                        borderRadius: 9,
+                        backgroundColor:
+                          reduce === !!reason ? colors.surface : "transparent",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontWeight: "700",
+                          color: reduce === !!reason ? action : colors.muted,
+                        }}
+                      >
+                        {reduce ? "− Reduce Stock" : "+ Add Stock"}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              {!!reason && (
+                <TextInput
+                  style={[style, { backgroundColor: colors.surface }]}
+                  value={reason.trimStart()}
+                  placeholder="Reason for reduction"
+                  onChangeText={(v) => setReason(v || " ")}
+                />
+              )}
+              <Text style={{ color: colors.ink, fontWeight: "600" }}>
+                {item ? "Quantity" : "Opening stock"}
+              </Text>
+              <View
+                style={[
+                  row,
+                  {
+                    borderWidth: 1,
+                    borderColor: colors.accent,
+                    backgroundColor: colors.surface,
+                    borderRadius: 12,
+                    padding: 4,
+                  },
+                ]}
+              >
+                {button("−", () => change(-1))}
+                <TextInput
+                  style={{
+                    flex: 1,
+                    fontWeight: "700",
+                    textAlign: "center",
+                    fontSize: 26,
+                    minWidth: 0,
+                    width: 0,
+                    minHeight: 48,
+                    color: colors.ink,
+                  }}
+                  autoFocus={!!item}
+                  value={qty}
+                  keyboardType="decimal-pad"
+                  ref={numberField}
+                  accessibilityLabel="Quantity"
+                  placeholder="Quantity"
+                  onChangeText={(value) => {
+                    const now = Date.now();
+                    const prev = quantityBurst.current;
+                    quantityBurst.current = {
+                      time: now,
+                      count: now - prev.time < 45 ? prev.count + 1 : 1,
+                    };
+                    setQty(value);
+                  }}
+                  onSubmitEditing={() => {
+                    const burst = quantityBurst.current;
+                    if (burst.count >= 4 && Date.now() - burst.time < 150) {
+                      setQty("");
+                      setMessage(
+                        "Check the quantity. Cancel to scan another item.",
+                      );
+                      return;
+                    }
+                    if (!reason || reason.trim()) save();
+                  }}
+                />
+                {button("+", () => change(1))}
+              </View>
+              <View
+                style={[
+                  row,
+                  { justifyContent: "space-between", flexWrap: "wrap" },
+                ]}
+              >
+                <Text style={muted}>
+                  Current stock{" "}
+                  <Text
+                    style={{
+                      fontSize: 19,
+                      fontWeight: "700",
+                      color: colors.ink,
+                    }}
+                  >
+                    {amount}
+                  </Text>
+                </Text>
+                <Feather name="arrow-right" size={18} color={colors.muted} />
+                <Text style={{ color: action }}>
+                  New stock{" "}
+                  <Text style={{ fontSize: 19, fontWeight: "700" }}>
+                    {Number(
+                      (amount + (reason ? -1 : 1) * (Number(qty) || 0)).toFixed(
+                        3,
+                      ),
+                    )}
+                  </Text>
+                </Text>
+              </View>
+            </View>
+            {!item && page.options && (
+              <>
+                <TextInput
+                  style={style}
+                  accessibilityLabel="Item code"
+                  placeholder="Item code"
+                  value={sku}
+                  onChangeText={setSku}
+                />
+                <Choice
+                  label="Category"
+                  empty="No category"
+                  options={page.options.categories}
+                  value={categoryId}
+                  select={setCategory}
+                  colors={colors}
+                />
+                <Choice
+                  label="Unit"
+                  empty="piece"
+                  options={page.options.units}
+                  value={unit}
+                  select={setUnit}
+                  colors={colors}
+                />
+                {button((weighed ? "✓ " : "") + "Fractional quantities", () =>
+                  setWeighed(!weighed),
+                )}
+                <Choice
+                  label="Tax"
+                  empty="No tax"
+                  options={page.options.taxes}
+                  value={taxId}
+                  select={setTax}
+                  colors={colors}
+                />
+                {!!taxId &&
+                  button(inclusive ? "Tax inclusive" : "Tax exclusive", () =>
+                    setInclusive(!inclusive),
+                  )}
+              </>
+            )}
+            {!!page.options?.suppliers.length && (
+              <>
+                <TextInput
+                  style={style}
+                  value={filter}
+                  placeholder={
+                    page.options.suppliers.find((s) => s.id === supplier)
+                      ?.name || "Select supplier"
+                  }
+                  onChangeText={setFilter}
+                />
+                {!!filter &&
+                  page.options.suppliers
+                    .filter((s) =>
+                      s.name.toLowerCase().includes(filter.toLowerCase()),
+                    )
+                    .slice(0, 5)
+                    .map((s) => (
+                      <View key={s.id}>
+                        {button(s.name, () => {
+                          setSupplier(s.id);
+                          setFilter("");
+                        })}
+                      </View>
+                    ))}
+              </>
+            )}
+            <View style={row}>
+              {page.prices && (
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={muted}>Cost price</Text>
+                  <TextInput
+                    style={style}
+                    value={cost}
+                    editable={!item}
+                    keyboardType="decimal-pad"
+                    onChangeText={setCost}
+                  />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={muted}>Selling price</Text>
+                <TextInput
+                  style={style}
+                  value={price}
+                  editable={page.prices}
+                  accessibilityLabel="Selling price"
+                  keyboardType="decimal-pad"
+                  onChangeText={setPrice}
+                />
+              </View>
+              {page.prices && (
+                <View style={{ gap: 6 }}>
+                  <Text style={muted}>Margin</Text>
+                  <Text
+                    style={{
+                      fontWeight: "700",
+                      lineHeight: 48,
+                      color: net < Number(cost) ? "#b33c35" : colors.accent,
+                    }}
+                  >
+                    {net < Number(cost)
+                      ? "Below cost"
+                      : net
+                        ? Math.round(((net - Number(cost)) * 100) / net) + "%"
+                        : "—"}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <View style={row}>
+              {button(t("cancel"), () => {
+                if (!lock.current) reset();
+              })}
+              <Pressable
+                accessibilityRole="button"
+                disabled={!!reason && !reason.trim()}
+                style={{
+                  flex: 1,
+                  backgroundColor: action,
+                  minHeight: 52,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+                onPress={save}
+              >
+                <Text
+                  style={{ fontWeight: "700", fontSize: 16, color: "#fff" }}
+                >
+                  {!item
+                    ? "Create Item"
+                    : reason
+                      ? "Reduce Stock"
+                      : "Add Stock"}{" "}
+                  &amp; Scan Next
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        ))}
+    </View>
+  );
+}
+
+function Choice({
+  label,
+  empty,
+  options,
+  value,
+  select,
+  colors,
+}: {
+  label: string;
+  empty: string;
+  options: { id: string; name: string }[];
+  value: string | undefined;
+  select: (id: string) => void;
+  colors: { ink: string; line: string; accent: string };
+}) {
+  const [open, setOpen] = useState(false),
+    [search, setSearch] = useState("");
+  if (!options.length) return null;
+  const style = {
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    minHeight: 48,
+    color: colors.ink,
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={style}
+        onPress={() => setOpen(!open)}
+      >
+        <Text style={{ color: colors.ink }}>
+          {label} ·{" "}
+          {options.find((o) => o.id === value)?.name ??
+            (value === undefined ? "Select" : empty)}{" "}
+          ▾
+        </Text>
+      </Pressable>
+      {open && (
+        <>
+          {options.length > 6 && (
+            <TextInput
+              style={style}
+              placeholder={"Search " + label}
+              value={search}
+              onChangeText={setSearch}
+            />
+          )}
+          {[
+            { id: "", name: empty },
+            ...options
+              .filter((o) =>
+                o.name.toLowerCase().includes(search.toLowerCase()),
+              )
+              .slice(0, 6),
+          ].map((o) => (
+            <Pressable
+              key={o.id}
+              style={style}
+              accessibilityRole="button"
+              onPress={() => {
+                select(o.id);
+                setOpen(false);
+                setSearch("");
+              }}
+            >
+              <Text style={{ color: colors.accent }}>{o.name}</Text>
+            </Pressable>
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
