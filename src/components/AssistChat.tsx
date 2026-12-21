@@ -1981,8 +1981,10 @@ export function AssistChat({
           <Text selectable style={{color:p.ink, fontSize:16, lineHeight:23}}>{reply.answer}</Text>
           {latest && canApplyChanges && !!reply.suggestions?.length && (
             <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-              {[...new Set(reply.suggestions)].map(method =>
-                button(method, copy?.methods[method] ?? method, () => submitQuestion(method, false)))}
+              {[...new Set(reply.suggestions)].map(method => {
+                const label = copy?.methods[method] ?? method;
+                return button(method, label, () => submitQuestion(label, false));
+              })}
             </View>
           )}
         </View>
