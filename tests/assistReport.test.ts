@@ -49,6 +49,8 @@ test("inventory age validates all six cost bands and retains a zero-cost table",
       presentation?: ReportView;
     };
   assert.equal(parse(source).intent, "stock_ageing");
+  const apiBands = JSON.parse(JSON.stringify(source).replaceAll("–", "-"));
+  assert.equal(parse(apiBands).intent, "stock_ageing");
   const clean = JSON.parse(JSON.stringify(source));
   clean.chartColumn = null;
   for (const row of clean.rows) row[1] = 0;
@@ -71,6 +73,65 @@ test("inventory age validates all six cost bands and retains a zero-cost table",
     const denied = parse(v);
     assert.equal(denied.intent, "report_unavailable");
     assert.equal(denied.presentation, undefined);
+  }
+});
+
+test("inventory age accepts paired whole-day cutoffs and rejects mismatched bands", () => {
+  const make = (recent: string, older: string) => ({
+    version: 1,
+    title: "Inventory ageing · FIFO estimate",
+    currency: "INR",
+    currencyDigits: 2,
+    currencyColumn: 1,
+    chartColumn: 1,
+    distribution: true,
+    columns: ["Age", "Cost (INR)", "Products"],
+    rows: [
+      [recent, 42.33, 2],
+      [older, 41.17, 2],
+      ["Unknown age", 10, 1],
+    ],
+    stats: [
+      ["Included value", "INR 93.50"],
+      ["Products", 3],
+      [older, "INR 41.17"],
+      ["Unknown age", "INR 10.00"],
+    ],
+  });
+  const parse = (presentation: unknown) =>
+    checkReportReply({ intent: "stock_ageing", presentation }) as {
+      intent: string;
+      presentation?: ReportView;
+    };
+  for (const [first, second] of [
+    ["Up to 90 days", "Over 90 days"],
+    ["Under 90 days", "At least 90 days"],
+    ["Under 1 day", "At least 1 day"],
+  ] as const) {
+    const input = make(first, second);
+    const result = parse(input);
+    assert.equal(result.intent, "stock_ageing");
+    const view = reportFields.presentation.parse(result.presentation);
+    assert.ok(view);
+    assert.deepEqual(view.rows, input.rows);
+    assert.ok(reportCsv(view, view.rows, "N/A").includes(second));
+  }
+  const badTotal = make("Under 90 days", "At least 90 days");
+  badTotal.rows[0]![1] = 42.34;
+  const badLabel = make("Up to 90 days", "Over 90 days");
+  badLabel.stats[2]![0] = "At least 90 days";
+  for (const input of [
+    badTotal,
+    badLabel,
+    make("Up to 90 days", "At least 90 days"),
+    make("Under 90 days", "Over 90 days"),
+    make("Under 90 days", "At least 91 days"),
+    make("Up to 0 days", "Over 0 days"),
+    make("Up to 1 days", "Over 1 days"),
+  ]) {
+    const result = parse(input);
+    assert.equal(result.intent, "report_unavailable");
+    assert.equal(result.presentation, undefined);
   }
 });
 

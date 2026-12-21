@@ -664,7 +664,7 @@ const ageingView = z.object({
   rows: z.array(z.tuple([z.string(), z.number(), z.number()])),
 });
 function verifiedAgeBands(v: z.infer<typeof ageingView>) {
-  const bands = [
+  let bands = [
     "0–30 days",
     "31–60 days",
     "61–90 days",
@@ -672,6 +672,14 @@ function verifiedAgeBands(v: z.infer<typeof ageingView>) {
     "181+ days",
     "Unknown age",
   ];
+  let olderLabel = "Over 180 days";
+  if (v.rows.length === 3) {
+    const match = /^(Up to|Under) ([1-9]\d{0,3}) days?$/.exec(v.rows[0]![0]);
+    if (!match) return false;
+    const duration = match[2] + (match[2] === "1" ? " day" : " days");
+    olderLabel = (match[1] === "Under" ? "At least " : "Over ") + duration;
+    bands = [match[1] + " " + duration, olderLabel, "Unknown age"];
+  }
   const digits = v.currencyDigits,
     currency = v.currency;
   if (
@@ -702,7 +710,11 @@ function verifiedAgeBands(v: z.infer<typeof ageingView>) {
   let total = 0n,
     memberships = 0;
   for (const [i, row] of v.rows.entries()) {
-    if (!Array.isArray(row) || row.length !== 3 || row[0] !== bands[i])
+    if (
+      !Array.isArray(row) ||
+      row.length !== 3 ||
+      row[0].replace("-", "–") !== bands[i]
+    )
       return false;
     const [, cost, count] = row;
     if (
@@ -737,8 +749,8 @@ function verifiedAgeBands(v: z.infer<typeof ageingView>) {
     JSON.stringify([
       ["Included value", money],
       ["Products", products],
-      ["Over 180 days", currency + " " + v.rows[4]![1].toFixed(digits)],
-      ["Unknown age", currency + " " + v.rows[5]![1].toFixed(digits)],
+      [olderLabel, currency + " " + v.rows[bands.length - 2]![1].toFixed(digits)],
+      ["Unknown age", currency + " " + v.rows[bands.length - 1]![1].toFixed(digits)],
     ])
   );
 }
