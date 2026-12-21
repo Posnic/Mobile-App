@@ -437,6 +437,7 @@
   "availabilityBack": "Back to selection",
   "availabilityPriceTax": "Price includes tax",
   "availabilityBarcode": "Barcode",
+  "assistCheckReplacements": "Check all replacements",
   "availabilityStock": "Stock",
   "availabilityRecord": "Record",
   "availabilityReviewCount": "Review {count} changes",

@@ -430,6 +430,7 @@ const turn = z.object({
     basket: z.array(z.object({ id, qty: z.number().finite().positive() })).min(1),
     options: z.array(z.object({
       original: id, id, from: z.string().min(1), to: z.string().min(1),
+      recommended: z.boolean().optional(),
       qty: z.number().finite().positive(),
     })).min(1),
   }).refine(({ basket, options }) =>

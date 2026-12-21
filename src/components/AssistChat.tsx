@@ -3967,6 +3967,35 @@ export function AssistChat({
       </View>
     );
   }
+  const replacementPlan = (choices: NonNullable<AssistTurn["replacements"]>) => {
+    const plan = choices.options.filter(option => option.recommended);
+    if (plan.length < 2) return null;
+    const swaps = new Map(plan.map(option => [option.original, option.id]));
+    if (swaps.size !== plan.length) return null;
+    const title = t("assistCheckReplacements");
+    const changes = plan.map(option => option.qty + " × " + option.from + " → " + option.to);
+    const label = [title, ...changes].join(" · ");
+    const disabled = busy || queue.length > 0;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={label}
+        testID="assist-replace-plan" disabled={disabled}
+        onPress={() => {
+          const lines = choices.basket.map(row =>
+            row.qty + " x @item:" + (swaps.get(row.id) ?? row.id)
+          ).join("\n");
+          submitQuestion(title, false, { label, check: { enquiry: "availability", lines } });
+        }}
+        style={({ pressed }) => ({
+          minHeight: 48, padding: 14, gap: 6, borderRadius: 12,
+          backgroundColor: p.accent, opacity: disabled || pressed ? 0.55 : 1,
+        })}>
+        <Text style={{ fontWeight: "700", color: p.onAccent }}>{title}</Text>
+        {changes.map((change, index) => (
+          <Text key={index} style={{ color: p.onAccent }}>{change}</Text>
+        ))}
+      </Pressable>
+    );
+  };
   if (supportOpen) {
     const toggleAttachment = () => {
       setError("");
@@ -5879,6 +5908,7 @@ export function AssistChat({
                   reply.scope?.branch_id === branchId && reply.intent === "item_availability" &&
                   reply.replacements && (
                     <View testID="assist-replacements" style={{ gap: 8 }}>
+                      {replacementPlan(reply.replacements)}
                       {reply.replacements.options.map((option, index) => {
                         const details = reply.presentations?.[1]?.rows[index];
                         const terms = details?.length === 4 && details[0] === option.from && details[1] === option.to
