@@ -693,3 +693,53 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await expect(scan).toBeFocused();
   expect(writes).toBe(2);
 });
+
+test("untracked item explains disabled quantity and empty history", async ({
+  page,
+}) => {
+  let writes = 0;
+  await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+    const url = route.request().url();
+    if (url.includes("/inventory/") && route.request().method() === "POST")
+      writes++;
+    if (url.includes("/history"))
+      return route.fulfill({ json: { rows: [], next: null } });
+    await route.fulfill({
+      json: url.includes("runtime-info")
+        ? {
+            edition: "community",
+            apiSchema: 1,
+            features: { mobilePosV1: true },
+          }
+        : url.includes("bootstrap")
+          ? { shop, items: [product] }
+          : url.includes("inventory/catalogue")
+            ? {
+                shopId: shop.id,
+                branchId: shop.branchId,
+                staffId: shop.staffId,
+                asOf: new Date().toISOString(),
+                permissions: { read: true, write: true, approvalActions: [] },
+                rows: [{ ...product, tracked: false, quantity: 0 }],
+                next: null,
+              }
+            : { token: "test-token" },
+    });
+  });
+  await login(page);
+  await page.getByRole("button", { name: "Count stock", exact: true }).click();
+  await expect(page.getByText(/Stock is not tracked · Market/)).toBeVisible();
+  await page.getByRole("button").filter({ hasText: "Warehouse beans" }).click();
+  await expect(page.getByText(/Turn on Track stock quantities/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Quantity" })).toHaveCount(0);
+  await expect(page.getByText(/On hand:/)).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Stock history", exact: true })
+    .click();
+  await expect(
+    page.getByText("No stock changes recorded for this item."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByText("Stock is not tracked")).toBeVisible();
+  expect(writes).toBe(0);
+});
