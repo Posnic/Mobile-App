@@ -76,6 +76,50 @@ export class InventoryApi {
       token,
     );
   }
+  async quickLookup(q: string) {
+    const page = z
+      .object({
+        branch: z.string(),
+        prices: z.boolean(),
+        digits: z.number().int().min(0).max(4),
+        exact: z.boolean().optional(),
+        scope: z.object({
+          shopId: z.string(),
+          branchId: z.string(),
+          staffId: z.string(),
+        }),
+        options: z
+          .object({
+            suppliers: z.array(z.object({ id: z.string(), name: z.string() })),
+          })
+          .optional(),
+        rows: z
+          .array(
+            inventoryItem.extend({
+              selling: z.number(),
+              cost: z.number().optional(),
+              requiresConfiguration: z.boolean(),
+            }),
+          )
+          .optional(),
+      })
+      .parse(await this.request("quick-stock?q=" + encodeURIComponent(q)));
+    if (
+      page.scope.branchId !== this.shop.branchId ||
+      page.scope.shopId !== this.shop.id ||
+      page.scope.staffId !== this.shop.staffId
+    )
+      throw Error("serverSignIn");
+    return page;
+  }
+  async quickSave(body: object) {
+    const result = await this.request("quick-stock", body);
+    const created = z.object({ item: inventoryItem }).safeParse(result);
+    if (created.success) return created.data.item.quantity;
+    const saved = operation.parse(result);
+    if (saved.state !== "complete") throw Error("inventoryConflict");
+    return saved.lines[0]?.actualClosing;
+  }
   async catalogue(kind = "items", q = "", after = "", barcode = "") {
     const page = z
       .object({

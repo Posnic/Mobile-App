@@ -516,3 +516,110 @@ for (const silent of [false, true])
     await expect(page.getByText(product.name, { exact: true })).toBeVisible();
     expect(writes).toBe(0);
   });
+
+test("Quick Stock scans a leading zero and restores focus after receiving", async ({
+  page,
+}) => {
+  const scope = {
+    shopId: shop.id,
+    branchId: shop.branchId,
+    staffId: shop.staffId,
+  };
+  let writes = 0;
+  await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url());
+    let json: unknown = { token: "test-token" };
+    if (url.pathname.includes("runtime-info"))
+      json = {
+        edition: "community",
+        apiSchema: 1,
+        features: { mobilePosV1: true },
+      };
+    else if (url.pathname.includes("bootstrap"))
+      json = {
+        shop: {
+          ...shop,
+          permissions: { ...shop.permissions, quickStock: true },
+        },
+        items: [product],
+      };
+    else if (url.pathname.includes("inventory/catalogue"))
+      json = {
+        ...scope,
+        asOf: new Date().toISOString(),
+        permissions: { read: true, write: true, approvalActions: [] },
+        rows: [product],
+        next: null,
+      };
+    else if (url.pathname.endsWith("inventory/quick-stock")) {
+      if (request.method() === "POST") {
+        const body = request.postDataJSON();
+        expect(body.scope).toEqual(scope);
+        expect(body.quantity).toBe(2000);
+        writes++;
+        json = {
+          ...body,
+          operationId: "c".repeat(64),
+          state: "complete",
+          approvalRequired: false,
+          conflicts: [],
+          applied: [product.id],
+          lines: [
+            {
+              itemId: product.id,
+              name: product.name,
+              expected: 10000,
+              quantity: 2000,
+              actualClosing: 12000,
+            },
+          ],
+        };
+      } else {
+        const q = url.searchParams.get("q");
+        if (q) expect(q).toBe("00123");
+        json = {
+          scope,
+          branch: "Main",
+          digits: 2,
+          prices: true,
+          ...(q
+            ? {
+                exact: true,
+                rows: [
+                  {
+                    ...product,
+                    selling: 10,
+                    cost: 5,
+                    requiresConfiguration: false,
+                  },
+                ],
+              }
+            : { options: { suppliers: [] } }),
+        };
+      }
+    }
+    await route.fulfill({ json });
+  });
+  await login(page);
+  await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
+  const scan = page.getByLabel("Barcode", { exact: true });
+  await scan.fill("00123");
+  await scan.press("Enter");
+  const qty = page.getByPlaceholder("Quantity", { exact: true });
+  await expect(qty).toBeFocused();
+  await qty.fill("2");
+  await expect(
+    page.getByRole("button", { name: "+", exact: true }),
+  ).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({
+      path: process.env.QS_EVIDENCE + "/mobile-pos.png",
+    });
+  await qty.press("Enter");
+  await expect(scan).toBeFocused();
+  expect(writes).toBe(1);
+});

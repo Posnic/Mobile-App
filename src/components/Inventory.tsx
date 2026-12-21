@@ -25,6 +25,7 @@ import type {
 import { inventoryPayload } from "../domain/inventory";
 import { normalizeDigits } from "../domain/money";
 import { InventoryApi } from "../services/inventory";
+import { QuickStock } from "./QuickStock";
 import { ProductAvailability } from "./ProductAvailability";
 import { ApiError } from "../services/api";
 import { isUnreachable } from "../services/connectionFailure";
@@ -62,6 +63,7 @@ export function Inventory({
     () => new InventoryApi(shop),
     [shop.id, shop.branchId, shop.staffId, shop.baseUrl],
   );
+  const [quickActive, setQuickActive] = useState(false);
   const [view, setView] = useState("home"),
     [kind, setKind] = useState("items"),
     [query, setQuery] = useState("");
@@ -652,129 +654,142 @@ export function Inventory({
       )}
       {view === "home" && (
         <>
-          {button(
-            t("inventoryFind"),
-            () => {
-              setDraft(null);
-              setFilter(undefined);
-              return browse("items", null);
-            },
-            true,
-            "search",
+          {shop.permissions.quickStock && canWrite && (
+            <QuickStock
+              onActive={setQuickActive}
+              key={shop.branchId + ":" + shop.staffId}
+              api={api}
+              colors={colors}
+              t={t}
+            />
           )}
-          <View style={s.row}>
-            {(["count", "receive", "damage", "loss"] as InventoryMode[]).map(
-              (mode) => (
-                <Pressable
-                  key={mode}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("inventory" + mode)}
-                  disabled={busy || !canWrite}
-                  style={[s.tile, (!canWrite || busy) && { opacity: 0.45 }]}
-                  onPress={() => {
-                    setFilter(undefined);
-                    void run(() => start(mode, null));
-                  }}
-                >
-                  <View style={s.row}>
-                    <View style={s.badge}>{glyph(modeIcon[mode], 23)}</View>
-                    <View style={{ flex: 1 }} />
-                    {glyph("arrow-up-right", 17)}
-                  </View>
-                  <Text style={s.strong}>{t("inventory" + mode)}</Text>
-                </Pressable>
-              ),
-            )}
-          </View>
-          <View style={s.row}>
-            <View style={{ flex: 1 }}>
+          {!quickActive && (
+            <>
               {button(
-                t("categories"),
+                t("inventoryFind"),
                 () => {
                   setDraft(null);
-                  return openReferences("categories");
+                  setFilter(undefined);
+                  return browse("items", null);
                 },
                 true,
-                "grid",
+                "search",
               )}
-            </View>
-            {shop.permissions.supplierRead && (
-              <View style={{ flex: 1 }}>
-                {button(
-                  t("inventorySuppliers"),
-                  () => {
-                    setDraft(null);
-                    return openReferences("suppliers");
-                  },
-                  true,
-                  "users",
+              <View style={s.row}>
+                {(
+                  ["count", "receive", "damage", "loss"] as InventoryMode[]
+                ).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("inventory" + mode)}
+                    disabled={busy || !canWrite}
+                    style={[s.tile, (!canWrite || busy) && { opacity: 0.45 }]}
+                    onPress={() => {
+                      setFilter(undefined);
+                      void run(() => start(mode, null));
+                    }}
+                  >
+                    <View style={s.row}>
+                      <View style={s.badge}>{glyph(modeIcon[mode], 23)}</View>
+                      <View style={{ flex: 1 }} />
+                      {glyph("arrow-up-right", 17)}
+                    </View>
+                    <Text style={s.strong}>{t("inventory" + mode)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={s.row}>
+                <View style={{ flex: 1 }}>
+                  {button(
+                    t("categories"),
+                    () => {
+                      setDraft(null);
+                      return openReferences("categories");
+                    },
+                    true,
+                    "grid",
+                  )}
+                </View>
+                {shop.permissions.supplierRead && (
+                  <View style={{ flex: 1 }}>
+                    {button(
+                      t("inventorySuppliers"),
+                      () => {
+                        setDraft(null);
+                        return openReferences("suppliers");
+                      },
+                      true,
+                      "users",
+                    )}
+                  </View>
                 )}
               </View>
-            )}
-          </View>
-          <View style={[s.row, { justifyContent: "space-between" }]}>
-            {title("inventoryDrafts")}
-            <Text style={s.muted}>{drafts.length}</Text>
-          </View>
-          {!drafts.length && (
-            <View style={s.notice}>
-              {glyph("file-text")}
-              <Text style={s.muted}>{t("inventoryNoDrafts")}</Text>
-            </View>
-          )}
-          {drafts.map((d) => (
-            <Pressable
-              key={d.id}
-              accessibilityRole="button"
-              accessibilityLabel={
-                t("inventory" + d.mode) +
-                " · " +
-                d.lines.length +
-                " · " +
-                new Date(d.createdAt).toLocaleDateString()
-              }
-              style={s.list}
-              onPress={() => {
-                setDraft(d);
-                setFilter(d.filter);
-                setKind("items");
-                setView("review");
-              }}
-            >
-              <View style={s.badge}>{glyph(modeIcon[d.mode])}</View>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={s.strong}>{t("inventory" + d.mode)}</Text>
-                <Text style={s.muted}>
-                  {d.lines.length} ·{" "}
-                  {new Date(d.createdAt).toLocaleDateString()}
-                  {d.filter ? " · " + d.filter.name : ""}
-                </Text>
+              <View style={[s.row, { justifyContent: "space-between" }]}>
+                {title("inventoryDrafts")}
+                <Text style={s.muted}>{drafts.length}</Text>
               </View>
-              {glyph("chevron-right", 18)}
-            </Pressable>
-          ))}
-          <View style={s.row}>
-            <View style={{ flex: 1 }}>
-              {button(
-                t("inventoryHistory"),
-                async () => {
-                  const page = await api.operations();
-                  setOperations(page.rows);
-                  setNext(page.next);
-                  setSelectedOperation(null);
-                  setView("history");
-                },
-                true,
-                "clock",
+              {!drafts.length && (
+                <View style={s.notice}>
+                  {glyph("file-text")}
+                  <Text style={s.muted}>{t("inventoryNoDrafts")}</Text>
+                </View>
               )}
-            </View>
-            {iconButton(
-              t("offlineData") + " · " + t("refresh"),
-              "download-cloud",
-              download,
-            )}
-          </View>
-          <Text style={s.muted}>{t("inventoryDraftHelp")}</Text>
+              {drafts.map((d) => (
+                <Pressable
+                  key={d.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    t("inventory" + d.mode) +
+                    " · " +
+                    d.lines.length +
+                    " · " +
+                    new Date(d.createdAt).toLocaleDateString()
+                  }
+                  style={s.list}
+                  onPress={() => {
+                    setDraft(d);
+                    setFilter(d.filter);
+                    setKind("items");
+                    setView("review");
+                  }}
+                >
+                  <View style={s.badge}>{glyph(modeIcon[d.mode])}</View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={s.strong}>{t("inventory" + d.mode)}</Text>
+                    <Text style={s.muted}>
+                      {d.lines.length} ·{" "}
+                      {new Date(d.createdAt).toLocaleDateString()}
+                      {d.filter ? " · " + d.filter.name : ""}
+                    </Text>
+                  </View>
+                  {glyph("chevron-right", 18)}
+                </Pressable>
+              ))}
+              <View style={s.row}>
+                <View style={{ flex: 1 }}>
+                  {button(
+                    t("inventoryHistory"),
+                    async () => {
+                      const page = await api.operations();
+                      setOperations(page.rows);
+                      setNext(page.next);
+                      setSelectedOperation(null);
+                      setView("history");
+                    },
+                    true,
+                    "clock",
+                  )}
+                </View>
+                {iconButton(
+                  t("offlineData") + " · " + t("refresh"),
+                  "download-cloud",
+                  download,
+                )}
+              </View>
+              <Text style={s.muted}>{t("inventoryDraftHelp")}</Text>
+            </>
+          )}
         </>
       )}
       {view === "find" && (
