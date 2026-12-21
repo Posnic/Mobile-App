@@ -520,6 +520,15 @@ const turn = z.object({
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
   ranking_category: z.string().min(1).max(160).optional(),
+  stock_direction: z.enum(["incoming", "outgoing", "both", "outliers"]).optional().catch(undefined),
+  ledger_export: z.object({
+    when: z.string().min(1).max(40),
+    item: id.nullable(),
+    direction: z.enum(["incoming", "outgoing", "both"]).nullable(),
+    count: z.number().int().positive().max(1000),
+    check: z.string().regex(/^[a-f0-9]{64}$/),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+  }).optional().catch(undefined),
   ranking_export: z.object({
     count: z.number().int().positive(),
     check: z.string().regex(/^[a-f0-9]{64}$/),
@@ -771,6 +780,8 @@ const savedMessage = z.object({
       health_export: turn.shape.health_export,
       catalog_branch: turn.shape.catalog_branch,
       ranking_category: turn.shape.ranking_category,
+      stock_direction: turn.shape.stock_direction,
+      ledger_export: turn.shape.ledger_export,
       ranking_export: turn.shape.ranking_export,
       pageHashes: turn.shape.pageHashes,
       tax_export: turn.shape.tax_export,
@@ -864,18 +875,35 @@ export class MobileAssist {
     const changed = () => new ApiError("assistReportChanged", 409);
     const allStock = intent === "no_sale_items" && report.period === "all_time" && scope?.from === null;
     if (!ticket || !intent || scope?.branch_id !== branch || (!scope.from && !allStock) || !scope.to) throw changed();
+    const result = await this.request("/reports/product-ranking", {
+      ...(report.ranking_category ? { category: report.ranking_category } : {}),
+      intent, report_branch: branch, from: scope.from, to: scope.to, check: ticket.check,
+    });
+    return this.verifiedCsv(result, ticket, intent === "category_performance" || intent === "payment_mix");
+  }
+
+  async ledgerCsv(report: AssistTurn | SavedMessage["payload"], branch: string, expected: string) {
+    const ticket = report.ledger_export;
+    if (!ticket || report.intent !== "stock_movements" || report.scope?.branch_id !== branch)
+      throw new ApiError("assistReportChanged", 409);
+    const result = await this.request("/reports/stock-movements/verify", {
+      report_branch: branch, ledger_export: ticket,
+    });
+    const { data } = z.object({ data: z.object({ branch_id: id, accessRevision: revision }) }).parse(result);
+    if (data.branch_id !== branch || data.accessRevision !== expected)
+      throw new ApiError("permissionDenied", 403);
+    return this.verifiedCsv(result, ticket, false);
+  }
+
+  private verifiedCsv(result: unknown, ticket: { count: number; check: string; digest: string }, breakdown: boolean) {
     const { data } = z.object({ data: z.object({
       check: z.string(), columns: z.array(z.string()).min(2),
       rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),
-    }) }).parse(await this.request("/reports/product-ranking", {
-      ...(report.ranking_category ? { category: report.ranking_category } : {}),
-      intent, report_branch: branch, from: scope.from, to: scope.to, check: ticket.check,
-    }));
+    }) }).parse(result);
     if (data.check !== ticket.check || data.rows.length !== ticket.count ||
         data.rows.some(row => row.length !== data.columns.length) ||
         bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, data.rows])))) !== ticket.digest)
-      throw changed();
-    const breakdown = intent === "category_performance" || intent === "payment_mix";
+      throw new ApiError("assistReportChanged", 409);
     const cell = (value: string | number, column: number) => {
       const loss = breakdown && column === 2 && /^-\d+(?:\.\d{1,4})?$/.test(String(value));
       const prefix = !loss && typeof value === "string" && /^\s*[=+\-@]|^[\t\r\n]/.test(value) ? "'" : "";

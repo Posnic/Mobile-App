@@ -2585,7 +2585,8 @@ export function AssistChat({
     });
   };
   function exportPermission(reply: AssistTurn | SavedMessage["payload"]) {
-    if (reply.intent !== "stock_ageing" && reply.intent !== "stock_movements") return undefined;
+    if (reply.intent !== "stock_ageing" &&
+        !(reply.intent === "stock_movements" && reply.stock_direction === "outliers")) return undefined;
     if (reply.intent === "stock_movements" && reply.presentation?.columns.includes("Changed by") &&
         (!reply.employee_ids?.length || !reply.employee_revision)) return null;
     return branchId && reply.scope?.branch_id === branchId && initialRevision
@@ -2594,6 +2595,9 @@ export function AssistChat({
   }
 
   function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
+    if (reply.intent === "stock_movements" && reply.stock_direction !== "outliers")
+      return branchId && reply.scope?.branch_id === branchId && initialRevision && reply.ledger_export
+        ? () => api.ledgerCsv(reply, branchId, initialRevision) : null;
     if (reply.intent && ["category_performance", "payment_mix", "top_items", "slow_items", "no_sale_items", "product_margin", "product_revenue", "product_profit", "product_loss"].includes(reply.intent))
       return branchId && reply.scope?.branch_id === branchId && reply.ranking_export
         ? () => api.rankingCsv(reply, branchId) : null;
@@ -5261,7 +5265,7 @@ export function AssistChat({
                 {!user && !message.payload.recent_sales && (
                   <AssistReport
                     outletZone={message.payload.scope?.timezone}
-                    rankingCount={message.payload.ranking_export?.count}
+                    rankingCount={message.payload.ranking_export?.count ?? message.payload.ledger_export?.count}
                     beginExport={() => watch.current?.beginExport()}
                     authorizeCsv={exportPermission(message.payload)}
                     checkedCsv={reportExport(message.payload)}
@@ -5623,7 +5627,7 @@ export function AssistChat({
                           : undefined
                       }
                       outletZone={reply.scope?.timezone}
-                      rankingCount={reply.ranking_export?.count}
+                      rankingCount={reply.ranking_export?.count ?? reply.ledger_export?.count}
                       beginExport={() => watch.current?.beginExport()}
                       authorizeCsv={exportPermission(reply)}
                       checkedCsv={reportExport(reply)}
