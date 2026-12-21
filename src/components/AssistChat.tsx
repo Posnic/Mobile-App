@@ -1936,6 +1936,7 @@ export function AssistChat({
     const { reply, collectionState: state } = entry;
     const latest = i === entries.length - 1;
     const locked = busy || queue.length > 0 || !canApplyChanges || pendingPayment.current;
+    const compact = transcriptHeight > 0 && transcriptHeight < 320;
     const button = (name: string, label: string, press: () => void, primary = false) => (
       <Pressable
         key={name}
@@ -1945,13 +1946,16 @@ export function AssistChat({
         onPress={press}
         style={({ pressed }) => ({
           flexGrow: 1, minHeight: 46, paddingHorizontal: 14, paddingVertical: 10,
+          ...(compact && (name === "confirm" || name === "cancel") ? {
+            flexBasis: primary ? "64%" : "30%", paddingHorizontal: 6, paddingVertical: 6,
+          } : {}),
           alignItems: "center", justifyContent: "center", borderRadius: 10,
           borderWidth: 1, borderColor: primary ? p.accent : p.line,
           backgroundColor: primary ? p.accent : pressed ? p.soft : p.paper,
           opacity: locked || pressed ? 0.65 : 1,
         })}
       >
-        <Text style={{color: primary ? p.onAccent : p.ink, fontWeight: "600"}}>{label}</Text>
+        <Text style={{color: primary ? p.onAccent : p.ink, fontWeight: "600", textAlign: "center"}}>{label}</Text>
       </Pressable>
     );
     if (reply.intent === "invoice_payment_details")
@@ -1996,12 +2000,12 @@ export function AssistChat({
               revealTurn(Math.max(0,(turnOffsets.current[i] ?? 0) + layout.y - 4));
           });
         }}
-        style={{ borderRadius:16, borderColor:p.line, borderWidth:1, padding:12, gap:10 }}>
+        style={{ borderRadius:16, borderColor:p.line, borderWidth:1, padding:compact ? 8 : 12, gap:compact ? 6 : 10 }}>
         <View style={{flexDirection:"row", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:6}}>
           <Text selectable accessibilityRole="header" style={{color:p.ink,fontWeight:"700",fontSize:17,flexShrink:1}}>{c.number}</Text>
           <Text style={{backgroundColor:p.soft,color:p.ink,paddingHorizontal:10,paddingVertical:5,borderRadius:12}}>{c.method}</Text>
         </View>
-        <View style={{backgroundColor:p.soft,borderRadius:10,padding:10,gap:5}}>
+        <View style={{backgroundColor:p.soft,borderRadius:10,padding:compact ? 6 : 10,gap:compact ? 3 : 5}}>
           <Text style={{color:p.muted}}>{t("amount")}</Text>
           <Text selectable style={{color:p.ink,fontSize:21,fontWeight:"700"}}>{money(c.amount)}</Text>
           {(!closed || done) && !retry && (
