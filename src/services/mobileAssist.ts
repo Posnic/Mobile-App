@@ -1187,6 +1187,13 @@ export class MobileAssist {
   async removeChat(chatId: string) {
     await this.request("/history/" + id.parse(chatId), undefined, "DELETE");
   }
+  async reportAccess(chatId: string) {
+    const row = z.object({
+      data: z.object({ _id: id, exchanges: z.array(z.string().uuid()).max(100) }),
+    }).parse(await this.request("/history/" + id.parse(chatId) + "?view=report_access")).data;
+    if (row._id !== chatId) throw new ApiError("invalidServer");
+    return new Set(row.exchanges);
+  }
   async messages(chatId: string, branchId: string) {
     const row = z
       .object({ data: z.object({ _id: id, messages: z.array(savedMessage) }) })

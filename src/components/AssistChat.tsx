@@ -321,6 +321,11 @@ function PurchasePlanEditor({ plan, p, t, busy, review }: {
   );
 }
 
+const peopleReports = new Set([
+  "employee_sales", "employee_performance", "employee_ranking",
+  "customer_ranking", "customer_breakdown",
+]);
+
 type Entry = {
   draftCancelled?: boolean;
   savedFeedback?: SavedMessage["payload"]["feedback_state"];
@@ -2398,6 +2403,28 @@ export function AssistChat({
     setQueue((current) => [...current, entry]);
     if (clearInput) setInput("");
   };
+  // Recheck visible reports before rendering the follow-up. Replace the
+  // entire reply so report controls and feedback disappear with the figures.
+  const refreshPeopleReports = async () => {
+    const live = new Set(entries.filter(row => peopleReports.has(row.reply.intent ?? "")));
+    const restored = new Set(saved.filter(row =>
+      row.role === "assistant" && peopleReports.has(row.payload.intent ?? "")));
+    if (!live.size && !restored.size) return;
+    let allowed = new Set<string>();
+    let answer = t("permissionDenied");
+    try {
+      if (conversation) allowed = await api.reportAccess(conversation);
+    } catch (error) {
+      answer = error instanceof ApiError ? t(error.message) : t("networkError");
+    }
+    if (!mounted.current) return;
+    if (live.size) setEntries(rows => rows.map(row =>
+      live.has(row) && !allowed.has(row.reply.exchange_id ?? "")
+        ? { question: row.question, reply: { answer } } : row));
+    if (restored.size) setSaved(rows => rows.map(row =>
+      restored.has(row) && !allowed.has(row.payload.exchange_id ?? "")
+        ? { ...row, payload: { answer } } : row));
+  };
   useEffect(() => {
     const entry = queue[0];
     if (
@@ -2536,7 +2563,7 @@ export function AssistChat({
           entry.model,
           entry.selection?.check,
           entry.selection?.movementItemId,
-        );
+        ).finally(refreshPeopleReports);
         const basket = reply.intent === "sale_checkout_action" && reply.action &&
           canApplyChanges && !currentCart(pending) && !pending?.suspendedSale
           ? await api.checkoutBasket(reply.action.lines_text)
