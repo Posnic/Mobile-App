@@ -237,11 +237,14 @@ test("quick amount, hold and resume keep correct amount", async ({ page }) => {
   await page.getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "0", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByTestId("hold-label").fill(" Table 7 ");
   await page.getByRole("button", { name: "Hold sale", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Held sales", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("Table 7", { exact: true })).toBeVisible();
   await page.getByText("₹150", { exact: true }).click();
+  await expect(page.getByTestId("hold-label")).toHaveValue("Table 7");
   await expect(
     page.getByRole("button", { name: "Charge · ₹150", exact: true }),
   ).toBeVisible();

@@ -810,13 +810,19 @@ export class Repository {
       await this.store.batch([{ key: "cart", value: cart }]);
     });
   }
-  async hold() {
+  async hold(label?: string) {
     return this.serial(async () => {
       await this.authorized("sell");
       const cart = await this.store.get<Cart>("cart");
       if (!cart?.lines.length) throw new Error("emptyCart");
       await this.store.batch([
-        { key: "held:" + cart.id, value: cart },
+        {
+          key: "held:" + cart.id,
+          value: {
+            ...cart,
+            holdLabel: (label ?? cart.holdLabel ?? "").trim().slice(0, 40),
+          },
+        },
         { key: "cart", value: this.newCart() },
       ]);
     });
