@@ -492,6 +492,7 @@ const receiptPage = z.object({
       z.object({
         id: z.string(),
         receipt: z.string(),
+        billNumber: z.string().optional(),
         createdAt: z.string(),
         total: minor,
         tax: minor,

@@ -56,7 +56,7 @@ for (const destination of ["local", "cloud"] as const) {
   });
 }
 
-test("offline data and sync screens preserve the basket and explain server acknowledgments", async ({
+test("training sync explains local storage without claiming shop acknowledgments", async ({
   page,
   context,
 }) => {
@@ -89,6 +89,9 @@ test("offline data and sync screens preserve the basket and explain server ackno
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
     page.getByText(/Synced means accepted by your shop server/),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(/Practice sales stay on this device/),
   ).toBeVisible();
   await page.screenshot({
     path: "test-results/sync-centre-screen.png",

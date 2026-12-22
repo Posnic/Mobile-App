@@ -834,6 +834,15 @@ export class Repository {
       ]);
     });
   }
+  async selectCustomer(id: string) {
+    return this.serial(async () => {
+      await this.authorized("customerWrite");
+      const customer = await this.store.get<Customer>("customer:" + id);
+      if (!customer || customer.id !== id) throw new Error("notFound");
+      const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
+      await this.store.batch([{ key: "cart", value: { ...cart, customer } }]);
+    });
+  }
   async customer(name: string, phone: string) {
     return this.serial(async () => {
       await this.authorized("customerWrite");
@@ -988,6 +997,8 @@ export class Repository {
             "total",
             "tax",
             "cash",
+            "cashReceived",
+            "change",
             "upi",
             "card",
             "unverified",
