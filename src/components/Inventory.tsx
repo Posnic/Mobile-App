@@ -1021,7 +1021,10 @@ export function Inventory({
               </Text>
             )}
             <Text style={s.muted}>
-              {selected.barcode} · {selected.category} · {selected.supplierName}
+              {draft && selected.barcode
+                ? t("availabilityBarcode") + ": " + selected.barcode + " · "
+                : ""}
+              {selected.category} · {selected.supplierName}
             </Text>
           </View>
           {!draft && (
