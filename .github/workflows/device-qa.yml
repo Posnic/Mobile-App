@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   device:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
@@ -31,7 +31,7 @@ jobs:
           app=Payload/PosnicPOS.app
           test -s "$app/main.jsbundle"
           test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 104601
-          lipo -verify_arch arm64 "$app/PosnicPOS"
+          lipo "$app/PosnicPOS" -verify_arch arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
           ditto -c -k --keepParent Payload Posnic-QA-104601.ipa
