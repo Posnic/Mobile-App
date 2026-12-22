@@ -25,16 +25,29 @@ test("refund journal accepts only scoped review identifiers and the approved amo
     assert.equal(pendingRefund(JSON.stringify({ ...marker, ...patch })), null);
   assert.equal(pendingRefund("{"), null);
 });
-test("return condition is bound to line identity and quantity, including reordered previews",()=>{
-  const rows=[{key:"one",quantity:3},{key:"two",quantity:1}];
-  const selection=refundLines(rows,["2","1"],["one"])!;
-  assert.deepEqual(selection,[{key:"one",quantity:2,condition:"damaged"},{key:"two",quantity:1}]);
-  assert.equal(refundLines(rows,["2","0"],["missing"]),undefined);
-  assert.deepEqual(refundLines(rows,["0","1"],["one"]),[{key:"two",quantity:1}]);
-  const returned={damaged_key:"one",quantity:2};
-  assert.ok(damageMatches(selection,[{quantity:1},returned]));
-  for(const invalid of [[],[returned,returned],[{...returned,quantity:1}],[{...returned,damaged_key:"two"}]]){
-    assert.equal(damageMatches(selection,invalid),false);
+test("return condition is bound to line identity and quantity, including reordered previews", () => {
+  const rows = [
+    { key: "one", quantity: 3 },
+    { key: "two", quantity: 1 },
+  ];
+  const selection = refundLines(rows, ["2", "1"], ["one"])!;
+  assert.deepEqual(selection, [
+    { key: "one", quantity: 2, condition: "damaged" },
+    { key: "two", quantity: 1 },
+  ]);
+  assert.equal(refundLines(rows, ["2", "0"], ["missing"]), undefined);
+  assert.deepEqual(refundLines(rows, ["0", "1"], ["one"]), [
+    { key: "two", quantity: 1 },
+  ]);
+  const returned = { damaged_key: "one", quantity: 2 };
+  assert.ok(damageMatches(selection, [{ quantity: 1 }, returned]));
+  for (const invalid of [
+    [],
+    [returned, returned],
+    [{ ...returned, quantity: 1 }],
+    [{ ...returned, damaged_key: "two" }],
+  ]) {
+    assert.equal(damageMatches(selection, invalid), false);
   }
 });
 const lines = [

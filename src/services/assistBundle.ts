@@ -44,7 +44,10 @@ const result = z.object({
 export function verifiedBundle(reply: unknown, response: unknown) {
   const expected = bundleApproval(reply);
   const saved = result.safeParse(response);
-  return !!expected && saved.success &&
+  return (
+    !!expected &&
+    saved.success &&
     saved.data.confirmed_review === expected.review_id &&
-    saved.data.catalog_branch === expected.catalog_branch;
+    saved.data.catalog_branch === expected.catalog_branch
+  );
 }

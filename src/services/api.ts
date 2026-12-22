@@ -75,7 +75,12 @@ export class PosnicApi {
           response.status === 403 &&
           details?.code === "ASSIST_PAIRING_CHANGED"
         ) {
-          throw new ApiError("connectionWrongShop", 403, undefined, details.code);
+          throw new ApiError(
+            "connectionWrongShop",
+            403,
+            undefined,
+            details.code,
+          );
         }
         const serverMessage = details?.error?.message ?? details?.message;
         const fileConfirmation =

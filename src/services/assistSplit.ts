@@ -11,10 +11,7 @@ export function splitInputError(value: string, digits: number) {
   if (!minor) return "assistSplitPositive";
 }
 
-export function splitPreview(
-  bill: Split,
-  fields: Record<string, string>,
-) {
+export function splitPreview(bill: Split, fields: Record<string, string>) {
   const { parse, format } = checkoutMoney(bill.currencyDigits);
   const empty: string[] = [];
   const total = parse(String(bill.total));
@@ -34,18 +31,26 @@ export function splitPreview(
   }
   // Distribute indivisible units in the displayed payment order.
   const suggestion: Parts = [];
-  if (empty.length && left >= empty.length && parts.length + empty.length >= 2) {
+  if (
+    empty.length &&
+    left >= empty.length &&
+    parts.length + empty.length >= 2
+  ) {
     const share = Math.floor(left / empty.length);
     const extra = left % empty.length;
     empty.forEach((method, index) => {
-      suggestion.push({ method, amount: format(share + (index < extra ? 1 : 0)) });
+      suggestion.push({
+        method,
+        amount: format(share + (index < extra ? 1 : 0)),
+      });
     });
   } else if (!empty.length && left > 0 && parts.length >= 2) {
     // Offer the revised last tender explicitly. Never change entered
     // amounts until the operator chooses the suggestion.
     const last = parts[parts.length - 1]!;
     const paid = parse(last.amount);
-    if (paid) suggestion.push({ method: last.method, amount: format(paid + left) });
+    if (paid)
+      suggestion.push({ method: last.method, amount: format(paid + left) });
   }
   return {
     suggestion,

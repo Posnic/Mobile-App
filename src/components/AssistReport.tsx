@@ -42,7 +42,8 @@ const colors = [
 type Props = {
   outletZone?: string;
   rankingCount?: number;
-  beginExport?: () => { authorize(): Promise<boolean>; release(): void } | undefined;
+  beginExport?: () =>
+    { authorize(): Promise<boolean>; release(): void } | undefined;
   refreshReport?: { run: () => void; disabled: boolean };
   authorizeCsv?: (() => Promise<void>) | null;
   checkedCsv?: (() => Promise<string>) | null;
@@ -201,14 +202,21 @@ function Timeline({
   const period = salesPeriod(v, ix);
   // Keep the scale beside the plot on short screens so the selected
   // point and navigation remain visible above the message composer.
-  const compactTrend = screenHeight < 610 && (!!salesPeriod(v, 0) || (!scatter && !forecast));
-  const height = compactTrend ? (side ? 60 : 104) : side
-    ? screenHeight < 420
-      ? 72
-      : 102
-    : scatter
-      ? 112
-      : screenHeight < 610 ? 114 : 138;
+  const compactTrend =
+    screenHeight < 610 && (!!salesPeriod(v, 0) || (!scatter && !forecast));
+  const height = compactTrend
+    ? side
+      ? 60
+      : 104
+    : side
+      ? screenHeight < 420
+        ? 72
+        : 102
+      : scatter
+        ? 112
+        : screenHeight < 610
+          ? 114
+          : 138;
   const overlaps =
     scatter && point
       ? points.filter((dot) => dot.x === point.x && dot.y === point.y)
@@ -239,7 +247,9 @@ function Timeline({
   // Traverse actual time slots, including omissions. Scatter observations
   // can overlap, so use their source order instead of their x coordinates.
   const limit = scatter ? points.length - 1 : series.span;
-  const cursor = scatter ? Math.max(ix, 0) : Math.round((gap?.x ?? point!.x) * limit);
+  const cursor = scatter
+    ? Math.max(ix, 0)
+    : Math.round((gap?.x ?? point!.x) * limit);
   const missing = forecast ? t("assistSkippedMonth") : t("unavailable");
   const reading = gap
     ? gap.label + " · " + missing
@@ -249,43 +259,69 @@ function Timeline({
         v.currency,
         value(point!.value),
         ...(period ? [v.columns[3], period] : []),
-        ...(scatter ? [v.columns[scatter.xColumn], v.rows[ix]?.[scatter.xColumn]]
-          : period ? [v.columns[2], v.rows[ix]?.[2]] : []),
-        ...(future && forecast ? [t("assistHistoryRange"), forecast.low + " – " + forecast.high] : []),
-      ].filter((part) => part != null && part !== "").join(" · ");
+        ...(scatter
+          ? [v.columns[scatter.xColumn], v.rows[ix]?.[scatter.xColumn]]
+          : period
+            ? [v.columns[2], v.rows[ix]?.[2]]
+            : []),
+        ...(future && forecast
+          ? [t("assistHistoryRange"), forecast.low + " – " + forecast.high]
+          : []),
+      ]
+        .filter((part) => part != null && part !== "")
+        .join(" · ");
   const move = (offset: number) => {
     if (offset < 0 || offset > limit) return;
     const target = scatter ? offset : series.inspect(offset / limit);
     if (target !== null) setSelected(target);
   };
-  const plotAccess = Platform.OS === "web" ? {
-    role: "slider" as const,
-    tabIndex: 0 as const,
-    "aria-valuemin": 0,
-    "aria-valuemax": limit,
-    "aria-valuenow": cursor,
-    "aria-valuetext": reading,
-    onKeyDown: (event: {key: string; preventDefault(): void}) => {
-      switch (event.key) {
-        case "Home": move(0); break;
-        case "End": move(limit); break;
-        case "ArrowRight":
-        case "ArrowUp": move(cursor + 1); break;
-        case "ArrowLeft":
-        case "ArrowDown": move(cursor - 1); break;
-        default: return;
-      }
-      event.preventDefault();
-    },
-  } : {
-    accessibilityRole: "adjustable" as const,
-    accessibilityValue: {min: 0, max: limit, now: cursor, text: reading},
-    accessibilityActions: [{name: "increment"}, {name: "decrement"}],
-    onAccessibilityAction: (event: {nativeEvent: {actionName: string}}) => {
-      if (event.nativeEvent.actionName === "increment") move(cursor + 1);
-      if (event.nativeEvent.actionName === "decrement") move(cursor - 1);
-    },
-  };
+  const plotAccess =
+    Platform.OS === "web"
+      ? {
+          role: "slider" as const,
+          tabIndex: 0 as const,
+          "aria-valuemin": 0,
+          "aria-valuemax": limit,
+          "aria-valuenow": cursor,
+          "aria-valuetext": reading,
+          onKeyDown: (event: { key: string; preventDefault(): void }) => {
+            switch (event.key) {
+              case "Home":
+                move(0);
+                break;
+              case "End":
+                move(limit);
+                break;
+              case "ArrowRight":
+              case "ArrowUp":
+                move(cursor + 1);
+                break;
+              case "ArrowLeft":
+              case "ArrowDown":
+                move(cursor - 1);
+                break;
+              default:
+                return;
+            }
+            event.preventDefault();
+          },
+        }
+      : {
+          accessibilityRole: "adjustable" as const,
+          accessibilityValue: {
+            min: 0,
+            max: limit,
+            now: cursor,
+            text: reading,
+          },
+          accessibilityActions: [{ name: "increment" }, { name: "decrement" }],
+          onAccessibilityAction: (event: {
+            nativeEvent: { actionName: string };
+          }) => {
+            if (event.nativeEvent.actionName === "increment") move(cursor + 1);
+            if (event.nativeEvent.actionName === "decrement") move(cursor - 1);
+          },
+        };
   const nav = (step: number) => {
     const target = gap ? gap.next + Math.min(0, step) : ix + step;
     const disabled = target < 0 || target >= points.length;
@@ -333,16 +369,30 @@ function Timeline({
       >
         <View style={side ? { flex: 1 } : { gap: compactTrend ? 2 : 5 }}>
           {!side && heading}
-          <View style={compactTrend ? { flexDirection: "row", gap: 6, direction: "ltr" } : undefined}>
+          <View
+            style={
+              compactTrend
+                ? { flexDirection: "row", gap: 6, direction: "ltr" }
+                : undefined
+            }
+          >
             {compactTrend ? (
-              <View style={{ height, justifyContent: "space-between", maxWidth: "35%" }}>
+              <View
+                style={{
+                  height,
+                  justifyContent: "space-between",
+                  maxWidth: "35%",
+                }}
+              >
                 <Text style={muted}>{value(max)}</Text>
                 <Text style={muted}>{value(min)}</Text>
               </View>
             ) : (
               <Text style={muted}>{value(max)}</Text>
             )}
-            <View style={compactTrend ? { flex: 1 } : side ? undefined : { gap: 5 }}>
+            <View
+              style={compactTrend ? { flex: 1 } : side ? undefined : { gap: 5 }}
+            >
               <Pressable
                 testID="trend-plot"
                 accessible
@@ -352,10 +402,11 @@ function Timeline({
                 onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
                 onPress={(event) => {
                   // React Native Web delivers a click with DOM offsets after a tap.
-                  const touch = event.nativeEvent as typeof event.nativeEvent & {
-                    offsetX?: number;
-                    offsetY?: number;
-                  };
+                  const touch =
+                    event.nativeEvent as typeof event.nativeEvent & {
+                      offsetX?: number;
+                      offsetY?: number;
+                    };
                   choose(
                     touch.offsetX ?? touch.locationX,
                     touch.offsetY ?? touch.locationY,
@@ -371,10 +422,14 @@ function Timeline({
                           sourceCapabilities?: { firesTouchEvents?: boolean };
                         };
                         currentTarget: {
-                          getBoundingClientRect(): { left: number; top: number };
+                          getBoundingClientRect(): {
+                            left: number;
+                            top: number;
+                          };
                         };
                       }) =>
-                        !event.nativeEvent?.sourceCapabilities?.firesTouchEvents &&
+                        !event.nativeEvent?.sourceCapabilities
+                          ?.firesTouchEvents &&
                         choose(
                           event.clientX -
                             event.currentTarget.getBoundingClientRect().left,
@@ -414,7 +469,10 @@ function Timeline({
                           d={points
                             .map(
                               (a) =>
-                                (a.connected ? "L" : "M") + x(a.x) + " " + y(a.y),
+                                (a.connected ? "L" : "M") +
+                                x(a.x) +
+                                " " +
+                                y(a.y),
                             )
                             .join(" ")}
                           fill="none"
@@ -434,8 +492,16 @@ function Timeline({
                             cx={x(a.x)}
                             cy={y(a.y)}
                             r={3}
-                            fill={salesPeriod(v, i) === "Partial" ? p.paper : p.accent}
-                            stroke={salesPeriod(v, i) === "Partial" ? p.accent : undefined}
+                            fill={
+                              salesPeriod(v, i) === "Partial"
+                                ? p.paper
+                                : p.accent
+                            }
+                            stroke={
+                              salesPeriod(v, i) === "Partial"
+                                ? p.accent
+                                : undefined
+                            }
                             strokeWidth={2}
                           />
                         ) : null,
@@ -538,7 +604,9 @@ function Timeline({
                 {period && !scatter ? " · " + period : ""}
               </Text>
               <Text style={{ color: p.ink, fontSize: 18, fontWeight: "700" }}>
-                {(scatter || (side && compactTrend)) && v.currency ? v.currency + " " : ""}
+                {(scatter || (side && compactTrend)) && v.currency
+                  ? v.currency + " "
+                  : ""}
                 {point ? value(point.value) : missing}
               </Text>
               {v.rows[ix]?.map((cell, j) =>
@@ -680,10 +748,18 @@ function Timeline({
 function snapshotTime(at: string, zone = "UTC") {
   const date = new Date(at);
   try {
-    return date.toLocaleString(undefined, {
-      timeZone: zone, day: "numeric", month: "short", year: "numeric",
-      hour: "numeric", minute: "2-digit",
-    }) + " · " + zone;
+    return (
+      date.toLocaleString(undefined, {
+        timeZone: zone,
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }) +
+      " · " +
+      zone
+    );
   } catch {
     return date.toISOString();
   }
@@ -709,7 +785,11 @@ function ReportBody({
   const selectedContent = useRef<View | null>(null);
   const returning = useRef<ReportView["rows"][number] | null>(null);
   const pendingRow = useRef<ReportView["rows"][number] | null>(null);
-  const fullReport = !!checkedCsv && (!!rankingCount || !!v.stockCount || presentations?.some(part => part.snapshot_at));
+  const fullReport =
+    !!checkedCsv &&
+    (!!rankingCount ||
+      !!v.stockCount ||
+      presentations?.some((part) => part.snapshot_at));
   const mismatch = unverifiedShares(v);
   const scale = barScale(v);
   const paired = comparisonScale(v);
@@ -758,7 +838,11 @@ function ReportBody({
   const month = calendar?.months[monthIndex];
   const day = month?.days.find((d) => d.date === picked) ?? month?.days.at(-1);
   const [availableWidth, setAvailableWidth] = useState(0);
-  const { fontScale, height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const {
+    fontScale,
+    height: screenHeight,
+    width: screenWidth,
+  } = useWindowDimensions();
   // Keep related fields together above the composer on short landscape screens.
   const pairedFields =
     screenHeight < 420 &&
@@ -976,11 +1060,13 @@ function ReportBody({
       const csv = checkedCsv ? await checkedCsv() : reportCsv(v, rows, missing);
       if (!active.current) return;
       const guard = Platform.OS === "web" ? undefined : beginExport?.();
-      if (Platform.OS !== "web" && beginExport && !guard) throw Error("Access unavailable");
+      if (Platform.OS !== "web" && beginExport && !guard)
+        throw Error("Access unavailable");
       try {
         const saved = await exportReport(csv, async () => {
           if (!active.current) return false;
-          if (guard && !(await guard.authorize())) throw Error("Access changed");
+          if (guard && !(await guard.authorize()))
+            throw Error("Access changed");
           // A native folder picker can stay open while another till changes the report.
           if (!active.current) return false;
           if (authorizeCsv) await authorizeCsv();
@@ -993,9 +1079,20 @@ function ReportBody({
         guard?.release();
       }
     } catch (failure) {
-      const status = (checkedCsv || authorizeCsv) && failure instanceof Error && "status" in failure ? failure.status : 0;
-      if (active.current) setError(status === 409 ? "assistReportChanged" :
-        status === 403 ? "permissionDenied" : "assistExportFailed");
+      const status =
+        (checkedCsv || authorizeCsv) &&
+        failure instanceof Error &&
+        "status" in failure
+          ? failure.status
+          : 0;
+      if (active.current)
+        setError(
+          status === 409
+            ? "assistReportChanged"
+            : status === 403
+              ? "permissionDenied"
+              : "assistExportFailed",
+        );
     } finally {
       exporting.current = false;
       if (active.current) setSaving(false);
@@ -1790,7 +1887,9 @@ function ReportBody({
                   element.focus({ preventScroll: true });
                   // In landscape the return button can make the row taller than
                   // the transcript. Reveal the values before its action.
-                  element.scrollIntoView({ block: pairedFields ? "start" : "nearest" });
+                  element.scrollIntoView({
+                    block: pairedFields ? "start" : "nearest",
+                  });
                 }
               }}
               onLayout={(e) => {
@@ -1827,26 +1926,35 @@ function ReportBody({
               <View
                 style={[
                   { gap: 5 },
-                  pairedFields && { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+                  pairedFields && {
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    justifyContent: "space-between",
+                  },
                 ]}
                 ref={selected === row ? selectedContent : undefined}
                 accessible={Platform.OS !== "web" && selected === row}
               >
-                {row.map((cell, j) => cell === "" && v.columns[j] === "Unit" ? null : (
-                  <View key={j} style={[pair, pairedFields && { width: "48%" }]}>
-                    <Text style={muted}>{v.columns[j]}</Text>
-                    <Text
-                      selectable
-                      style={{
-                        color: p.ink,
-                        fontWeight: j === 0 ? "700" : "500",
-                        maxWidth: "100%",
-                      }}
+                {row.map((cell, j) =>
+                  cell === "" && v.columns[j] === "Unit" ? null : (
+                    <View
+                      key={j}
+                      style={[pair, pairedFields && { width: "48%" }]}
                     >
-                      {reportValue(v, j, cell, missing, row)}
-                    </Text>
-                  </View>
-                ))}
+                      <Text style={muted}>{v.columns[j]}</Text>
+                      <Text
+                        selectable
+                        style={{
+                          color: p.ink,
+                          fontWeight: j === 0 ? "700" : "500",
+                          maxWidth: "100%",
+                        }}
+                      >
+                        {reportValue(v, j, cell, missing, row)}
+                      </Text>
+                    </View>
+                  ),
+                )}
               </View>
               {rowAction?.(v, v.rows.indexOf(row))}
               {selected === row &&
@@ -1883,11 +1991,22 @@ function ReportBody({
             )}
         </View>
       )}
-      {!mismatch && error !== "assistReportChanged" && authorizeCsv !== null && checkedCsv !== null &&
-        (fullReport || ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
+      {!mismatch &&
+        error !== "assistReportChanged" &&
+        authorizeCsv !== null &&
+        checkedCsv !== null &&
+        (fullReport ||
+          ((!checkedCsv || rows.length === v.rows.length) && !!rows.length)) &&
         button(
-          saving ? t("loading") : fullReport ? t("assistFullReportCsv") + (rankingCount ? " · " + rankingCount : "") :
-            t("save") + " CSV · " + (rows.length + (!checkedCsv && v.projection && rows === v.rows ? 1 : 0)),
+          saving
+            ? t("loading")
+            : fullReport
+              ? t("assistFullReportCsv") +
+                (rankingCount ? " · " + rankingCount : "")
+              : t("save") +
+                " CSV · " +
+                (rows.length +
+                  (!checkedCsv && v.projection && rows === v.rows ? 1 : 0)),
           () => void exportRows(),
           saving,
           undefined,
@@ -1908,8 +2027,15 @@ function ReportBody({
           {t(error)}
         </Text>
       )}
-      {error === "assistReportChanged" && refreshReport &&
-        button(t("refresh"), refreshReport.run, refreshReport.disabled, undefined, "report-refresh")}
+      {error === "assistReportChanged" &&
+        refreshReport &&
+        button(
+          t("refresh"),
+          refreshReport.run,
+          refreshReport.disabled,
+          undefined,
+          "report-refresh",
+        )}
       {!paired && !!v.note && (
         <Text selectable style={muted}>
           {v.note}

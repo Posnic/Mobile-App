@@ -28,12 +28,20 @@ const saved = scheduleRecord.parse({
 });
 test("loss and register monitor approval requires the saved alerts-only policy", () => {
   for (const report of ["product_loss", "register_variance"]) {
-    const alert = scheduleDraft.parse({ ...draft, report, exceptions_only: true });
+    const alert = scheduleDraft.parse({
+      ...draft,
+      report,
+      exceptions_only: true,
+    });
     const row = scheduleRecord.parse({ ...saved, ...alert });
     assert.equal(row.exceptions_only, true);
     assert.ok(verifySaved(row, alert, saved.destination));
     assert.equal(
-      verifySaved({ ...row, exceptions_only: undefined }, alert, saved.destination),
+      verifySaved(
+        { ...row, exceptions_only: undefined },
+        alert,
+        saved.destination,
+      ),
       false,
     );
   }
@@ -109,7 +117,11 @@ test("mobile schedule actions respect queued, uncertain, paused and active runs"
   for (const diff of [
     { last_status: "queued" },
     { last_status: "needs_review" },
-    { last_status: "needs_review", running_at: saved.updated_at, enabled: false },
+    {
+      last_status: "needs_review",
+      running_at: saved.updated_at,
+      enabled: false,
+    },
     { running_at: saved.updated_at },
   ])
     assert.deepEqual(allowedScheduleActions({ ...saved, ...diff }), []);

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { watchAssistAccess, type AccessState } from "../src/services/assistAccessWatch";
+import {
+  watchAssistAccess,
+  type AccessState,
+} from "../src/services/assistAccessWatch";
 
 test("a late response cannot restore a suspended or replaced chat", async () => {
   const states: AccessState[] = [];
@@ -50,7 +53,11 @@ for (const status of [401, 403, 503, 0]) {
 
 test("unmount ignores late access checks", async () => {
   const states: AccessState[] = [];
-  const watch = watchAssistAccess("a", async () => "b", (state) => states.push(state));
+  const watch = watchAssistAccess(
+    "a",
+    async () => "b",
+    (state) => states.push(state),
+  );
   const pending = watch.resume();
   watch.stop();
   await pending;

@@ -195,7 +195,9 @@ for (const width of [320, 390, 768, 1024]) {
         answer: "Wrong outlet response",
       };
       await ask("Check business health again");
-      await expect(page.getByText(/This connection belongs to another shop/)).toBeVisible();
+      await expect(
+        page.getByText(/This connection belongs to another shop/),
+      ).toBeVisible();
       await expect(page.getByText("Wrong outlet response")).toHaveCount(0);
       await expect(page.getByTestId("assist-report")).toHaveCount(2);
       expect(requests).toEqual([200, 409, 403]);
@@ -203,7 +205,15 @@ for (const width of [320, 390, 768, 1024]) {
       expect(errors).toEqual([]);
       writeFileSync(
         join(dir!, "web-" + width + ".json"),
-        JSON.stringify({ width, requests, downloads, pictures, accessibility, incompleteExportHidden: true, wrongOutletHidden: true }),
+        JSON.stringify({
+          width,
+          requests,
+          downloads,
+          pictures,
+          accessibility,
+          incompleteExportHidden: true,
+          wrongOutletHidden: true,
+        }),
       );
     },
   );

@@ -33,7 +33,12 @@ const report: ReportView = {
 };
 const invoice = supplierInvoice(report, 0, signature)!;
 test("Only the signed single invoice selected for payment inherits entry fields", () => {
-  const target = { ...report, openPayment: true, amount: "45.50", reference: "Bank/Ref-007" };
+  const target = {
+    ...report,
+    openPayment: true,
+    amount: "45.50",
+    reference: "Bank/Ref-007",
+  };
   const other = "c".repeat(24);
   const draft = supplierInvoice(target, 0, signature, id)!;
   assert.equal(draft.initial, target.amount);
@@ -42,10 +47,17 @@ test("Only the signed single invoice selected for payment inherits entry fields"
     supplierInvoice(target, 0, signature),
     supplierInvoice(target, 0, signature, other),
     supplierInvoice({ ...target, openPayment: false }, 0, signature, id),
-    supplierInvoice({
-      ...target, rows: [...report.rows, ...report.rows],
-      paymentRows: [true, true], orderIds: [id, other],
-    }, 0, signature, id),
+    supplierInvoice(
+      {
+        ...target,
+        rows: [...report.rows, ...report.rows],
+        paymentRows: [true, true],
+        orderIds: [id, other],
+      },
+      0,
+      signature,
+      id,
+    ),
   ]) {
     assert.equal(choice?.initial, "");
     assert.equal(choice?.initialReference, "");
@@ -108,30 +120,63 @@ test("Recovery requires explicit verification and exact persisted values", () =>
   assert.equal(verifiedSupplierPayment(data, null), false);
 });
 
-for (const [currency, digits] of [["JPY", 0], ["INR", 2], ["KWD", 3], ["CLF", 4]] as const) {
+for (const [currency, digits] of [
+  ["JPY", 0],
+  ["INR", 2],
+  ["KWD", 3],
+  ["CLF", 4],
+] as const) {
   test("Supplier payment reconciles return credit in " + currency, () => {
     const scale = 10 ** digits;
     const text = (units: number) => (units / scale).toFixed(digits);
-    const row = ["GR-120", "Garden Tea", currency, text(100 * scale),
-      text(20 * scale), text(10 * scale), text(70 * scale), "Unscheduled"];
+    const row = [
+      "GR-120",
+      "Garden Tea",
+      currency,
+      text(100 * scale),
+      text(20 * scale),
+      text(10 * scale),
+      text(70 * scale),
+      "Unscheduled",
+    ];
     const selected = supplierInvoice({ ...report, rows: [row] }, 0, signature);
     assert.ok(selected);
     const amount = text(2 * scale + 1);
     const paid = text(22 * scale + 1);
     const due = text(68 * scale - 1);
     assert.equal(paymentInput(selected, amount, "REF")?.amount, amount);
-    assert.equal(paymentInput(selected, amount + (digits ? "1" : ".1"), "REF"), undefined);
+    assert.equal(
+      paymentInput(selected, amount + (digits ? "1" : ".1"), "REF"),
+      undefined,
+    );
     const response = { ...data, currency, previous: row[4], amount, paid, due };
-    const preview = supplierPreview(selected, amount, "REF", { type: "success", data: response });
+    const preview = supplierPreview(selected, amount, "REF", {
+      type: "success",
+      data: response,
+    });
     assert.equal(preview.credit, row[5]);
-    assert.equal(verifiedSupplierPayment(preview, {
-      type: "success", data: { verified: true, paid: Number(paid), due: Number(due) },
-    }, true), true);
-    assert.throws(() => supplierPreview(selected, amount, "REF", {
-      type: "success", data: { ...response, due: text(78 * scale - 1) },
-    }));
+    assert.equal(
+      verifiedSupplierPayment(
+        preview,
+        {
+          type: "success",
+          data: { verified: true, paid: Number(paid), due: Number(due) },
+        },
+        true,
+      ),
+      true,
+    );
+    assert.throws(() =>
+      supplierPreview(selected, amount, "REF", {
+        type: "success",
+        data: { ...response, due: text(78 * scale - 1) },
+      }),
+    );
     const wrong = row.slice();
     wrong[5] = text(10 * scale + 1);
-    assert.equal(supplierInvoice({ ...report, rows: [wrong] }, 0, signature), undefined);
+    assert.equal(
+      supplierInvoice({ ...report, rows: [wrong] }, 0, signature),
+      undefined,
+    );
   });
 }

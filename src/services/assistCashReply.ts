@@ -18,19 +18,19 @@ export function cashReply(
     yes: credit
       ? ["yes", t("yes"), "record credit sale", t("assistCreditSave")]
       : method
-      ? [
-          "yes",
-          t("yes"),
-          method + " received",
-          "confirm " + method + " received",
-        ]
-      : [
-          "yes",
-          "cash received",
-          "yes, cash received",
-          t("yes"),
-          t("cashReceived"),
-        ],
+        ? [
+            "yes",
+            t("yes"),
+            method + " received",
+            "confirm " + method + " received",
+          ]
+        : [
+            "yes",
+            "cash received",
+            "yes, cash received",
+            t("yes"),
+            t("cashReceived"),
+          ],
     no: ["no", "not yet", t("no"), t("assistNotYet")],
     cancel: ["cancel", t("cancel")],
   };

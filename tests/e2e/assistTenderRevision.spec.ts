@@ -113,7 +113,8 @@ for (const width of [320, 390, 768]) {
     await expect(review).toContainText("120.00");
     await expect(cash).toHaveValue(width === 390 ? "" : "100");
     await expect(approve).toBeDisabled();
-    if (width !== 390) await expect(review).toContainText("Balance due · INR 20.00");
+    if (width !== 390)
+      await expect(review).toContainText("Balance due · INR 20.00");
     const states = [];
     for (const stage of ["blocked", "corrected"]) {
       if (stage === "corrected") {

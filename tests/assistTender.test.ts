@@ -48,13 +48,23 @@ test("cart edits keep exact IDs, normalize quantities and never send names or pr
 const bill = { currency: "INR", currencyDigits: 2, total: 301.5 };
 test("cash revisions preserve corrections and recheck the total in minor units", () => {
   const prior = { cash_review: "a", receipt_summary: { ...bill, total: 40 } };
-  const next = { ...prior, revision: 1, receipt_summary: { ...bill, total: 120 } };
+  const next = {
+    ...prior,
+    revision: 1,
+    receipt_summary: { ...bill, total: 120 },
+  };
   for (const text of ["", "100", "١٥٠٫٠٠", "1e5", "40.00"]) {
     const input = revisedTender(prior, next, text);
     assert.equal(input, text);
     const result = tenderPreview(next.receipt_summary, input);
-    assert.equal(result?.problem, !text || text === "1e5" ? "invalidAmount" :
-      text === "١٥٠٫٠٠" ? undefined : "insufficientCash");
+    assert.equal(
+      result?.problem,
+      !text || text === "1e5"
+        ? "invalidAmount"
+        : text === "١٥٠٫٠٠"
+          ? undefined
+          : "insufficientCash",
+    );
   }
   assert.equal(revisedTender(prior, next), undefined);
   const spoken = { ...prior, receipt_summary: { ...bill, proposed_cash: 500 } };
@@ -63,20 +73,36 @@ test("cash revisions preserve corrections and recheck the total in minor units",
 });
 
 test("cash never follows another cart, customer, currency, payment type or skipped revision", () => {
-  const cash = { cash_review: "a", receipt_summary: { ...bill, customer_id: "one" } };
+  const cash = {
+    cash_review: "a",
+    receipt_summary: { ...bill, customer_id: "one" },
+  };
   const next = { ...cash, revision: 1 };
   for (const patch of [
-    { cash_review: "b" }, { revision: 0 }, { revision: 2 },
+    { cash_review: "b" },
+    { revision: 0 },
+    { revision: 2 },
     { receipt_summary: undefined },
-  ]) assert.equal(revisedTender(cash, { ...next, ...patch }, "500"), undefined);
+  ])
+    assert.equal(revisedTender(cash, { ...next, ...patch }, "500"), undefined);
   for (const patch of [
-    { currencyDigits: 3 }, { currency: "EUR" }, { customer_id: "two" },
-    { credit: true }, { payment_method: "Card" as const },
-    { allocation: { Cash: 20 } }, { split_draft: { Cash: 10 } },
+    { currencyDigits: 3 },
+    { currency: "EUR" },
+    { customer_id: "two" },
+    { credit: true },
+    { payment_method: "Card" as const },
+    { allocation: { Cash: 20 } },
+    { split_draft: { Cash: 10 } },
   ]) {
     const receipt_summary = { ...cash.receipt_summary, ...patch };
-    assert.equal(revisedTender(cash, { ...next, receipt_summary }, "500"), undefined);
-    assert.equal(revisedTender({ ...cash, receipt_summary }, next, "500"), undefined);
+    assert.equal(
+      revisedTender(cash, { ...next, receipt_summary }, "500"),
+      undefined,
+    );
+    assert.equal(
+      revisedTender({ ...cash, receipt_summary }, next, "500"),
+      undefined,
+    );
   }
 });
 

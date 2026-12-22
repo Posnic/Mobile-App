@@ -5,7 +5,11 @@ const rawView = z
   .object({
     version: z.literal(1),
     stockCount: z.number().int().nonnegative().optional(),
-    itemIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).max(50).optional().catch(undefined),
+    itemIds: z
+      .array(z.string().regex(/^[a-f0-9]{24}$/))
+      .max(50)
+      .optional()
+      .catch(undefined),
     snapshot_at: z.string().datetime().optional(),
     orderIds: z.array(z.string()).max(1000).optional().catch(undefined),
     paymentRows: z.array(z.boolean()).max(50).optional().catch(undefined),
@@ -43,7 +47,11 @@ const rawView = z
     chartColumn: z.number().int().optional(),
     scatterColumn: z.number().int().optional().catch(undefined),
     currencyColumn: z.number().int().optional(),
-    currencyColumns: z.array(z.number().int().positive()).min(1).max(10).optional(),
+    currencyColumns: z
+      .array(z.number().int().positive())
+      .min(1)
+      .max(10)
+      .optional(),
     currencyDigits: z.number().int().min(0).max(4).optional(),
     percentageColumn: z.number().int().optional(),
     composition: z.boolean().optional(),
@@ -108,13 +116,19 @@ function reconciledHours(v: ReportView) {
   );
 }
 
-const view = rawView.refine(verifiedForecast).refine(reconciledHours).refine((v) => {
-  const columns = v.currencyColumns;
-  if (!columns) return true;
-  return v.currencyDigits !== undefined && v.currencyColumn === undefined &&
-    new Set(columns).size === columns.length &&
-    columns.every((i) => i < v.columns.length && i !== v.percentageColumn);
-});
+const view = rawView
+  .refine(verifiedForecast)
+  .refine(reconciledHours)
+  .refine((v) => {
+    const columns = v.currencyColumns;
+    if (!columns) return true;
+    return (
+      v.currencyDigits !== undefined &&
+      v.currencyColumn === undefined &&
+      new Set(columns).size === columns.length &&
+      columns.every((i) => i < v.columns.length && i !== v.percentageColumn)
+    );
+  });
 
 export function weekdayBreakdown(
   v: ReportView,
@@ -368,11 +382,21 @@ function conversionRate(count: number, total: number) {
 // Only quote_funnel has these fixed stage meanings in the v1 API.
 // A generic funnel can have other labels and still needs numeric validation.
 function validQuoteLabels(v: ReportView) {
-  return v.title === "Quote conversion" &&
-    ["Stage", "Quotes", "Share of quotes"].every((label, i) => v.columns[i] === label) &&
-    ["Quotes created", "Invoiced or sold", "Sales posted", "Paid in full"]
-      .every((label, i) => v.rows[i]?.[0] === label) &&
-    ["Quote to sale", "Quote to paid"].every((label, i) => v.stats?.[i]?.[0] === label);
+  return (
+    v.title === "Quote conversion" &&
+    ["Stage", "Quotes", "Share of quotes"].every(
+      (label, i) => v.columns[i] === label,
+    ) &&
+    [
+      "Quotes created",
+      "Invoiced or sold",
+      "Sales posted",
+      "Paid in full",
+    ].every((label, i) => v.rows[i]?.[0] === label) &&
+    ["Quote to sale", "Quote to paid"].every(
+      (label, i) => v.stats?.[i]?.[0] === label,
+    )
+  );
 }
 
 function validCohort(v: ReportView) {
@@ -525,10 +549,13 @@ function validBalances(
             return false;
           if (explanation) {
             const labels = ["Sales before tax", "Cost of goods sold"];
-            if (b.rows[2]?.[0] === "Damaged returns") labels.push("Damaged returns");
-            if (explanation.includes_cash_book) labels.push("Operating expenses");
+            if (b.rows[2]?.[0] === "Damaged returns")
+              labels.push("Damaged returns");
+            if (explanation.includes_cash_book)
+              labels.push("Operating expenses");
             if (
-              explanation.comparison_metric !== (basis === "Gross" ? "gross_profit" : "profit") ||
+              explanation.comparison_metric !==
+                (basis === "Gross" ? "gross_profit" : "profit") ||
               labels.length !== a.rows.length ||
               labels.some((label, i) => label !== b.rows[i]?.[0])
             )
@@ -756,8 +783,14 @@ function verifiedAgeBands(v: z.infer<typeof ageingView>) {
     JSON.stringify([
       ["Included value", money],
       ["Products", products],
-      [olderLabel, currency + " " + v.rows[bands.length - 2]![1].toFixed(digits)],
-      ["Unknown age", currency + " " + v.rows[bands.length - 1]![1].toFixed(digits)],
+      [
+        olderLabel,
+        currency + " " + v.rows[bands.length - 2]![1].toFixed(digits),
+      ],
+      [
+        "Unknown age",
+        currency + " " + v.rows[bands.length - 1]![1].toFixed(digits),
+      ],
     ])
   );
 }
@@ -890,7 +923,7 @@ export function checkReportReply(raw: unknown) {
   const r = raw as Record<string, unknown>;
   if (r.intent === "business_health") {
     const parts = healthReview(r);
-    return parts ? {...r,presentations:parts} : unavailableReport(r);
+    return parts ? { ...r, presentations: parts } : unavailableReport(r);
   }
   const many = Array.isArray(r.presentations) ? r.presentations : [];
   const views = [r.presentation, ...many];
@@ -931,8 +964,12 @@ export function checkReportReply(raw: unknown) {
     return raw;
   if (funnel && !profit && r.presentations == null) {
     const v = view.safeParse(r.presentation);
-    if (v.success && validCohort(v.data) &&
-        (r.intent !== "quote_funnel" || validQuoteLabels(v.data))) return raw;
+    if (
+      v.success &&
+      validCohort(v.data) &&
+      (r.intent !== "quote_funnel" || validQuoteLabels(v.data))
+    )
+      return raw;
   }
   if (profit && !funnel && r.presentation == null) {
     const v = z.array(view).min(1).max(20).safeParse(r.presentations);
@@ -940,7 +977,10 @@ export function checkReportReply(raw: unknown) {
       if (v.data[0]?.layout === "performanceReview") {
         const normalized = reviewCharts(v.data, r.scope);
         if (normalized) return { ...r, presentations: normalized };
-      } else if (validBalances(v.data, r.scope, r.explain_profit ? r : undefined)) return raw;
+      } else if (
+        validBalances(v.data, r.scope, r.explain_profit ? r : undefined)
+      )
+        return raw;
     }
   }
   return unavailableReport(r);
@@ -1164,7 +1204,11 @@ export function reportCalendar(v: ReportView) {
 }
 
 export function salesPeriod(v: ReportView, index: number) {
-  if ((v.timeAxis !== "month" && v.timeAxis !== "week") || v.columns[3] !== "Period") return;
+  if (
+    (v.timeAxis !== "month" && v.timeAxis !== "week") ||
+    v.columns[3] !== "Period"
+  )
+    return;
   const period = v.rows[index]?.[3];
   if (period === "Full" || period === "Partial") return period;
 }
@@ -1215,8 +1259,11 @@ export function reportTimeline(v: ReportView) {
     label: String(v.rows[i]![0]),
     x: (ticks[i]! - ticks[0]!) / (end - ticks[0]!),
     y: (max - value) / (max - min),
-    connected: i > 0 && ticks[i]! - ticks[i - 1]! < 1.0000001 &&
-      salesPeriod(v, i) !== "Partial" && salesPeriod(v, i - 1) !== "Partial",
+    connected:
+      i > 0 &&
+      ticks[i]! - ticks[i - 1]! < 1.0000001 &&
+      salesPeriod(v, i) !== "Partial" &&
+      salesPeriod(v, i - 1) !== "Partial",
   }));
   if (f)
     points.push({
@@ -1289,7 +1336,9 @@ export function reportScatter(v: ReportView, timeline = reportTimeline(v)) {
       (r) =>
         (r[3] === "Full" ||
           ((v.timeAxis === "day" || v.timeAxis === "hour") &&
-            k === 2 && v.columns.length === 3 && r.length === 3)) &&
+            k === 2 &&
+            v.columns.length === 3 &&
+            r.length === 3)) &&
         typeof r[k] === "number" &&
         Number.isSafeInteger(r[k]) &&
         r[k] >= 0,
@@ -1413,7 +1462,8 @@ export function reportValue(
   if (
     ((v.layout === "profitReconciliation" && i > 0) ||
       v.groupColumns?.includes(i) ||
-      (v.currencyColumns?.includes(i) ?? (i === (v.currencyColumn ?? v.chartColumn)))) &&
+      (v.currencyColumns?.includes(i) ??
+        i === (v.currencyColumn ?? v.chartColumn))) &&
     digits !== undefined
   ) {
     const fixed = value.toFixed(digits);

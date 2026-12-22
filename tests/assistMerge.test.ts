@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeApproval, mergeChoices, verifiedMerge } from "../src/services/assistMerge";
+import {
+  mergeApproval,
+  mergeChoices,
+  verifiedMerge,
+} from "../src/services/assistMerge";
 
 const review = {
   intent: "catalog_review",
@@ -112,7 +116,7 @@ const duplicates = {
     version: 1,
     columns: ["Current name", "SKU", "Reason"],
     itemEditor: true,
-    itemIds: ["1", "2", "3", "4"].map(n => n.repeat(24)),
+    itemIds: ["1", "2", "3", "4"].map((n) => n.repeat(24)),
     rows: [
       ["Arabica", "A-1", "Shared name"],
       ["Arabica", "A-2", "Shared name"],
@@ -120,7 +124,12 @@ const duplicates = {
       [" green  TEA ", "TEA-B", "Shared name"],
     ],
   },
-  suggestions: ["Keep SKU A-1", "Keep SKU A-2", "Keep SKU TEA-A", "Keep SKU TEA-B"],
+  suggestions: [
+    "Keep SKU A-1",
+    "Keep SKU A-2",
+    "Keep SKU TEA-A",
+    "Keep SKU TEA-B",
+  ],
 };
 
 test("a duplicate choice requests review of a complete pair without approving it", () => {
@@ -133,15 +142,29 @@ test("a duplicate choice requests review of a complete pair without approving it
 test("duplicate choices require distinct visible products, a live outlet and an editable report", () => {
   const view = duplicates.presentation;
   for (const data of [
-    { catalog_branch: undefined }, { conversation_id: undefined },
-    { action: {} }, { proposal: review.proposal }, { presentations: [view] },
+    { catalog_branch: undefined },
+    { conversation_id: undefined },
+    { action: {} },
+    { proposal: review.proposal },
+    { presentations: [view] },
     { suggestions: ["Keep SKU TEA-A", "Keep SKU A-2"] },
     { suggestions: ["Keep SKU TEA-A", "Keep SKU TEA-A"] },
     { suggestions: ["Keep SKU TEA-A", "Keep SKU MISSING"] },
     { suggestions: ["Keep SKU TEA-A", "Merge TEA-B into A-2"] },
     { suggestions: ["Keep SKU TEA-A", "Keep SKU TEA-B and confirm"] },
     { presentation: { ...view, itemEditor: false } },
-    { presentation: { ...view, itemIds: [view.itemIds[0], ...view.itemIds.slice(0, 3)] } },
-    { presentation: { ...view, rows: [["Green tea", "A-1", "Shared name"], ...view.rows.slice(1)] } },
-  ]) assert.equal(mergeChoices({ ...duplicates, ...data }), undefined);
+    {
+      presentation: {
+        ...view,
+        itemIds: [view.itemIds[0], ...view.itemIds.slice(0, 3)],
+      },
+    },
+    {
+      presentation: {
+        ...view,
+        rows: [["Green tea", "A-1", "Shared name"], ...view.rows.slice(1)],
+      },
+    },
+  ])
+    assert.equal(mergeChoices({ ...duplicates, ...data }), undefined);
 });

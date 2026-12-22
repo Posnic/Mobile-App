@@ -27,12 +27,15 @@ export function revisedTender(previous: Review, next: Review, input?: string) {
     !previous.cash_review ||
     previous.cash_review !== next.cash_review ||
     next.revision !== (previous.revision ?? 0) + 1 ||
-    !before || !after ||
+    !before ||
+    !after ||
     before.customer_id !== after.customer_id ||
     before.currency !== after.currency ||
     before.currencyDigits !== after.currencyDigits ||
-    !tenderPreview(before) || !tenderPreview(after)
-  ) return;
+    !tenderPreview(before) ||
+    !tenderPreview(after)
+  )
+    return;
   return input ?? before.proposed_cash?.toString();
 }
 
@@ -52,7 +55,9 @@ export function tenderPreview(summary: Summary | undefined, input?: string) {
   const raw = input ?? String(summary.proposed_cash ?? "");
   // Only an untouched field without a proposal can default to exact cash.
   const received =
-    input === undefined && summary.proposed_cash === undefined ? due : parse(raw);
+    input === undefined && summary.proposed_cash === undefined
+      ? due
+      : parse(raw);
   const problem =
     received === undefined || due === undefined
       ? "invalidAmount"

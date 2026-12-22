@@ -1,8 +1,28 @@
-import { purchasePage, readProgress, readReview, recheckReview, type SavedProgress, type FreshReview } from "./purchaseHistory";
-import { budgetRequest, matchDraft, purchasePlan, type Plan } from "./assistBudget";
+import {
+  purchasePage,
+  readProgress,
+  readReview,
+  recheckReview,
+  type SavedProgress,
+  type FreshReview,
+} from "./purchaseHistory";
+import {
+  budgetRequest,
+  matchDraft,
+  purchasePlan,
+  type Plan,
+} from "./assistBudget";
 import { draftEnvelope as budgetEnvelope } from "./assistDraft";
-import {verifySupplierReturn,savedSupplierReturn} from "./assistPurchaseReturn";
-import { quotationReview, quotationLines, verifyQuotation, savedQuotation } from "./assistQuotation";
+import {
+  verifySupplierReturn,
+  savedSupplierReturn,
+} from "./assistPurchaseReturn";
+import {
+  quotationReview,
+  quotationLines,
+  verifyQuotation,
+  savedQuotation,
+} from "./assistQuotation";
 import {
   deliveryChoices,
   pendingDelivery,
@@ -48,7 +68,10 @@ import { reportCsv, reportFields, checkReportReply } from "./assistReport";
 import {
   documentOrders,
   purchaseGroups,
-  savedPurchase, partialPurchase, checkRemaining, type PurchaseProgress,
+  savedPurchase,
+  partialPurchase,
+  checkRemaining,
+  type PurchaseProgress,
   verifyPurchase,
 } from "./assistPurchase";
 import { Platform } from "react-native";
@@ -175,9 +198,11 @@ export function saleSelection(p: SalePicker, selected: string) {
     pay
   );
 }
-const splitName = z.string().trim().min(1).refine(
-  name => !/^(?:mixed|__proto__|constructor|prototype)$/i.test(name),
-);
+const splitName = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((name) => !/^(?:mixed|__proto__|constructor|prototype)$/i.test(name));
 const shares = z.record(splitName, z.number().finite().positive());
 import { reconcilesPricing } from "./assistPricing";
 // Display-only copy. Never use remote labels to interpret typed consent.
@@ -191,53 +216,66 @@ const cashLabels = z.object({
   due: cashLabel,
   change: cashLabel,
 });
-const checkoutSummary = z.object({
-  review_language: z.enum(["ta", "hi", "te", "kn", "ml", "ar", "fr", "es", "en"]).optional().catch(undefined),
-  payment_question: z.string().trim().min(1).max(1024).optional().catch(undefined),
-  cash_labels: cashLabels.optional().catch(undefined),
-  pricing_version: z.literal(1).optional(),
-  rounding: z.number().finite().optional(),
-  line_adjustment: z.number().finite().optional(),
-  customer_id: id.optional(),
-  customer: z.string().optional(),
-  bundle_offer: z.boolean().optional(),
-  currency: z.string(),
-  currencyDigits: z.number().int().min(0).max(4),
-  total: z.number().finite().nonnegative(),
-  proposed_cash: z.union([z.string(), z.number().finite()]).optional(),
-  lines: z
-    .array(
-      z.object({
-        item_id: id.optional(),
-        unit: z.string().nullish(),
-        line_total: z.number().finite().optional(),
-        line_tax: z.number().finite().optional(),
-        customer_price: z.boolean().optional(),
-        discount_amount: z.number().nullish(),
-        discount_percentage: z.number().nullish(),
-        item_name: z.string(),
-        qty: z.number().finite(),
-        unit_price: z.number().finite(),
-      }),
-    )
-    .optional(),
-  tax: z.number().finite().optional(),
-  discount_percent: z.number().finite().optional(),
-  subtotal: z.number().finite().optional(),
-  discount_value: z.number().finite().optional(),
-  credit: z.boolean().optional(),
-  allocation: shares.optional(),
-  split_draft: shares.optional(),
-  split_choices: z.array(splitName).optional(),
-  payment_method: z.enum(["Card", "Upi"]).optional(),
-  payment_choices: z.array(z.enum(["Cash", "Card", "Upi"])).optional(),
-}).refine(reconcilesPricing).refine(bill => {
-  if (!bill.allocation && !bill.split_draft) return true;
-  if (bill.credit || bill.payment_method || bill.proposed_cash !== undefined) return false;
-  return bill.allocation
-    ? !bill.split_draft && balancedAllocation(bill)
-    : !!bill.split_choices?.length;
-});
+const checkoutSummary = z
+  .object({
+    review_language: z
+      .enum(["ta", "hi", "te", "kn", "ml", "ar", "fr", "es", "en"])
+      .optional()
+      .catch(undefined),
+    payment_question: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1024)
+      .optional()
+      .catch(undefined),
+    cash_labels: cashLabels.optional().catch(undefined),
+    pricing_version: z.literal(1).optional(),
+    rounding: z.number().finite().optional(),
+    line_adjustment: z.number().finite().optional(),
+    customer_id: id.optional(),
+    customer: z.string().optional(),
+    bundle_offer: z.boolean().optional(),
+    currency: z.string(),
+    currencyDigits: z.number().int().min(0).max(4),
+    total: z.number().finite().nonnegative(),
+    proposed_cash: z.union([z.string(), z.number().finite()]).optional(),
+    lines: z
+      .array(
+        z.object({
+          item_id: id.optional(),
+          unit: z.string().nullish(),
+          line_total: z.number().finite().optional(),
+          line_tax: z.number().finite().optional(),
+          customer_price: z.boolean().optional(),
+          discount_amount: z.number().nullish(),
+          discount_percentage: z.number().nullish(),
+          item_name: z.string(),
+          qty: z.number().finite(),
+          unit_price: z.number().finite(),
+        }),
+      )
+      .optional(),
+    tax: z.number().finite().optional(),
+    discount_percent: z.number().finite().optional(),
+    subtotal: z.number().finite().optional(),
+    discount_value: z.number().finite().optional(),
+    credit: z.boolean().optional(),
+    allocation: shares.optional(),
+    split_draft: shares.optional(),
+    split_choices: z.array(splitName).optional(),
+    payment_method: z.enum(["Card", "Upi"]).optional(),
+    payment_choices: z.array(z.enum(["Cash", "Card", "Upi"])).optional(),
+  })
+  .refine(reconcilesPricing)
+  .refine((bill) => {
+    if (!bill.allocation && !bill.split_draft) return true;
+    if (bill.credit || bill.payment_method || bill.proposed_cash !== undefined)
+      return false;
+    return bill.allocation
+      ? !bill.split_draft && balancedAllocation(bill)
+      : !!bill.split_choices?.length;
+  });
 import { type RefundMarker, refundMarker, damageMatches } from "./assistRefund";
 const refundQuote = z.object({
   receipt: z.string().min(1),
@@ -264,7 +302,11 @@ const refundQuote = z.object({
     .min(1),
   items: z
     .array(
-      z.object({ name: z.string(), quantity: z.number().positive().finite(), damaged_key:z.string().min(1).optional() }),
+      z.object({
+        name: z.string(),
+        quantity: z.number().positive().finite(),
+        damaged_key: z.string().min(1).optional(),
+      }),
     )
     .min(1),
 });
@@ -297,55 +339,98 @@ const singleReview = z.union([
     .strict(),
 ]);
 
-const invoiceConversion = z.object({
-  kind: z.enum(["order", "quote"]),
-  source_id: id,
-  branch_id: id,
-  number: z.string().min(1).max(150),
-  total: z.number().finite().nonnegative(),
-  tax: z.number().finite().nonnegative(),
-  rows: z.array(z.tuple([
-    z.string().min(1).max(500),
-    z.number().finite().positive(),
-    z.number().finite().nonnegative(),
-  ])).min(1),
-}).strict();
-const invoiceMethod = z.enum(["Cash", "Card", "UPI", "Cheque", "Bank transfer"]);
+const invoiceConversion = z
+  .object({
+    kind: z.enum(["order", "quote"]),
+    source_id: id,
+    branch_id: id,
+    number: z.string().min(1).max(150),
+    total: z.number().finite().nonnegative(),
+    tax: z.number().finite().nonnegative(),
+    rows: z
+      .array(
+        z.tuple([
+          z.string().min(1).max(500),
+          z.number().finite().positive(),
+          z.number().finite().nonnegative(),
+        ]),
+      )
+      .min(1),
+  })
+  .strict();
+const invoiceMethod = z.enum([
+  "Cash",
+  "Card",
+  "UPI",
+  "Cheque",
+  "Bank transfer",
+]);
 const cents = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-const invoiceCollection = z.object({
-  request_id: id,
-  invoice_id: id,
-  branch_id: id,
-  number: z.string().trim().min(1).max(100),
-  currency: z.string().regex(/^[A-Z]{3}$/),
-  method: invoiceMethod,
-  amount: cents,
-  due: cents,
-}).strict().refine((c) => c.amount <= c.due);
+const invoiceCollection = z
+  .object({
+    request_id: id,
+    invoice_id: id,
+    branch_id: id,
+    number: z.string().trim().min(1).max(100),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    method: invoiceMethod,
+    amount: cents,
+    due: cents,
+  })
+  .strict()
+  .refine((c) => c.amount <= c.due);
 
 // A page link may request only the adjacent page of the original report.
-const cancelledInvoices = z.object({
-  window: z.string().regex(/^(?:today|yesterday|(?:last|this) (?:week|month|year))?$/).optional(),
-  page: z.number().int().positive().max(999999),
-  pages: z.number().int().positive(),
-  total: z.number().int().nonnegative(),
-  entries: z.array(z.object({
-    id, number: z.string().trim().min(1), customer: z.string(),
-    cancelled: z.string(), reason: z.string(),
-  })).max(10),
-  previous: z.string().optional(),
-  next: z.string().optional(),
-}).refine(({page, pages, total, entries, previous, next, window}) => {
-  if (pages !== Math.max(1, Math.ceil(total / 10)) ||
+const cancelledInvoices = z
+  .object({
+    window: z
+      .string()
+      .regex(/^(?:today|yesterday|(?:last|this) (?:week|month|year))?$/)
+      .optional(),
+    page: z.number().int().positive().max(999999),
+    pages: z.number().int().positive(),
+    total: z.number().int().nonnegative(),
+    entries: z
+      .array(
+        z.object({
+          id,
+          number: z.string().trim().min(1),
+          customer: z.string(),
+          cancelled: z.string(),
+          reason: z.string(),
+        }),
+      )
+      .max(10),
+    previous: z.string().optional(),
+    next: z.string().optional(),
+  })
+  .refine(({ page, pages, total, entries, previous, next, window }) => {
+    if (
+      pages !== Math.max(1, Math.ceil(total / 10)) ||
       entries.length !== Math.max(0, Math.min(10, total - (page - 1) * 10)) ||
-      new Set(entries.map(row => row.id.toLowerCase())).size !== entries.length) return false;
-  const pattern = /^Show cancelled invoices( today| yesterday| (?:last|this) (?:week|month|year))? page ([1-9]\d{0,5})$/;
-  const before = previous?.match(pattern), after = next?.match(pattern);
-  if (window !== undefined && [before, after].some(link => link && (link[1]?.trim() ?? "") !== window)) return false;
-  return (page > 1 ? Number(before?.[2]) === Math.min(pages, page - 1) : previous === undefined) &&
-    (page < pages ? Number(after?.[2]) === page + 1 : next === undefined) &&
-    (!before || !after || before[1] === after[1]);
-}).optional().catch(undefined);
+      new Set(entries.map((row) => row.id.toLowerCase())).size !==
+        entries.length
+    )
+      return false;
+    const pattern =
+      /^Show cancelled invoices( today| yesterday| (?:last|this) (?:week|month|year))? page ([1-9]\d{0,5})$/;
+    const before = previous?.match(pattern),
+      after = next?.match(pattern);
+    if (
+      window !== undefined &&
+      [before, after].some((link) => link && (link[1]?.trim() ?? "") !== window)
+    )
+      return false;
+    return (
+      (page > 1
+        ? Number(before?.[2]) === Math.min(pages, page - 1)
+        : previous === undefined) &&
+      (page < pages ? Number(after?.[2]) === page + 1 : next === undefined) &&
+      (!before || !after || before[1] === after[1])
+    );
+  })
+  .optional()
+  .catch(undefined);
 
 // Send the original, allowlisted report request irrespective of the display language.
 export const periodLabels = {
@@ -360,57 +445,112 @@ export const periodLabels = {
   "last year": "assistLastYear",
 } as const;
 type ReportPeriod = keyof typeof periodLabels;
-const periodChoices = z.array(z.enum(Object.keys(periodLabels) as [ReportPeriod, ...ReportPeriod[]])).min(1).max(8);
+const periodChoices = z
+  .array(z.enum(Object.keys(periodLabels) as [ReportPeriod, ...ReportPeriod[]]))
+  .min(1)
+  .max(8);
 
 const receiptClock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
-const receiptWindow = z.object({
-  outlet: id,
-  zone: z.string().min(1).max(100),
-  start: receiptClock,
-  end: receiptClock,
-  locale: z.enum(["en", "es", "pt"]),
-}).refine(value => value.start < value.end);
-export const receiptDays = { en: ["Today", "Yesterday"], es: ["Hoy", "Ayer"], pt: ["Hoje", "Ontem"] } as const;
+const receiptWindow = z
+  .object({
+    outlet: id,
+    zone: z.string().min(1).max(100),
+    start: receiptClock,
+    end: receiptClock,
+    locale: z.enum(["en", "es", "pt"]),
+  })
+  .refine((value) => value.start < value.end);
+export const receiptDays = {
+  en: ["Today", "Yesterday"],
+  es: ["Hoy", "Ayer"],
+  pt: ["Hoje", "Ontem"],
+} as const;
 
-const cashierPicker = z.object({
-  intent: z.literal("employee_sales"),
-  conversation_id: id,
-  scope: z.object({ branch_id: id, to: z.string().min(1) }),
-  employee_options: z.array(z.object({
-    id,
-    name: z.string().max(100).regex(/^[\p{L}\p{M}\p{N}._+’-]+@[\p{L}\p{M}\p{N}.-]+$/u),
-  })).min(2).max(3),
-  suggestions: z.array(z.string()).min(2).max(3),
-}).refine(({ employee_options: options, suggestions }) =>
-  options.length === suggestions.length &&
-  options.every((option, i) => option.name === suggestions[i]) &&
-  new Set(options.map(option => option.id)).size === options.length &&
-  new Set(suggestions.map(name => name.toLowerCase())).size === suggestions.length
-);
+const cashierPicker = z
+  .object({
+    intent: z.literal("employee_sales"),
+    conversation_id: id,
+    scope: z.object({ branch_id: id, to: z.string().min(1) }),
+    employee_options: z
+      .array(
+        z.object({
+          id,
+          name: z
+            .string()
+            .max(100)
+            .regex(/^[\p{L}\p{M}\p{N}._+’-]+@[\p{L}\p{M}\p{N}.-]+$/u),
+        }),
+      )
+      .min(2)
+      .max(3),
+    suggestions: z.array(z.string()).min(2).max(3),
+  })
+  .refine(
+    ({ employee_options: options, suggestions }) =>
+      options.length === suggestions.length &&
+      options.every((option, i) => option.name === suggestions[i]) &&
+      new Set(options.map((option) => option.id)).size === options.length &&
+      new Set(suggestions.map((name) => name.toLowerCase())).size ===
+        suggestions.length,
+  );
 
 function checkTurn(raw: unknown) {
   const reply = checkReportReply(raw);
   if (!reply || typeof reply !== "object") return reply;
   const data = reply as Record<string, unknown>;
-  const plan = data.intent === "purchase_budget" && data.budget_review ? data : undefined;
-  if (plan && Object.keys(data).some(key => (key.endsWith("_review") && key !== "budget_review") ||
-      ["action","proposal","receipt_summary","presentations","purchase_return_token"].includes(key)))
-    throw new ApiError("assistUnverifiedDraft",409);
-  const pending = data.intent === "receipt_help" && data.mode === "clarification" &&
-    id.safeParse(data.conversation_id).success && !data.receipt_context && !data.refund_request
-    ? receiptWindow.safeParse(data.pending_receipt_window) : undefined;
+  const plan =
+    data.intent === "purchase_budget" && data.budget_review ? data : undefined;
+  if (
+    plan &&
+    Object.keys(data).some(
+      (key) =>
+        (key.endsWith("_review") && key !== "budget_review") ||
+        [
+          "action",
+          "proposal",
+          "receipt_summary",
+          "presentations",
+          "purchase_return_token",
+        ].includes(key),
+    )
+  )
+    throw new ApiError("assistUnverifiedDraft", 409);
+  const pending =
+    data.intent === "receipt_help" &&
+    data.mode === "clarification" &&
+    id.safeParse(data.conversation_id).success &&
+    !data.receipt_context &&
+    !data.refund_request
+      ? receiptWindow.safeParse(data.pending_receipt_window)
+      : undefined;
   const suggestions = data.suggestions;
   const days = pending?.success ? receiptDays[pending.data.locale] : undefined;
-  const receiptDay = pending?.success && days && Array.isArray(suggestions) &&
-    suggestions.length === days.length && days.every((day, i) => suggestions[i] === day)
-    ? pending.data : undefined;
-  const picker = data.intent === "employee_sales" && data.employee_options
-    ? cashierPicker.safeParse(data) : undefined;
-  return { ...data, plan, receiptDay,
+  const receiptDay =
+    pending?.success &&
+    days &&
+    Array.isArray(suggestions) &&
+    suggestions.length === days.length &&
+    days.every((day, i) => suggestions[i] === day)
+      ? pending.data
+      : undefined;
+  const picker =
+    data.intent === "employee_sales" && data.employee_options
+      ? cashierPicker.safeParse(data)
+      : undefined;
+  return {
+    ...data,
+    plan,
+    receiptDay,
     cashierChoices: picker?.success ? picker.data.suggestions : undefined,
-    mergeChoices: data.intent === "duplicate_products" ? mergeChoices(data) : undefined,
-    periods: data.intent === "clarification" && data.period_selection === true
-      ? suggestions : receiptDay ? ["today", "yesterday"] : undefined };
+    mergeChoices:
+      data.intent === "duplicate_products" ? mergeChoices(data) : undefined,
+    periods:
+      data.intent === "clarification" && data.period_selection === true
+        ? suggestions
+        : receiptDay
+          ? ["today", "yesterday"]
+          : undefined,
+  };
 }
 
 const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
@@ -419,42 +559,79 @@ export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
 const turn = z.object({
   workflow_history: purchasePage.optional().catch(undefined),
   plan: z.unknown().transform(purchasePlan).optional(),
-  basket_picker: z.object({
-    enquiry, choices, query: z.string(),
-    actionLabel: z.string().trim().min(1).max(160).optional().catch(undefined),
-    lines: z.array(z.string()),
-    line: z.number().int().nonnegative(),
-    quantity: z.number().finite().positive(),
-  }).refine(p => p.line < p.lines.length).optional(),
-  replacements: z.object({
-    basket: z.array(z.object({ id, qty: z.number().finite().positive() })).min(1),
-    options: z.array(z.object({
-      original: id, id, from: z.string().min(1), to: z.string().min(1),
-      recommended: z.boolean().optional(),
-      qty: z.number().finite().positive(),
-    })).min(1),
-  }).refine(({ basket, options }) =>
-    new Set(basket.map(row => row.id)).size === basket.length &&
-    options.every(o => o.original !== o.id &&
-      basket.some(row => row.id === o.original && row.qty === o.qty))
-  ).optional(),
-  action: z.object({
-    type: z.literal("sale_checkout"),
-    lines_text: z.string().trim().min(1),
-  }).optional().catch(undefined),
+  basket_picker: z
+    .object({
+      enquiry,
+      choices,
+      query: z.string(),
+      actionLabel: z
+        .string()
+        .trim()
+        .min(1)
+        .max(160)
+        .optional()
+        .catch(undefined),
+      lines: z.array(z.string()),
+      line: z.number().int().nonnegative(),
+      quantity: z.number().finite().positive(),
+    })
+    .refine((p) => p.line < p.lines.length)
+    .optional(),
+  replacements: z
+    .object({
+      basket: z
+        .array(z.object({ id, qty: z.number().finite().positive() }))
+        .min(1),
+      options: z
+        .array(
+          z.object({
+            original: id,
+            id,
+            from: z.string().min(1),
+            to: z.string().min(1),
+            recommended: z.boolean().optional(),
+            qty: z.number().finite().positive(),
+          }),
+        )
+        .min(1),
+    })
+    .refine(
+      ({ basket, options }) =>
+        new Set(basket.map((row) => row.id)).size === basket.length &&
+        options.every(
+          (o) =>
+            o.original !== o.id &&
+            basket.some((row) => row.id === o.original && row.qty === o.qty),
+        ),
+    )
+    .optional(),
+  action: z
+    .object({
+      type: z.literal("sale_checkout"),
+      lines_text: z.string().trim().min(1),
+    })
+    .optional()
+    .catch(undefined),
   receiptDay: receiptWindow.optional(),
   cashierChoices: z.array(z.string()).optional(),
   mergeChoices: z.array(z.string()).optional(),
-  receipt_window: z.object({
-    outlet: id, receipt: id,
-    label: z.string().max(110).regex(/^\d{4}-\d\d-\d\d · \d\d:\d\d–\d\d:\d\d \([a-zA-Z0-9_+./-]+\)$/),
-  }).optional().catch(undefined),
+  receipt_window: z
+    .object({
+      outlet: id,
+      receipt: id,
+      label: z
+        .string()
+        .max(110)
+        .regex(/^\d{4}-\d\d-\d\d · \d\d:\d\d–\d\d:\d\d \([a-zA-Z0-9_+./-]+\)$/),
+    })
+    .optional()
+    .catch(undefined),
   periods: periodChoices.optional().catch(undefined),
   invoice_list: cancelledInvoices,
   invoice_review: z.string().min(1).max(16384).optional(),
   conversion: invoiceConversion.optional().catch(undefined),
   invoice_payment_review: z.string().min(1).max(16384).optional(),
-  invoice_payment_language: z.enum(["hi","ta"]).optional().catch(undefined),
+  invoice_payment_language: z.enum(["hi", "ta"]).optional().catch(undefined),
   invoice_id: id.optional().catch(undefined),
   collection: invoiceCollection.optional().catch(undefined),
   suggestions: z.array(invoiceMethod).max(5).optional().catch(undefined),
@@ -469,49 +646,86 @@ const turn = z.object({
       to: z.string().optional().catch(undefined),
       timezone: z.string().optional().catch(undefined),
       signature: z.string().optional(),
-      lookback_days: z.number().int().positive().max(90).optional().catch(undefined),
-      coverage_days: z.number().int().positive().max(90).optional().catch(undefined),
+      lookback_days: z
+        .number()
+        .int()
+        .positive()
+        .max(90)
+        .optional()
+        .catch(undefined),
+      coverage_days: z
+        .number()
+        .int()
+        .positive()
+        .max(90)
+        .optional()
+        .catch(undefined),
       within_horizon: z.boolean().optional().catch(undefined),
       product_count: z.number().int().nonnegative().optional().catch(undefined),
-      planning_export: z.object({
-        count: z.number().int().positive().max(5000),
-        check: z.string().regex(/^[a-f0-9]{64}$/),
-        digest: z.string().regex(/^[a-f0-9]{64}$/),
-      }).optional().catch(undefined),
+      planning_export: z
+        .object({
+          count: z.number().int().positive().max(5000),
+          check: z.string().regex(/^[a-f0-9]{64}$/),
+          digest: z.string().regex(/^[a-f0-9]{64}$/),
+        })
+        .optional()
+        .catch(undefined),
       selected: id.optional(),
     })
     .optional()
     .catch(undefined),
   ...reportFields,
   employee_ids: z.array(id).min(1).max(500).optional().catch(undefined),
-  employee_revision: z.string().regex(/^[a-f0-9]{64}$/).optional().catch(undefined),
+  employee_revision: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional()
+    .catch(undefined),
   intent: z.string().optional(),
   period: z.string().optional().catch(undefined),
   complete: z.boolean().optional().catch(undefined),
   health_export: healthTicket.optional().catch(undefined),
-  tax_export: z.string().regex(/^[a-f0-9]{64}$/).optional().catch(undefined),
-  promotion_choices: z.array(z.string().regex(/^[A-Z0-9_-]{2,32}$/)).max(4).optional().catch(undefined),
-  cart_item_choice: z.object({
-    review: z.string().regex(/^[a-f\d]{24}:\d+$/i),
-    adding: z.boolean(),
-    choices: z.array(z.object({
-      id, name: z.string().min(1), qty: z.number().finite().positive(),
-    })),
-  }).optional(),
-  split_amounts: z.object({
-    review: z.string().regex(/^[a-f\d]{24}:\d+$/i),
-    methods: z.array(splitName).min(2),
-    total: z.number().finite().positive(),
-    currency: z.string().min(1),
-    digits: z.number().int().min(0).max(4),
-  }).optional(),
+  tax_export: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional()
+    .catch(undefined),
+  promotion_choices: z
+    .array(z.string().regex(/^[A-Z0-9_-]{2,32}$/))
+    .max(4)
+    .optional()
+    .catch(undefined),
+  cart_item_choice: z
+    .object({
+      review: z.string().regex(/^[a-f\d]{24}:\d+$/i),
+      adding: z.boolean(),
+      choices: z.array(
+        z.object({
+          id,
+          name: z.string().min(1),
+          qty: z.number().finite().positive(),
+        }),
+      ),
+    })
+    .optional(),
+  split_amounts: z
+    .object({
+      review: z.string().regex(/^[a-f\d]{24}:\d+$/i),
+      methods: z.array(splitName).min(2),
+      total: z.number().finite().positive(),
+      currency: z.string().min(1),
+      digits: z.number().int().min(0).max(4),
+    })
+    .optional(),
   item_picker: picker.optional(),
   recent_sales: recentSales,
   receipt_context: id.optional(),
-  refund_turn: z.object({ conversation_id: id, nonce: z.string().uuid() }).optional(),
+  refund_turn: z
+    .object({ conversation_id: id, nonce: z.string().uuid() })
+    .optional(),
   refund_request: z
     .object({
-      damage:z.boolean().optional(),
+      damage: z.boolean().optional(),
       expected_return_count: z.number().int().nonnegative(),
       expected_version: z
         .string()
@@ -545,38 +759,68 @@ const turn = z.object({
   kitchen_review: id.optional(),
   proposal: id.optional(),
   catalog_kind: z.string().optional(),
-  availability_review: z.object({
-    version: z.literal(1), itemId: id, name: z.string().min(1), sku: z.string().nullable(),
-    outlet: z.string().min(1), bundles: z.number().int().safe().nonnegative(),
-    from: z.boolean(), to: z.boolean(),
-  }).optional(),
+  availability_review: z
+    .object({
+      version: z.literal(1),
+      itemId: id,
+      name: z.string().min(1),
+      sku: z.string().nullable(),
+      outlet: z.string().min(1),
+      bundles: z.number().int().safe().nonnegative(),
+      from: z.boolean(),
+      to: z.boolean(),
+    })
+    .optional(),
   // Preserve cancellation on a malformed review, while refusing to submit it.
   review_details: singleReview.nullable().catch(null).optional(),
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
   ranking_category: z.string().min(1).max(160).optional(),
-  stock_choices: z.array(z.object({
-    item_id: id,
-    label: z.string().trim().min(1).max(512),
-    prompt: z.string().trim().max(1000).regex(
-      /^Show (?:(?:(?:incoming|outgoing) )?stock transfers|stock movements|unusual stock adjustments) for [^\r\n]+$/i,
-    ),
-  })).min(1).max(5).optional().catch(undefined),
-  stock_direction: z.enum(["incoming", "outgoing", "both", "outliers"]).optional().catch(undefined),
-  ledger_export: z.object({
-    when: z.string().min(1).max(40),
-    item: id.nullable(),
-    direction: z.enum(["incoming", "outgoing", "both"]).nullable(),
-    count: z.number().int().positive().max(1000),
-    check: z.string().regex(/^[a-f0-9]{64}$/),
-    digest: z.string().regex(/^[a-f0-9]{64}$/),
-  }).optional().catch(undefined),
-  ranking_export: z.object({
-    count: z.number().int().positive(),
-    check: z.string().regex(/^[a-f0-9]{64}$/),
-    digest: z.string().regex(/^[a-f0-9]{64}$/),
-  }).optional().catch(undefined),
-  pageHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional().catch(undefined),
+  stock_choices: z
+    .array(
+      z.object({
+        item_id: id,
+        label: z.string().trim().min(1).max(512),
+        prompt: z
+          .string()
+          .trim()
+          .max(1000)
+          .regex(
+            /^Show (?:(?:(?:incoming|outgoing) )?stock transfers|stock movements|unusual stock adjustments) for [^\r\n]+$/i,
+          ),
+      }),
+    )
+    .min(1)
+    .max(5)
+    .optional()
+    .catch(undefined),
+  stock_direction: z
+    .enum(["incoming", "outgoing", "both", "outliers"])
+    .optional()
+    .catch(undefined),
+  ledger_export: z
+    .object({
+      when: z.string().min(1).max(40),
+      item: id.nullable(),
+      direction: z.enum(["incoming", "outgoing", "both"]).nullable(),
+      count: z.number().int().positive().max(1000),
+      check: z.string().regex(/^[a-f0-9]{64}$/),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .optional()
+    .catch(undefined),
+  ranking_export: z
+    .object({
+      count: z.number().int().positive(),
+      check: z.string().regex(/^[a-f0-9]{64}$/),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .optional()
+    .catch(undefined),
+  pageHashes: z
+    .array(z.string().regex(/^[a-f0-9]{64}$/))
+    .optional()
+    .catch(undefined),
   catalog_branch: id.optional(),
   purchase_review: z
     .string()
@@ -613,39 +857,76 @@ export type AssistTurn = z.infer<typeof turn>;
 
 export function conversionPreview(reply: AssistTurn, branch?: string) {
   const c = reply.conversion;
-  if (!c || !reply.invoice_review || branch !== c.branch_id ||
-      reply.intent !== c.kind + "_invoice_review" || reply.proposal ||
-      reply.cash_review || reply.setting_review || reply.purchase_review ||
-      reply.sale_review || reply.kitchen_review || reply.invoice_payment_review) return;
+  if (
+    !c ||
+    !reply.invoice_review ||
+    branch !== c.branch_id ||
+    reply.intent !== c.kind + "_invoice_review" ||
+    reply.proposal ||
+    reply.cash_review ||
+    reply.setting_review ||
+    reply.purchase_review ||
+    reply.sale_review ||
+    reply.kitchen_review ||
+    reply.invoice_payment_review
+  )
+    return;
   return c;
 }
 
 export function verifiedCollection(reply: AssistTurn, branch?: string) {
   const c = reply.collection;
-  if (!c || reply.intent !== "invoice_payment_review" || !reply.invoice_payment_review ||
-      reply.invoice_id !== c.invoice_id || branch !== c.branch_id ||
-      reply.cash_review || reply.proposal || reply.setting_review || reply.purchase_review ||
-      reply.sale_review || reply.kitchen_review || reply.presentations) return;
+  if (
+    !c ||
+    reply.intent !== "invoice_payment_review" ||
+    !reply.invoice_payment_review ||
+    reply.invoice_id !== c.invoice_id ||
+    branch !== c.branch_id ||
+    reply.cash_review ||
+    reply.proposal ||
+    reply.setting_review ||
+    reply.purchase_review ||
+    reply.sale_review ||
+    reply.kitchen_review ||
+    reply.presentations
+  )
+    return;
   const money = (n: number) => c.currency + " " + (n / 100).toFixed(2);
-  if (reply.presentation?.title !== "Invoice " + c.number ||
-      JSON.stringify(reply.presentation.rows) !==
-        JSON.stringify([[c.method, money(c.amount), money(c.due - c.amount)]])) return;
+  if (
+    reply.presentation?.title !== "Invoice " + c.number ||
+    JSON.stringify(reply.presentation.rows) !==
+      JSON.stringify([[c.method, money(c.amount), money(c.due - c.amount)]])
+  )
+    return;
   return c;
 }
 
 export function promotionOptions(reply: AssistTurn) {
-  if (!reply.promotion_choices ||
-    (reply.intent !== "promotion_margin" && reply.intent !== "promotion_windows")) return [];
+  if (
+    !reply.promotion_choices ||
+    (reply.intent !== "promotion_margin" &&
+      reply.intent !== "promotion_windows")
+  )
+    return [];
   const period = reply.period;
-  if (period && (!/^(today|yesterday|(?:last_)?(?:week|month|year))$/.test(period)
-    || reply.intent === "promotion_windows")) return [];
-  const when = !period ? "" : " " + (["week","month","year"].includes(period)
-    ? "this " + period : period.replace("_", " "));
+  if (
+    period &&
+    (!/^(today|yesterday|(?:last_)?(?:week|month|year))$/.test(period) ||
+      reply.intent === "promotion_windows")
+  )
+    return [];
+  const when = !period
+    ? ""
+    : " " +
+      (["week", "month", "year"].includes(period)
+        ? "this " + period
+        : period.replace("_", " "));
   return [...new Set(reply.promotion_choices)].map((code) => ({
     code,
-    question: reply.intent === "promotion_windows"
-      ? `Compare sales before and after coupon code "${code}"`
-      : `Was coupon code "${code}" profitable${when}?`,
+    question:
+      reply.intent === "promotion_windows"
+        ? `Compare sales before and after coupon code "${code}"`
+        : `Was coupon code "${code}" profitable${when}?`,
   }));
 }
 
@@ -657,18 +938,36 @@ export function validCataloguePreview(reply: AssistTurn) {
     const rows = view?.rows;
     const change = reply.availability_review;
     return !!(
-      change && change.from === (reply.catalog_kind === "archive") &&
-      change.to === (reply.catalog_kind === "restore") && view?.title === change.name &&
-      rows?.[0]?.[1] === (change.sku || "Unassigned") && rows?.[1]?.[1] === change.bundles &&
-      reply.intent === "catalog_review" && reply.proposal && reply.catalog_branch &&
-      !reply.presentations && !reply.batch_size && reply.review_details === undefined &&
-      !reply.invoice_payment_review && !reply.sale_review && !reply.cash_review &&
-      !reply.purchase_review && !reply.setting_review && !reply.kitchen_review &&
-      view?.title?.trim() && JSON.stringify(view.columns) === '["Detail","At review"]' &&
-      rows?.length === 2 && rows[0]?.length === 2 && rows[0][0] === "SKU" &&
-      typeof rows[0][1] === "string" && rows[0][1].trim() &&
-      rows[1]?.length === 2 && rows[1][0] === "Used in bundles" &&
-      typeof rows[1][1] === "number" && Number.isSafeInteger(rows[1][1]) && rows[1][1] >= 0
+      change &&
+      change.from === (reply.catalog_kind === "archive") &&
+      change.to === (reply.catalog_kind === "restore") &&
+      view?.title === change.name &&
+      rows?.[0]?.[1] === (change.sku || "Unassigned") &&
+      rows?.[1]?.[1] === change.bundles &&
+      reply.intent === "catalog_review" &&
+      reply.proposal &&
+      reply.catalog_branch &&
+      !reply.presentations &&
+      !reply.batch_size &&
+      reply.review_details === undefined &&
+      !reply.invoice_payment_review &&
+      !reply.sale_review &&
+      !reply.cash_review &&
+      !reply.purchase_review &&
+      !reply.setting_review &&
+      !reply.kitchen_review &&
+      view?.title?.trim() &&
+      JSON.stringify(view.columns) === '["Detail","At review"]' &&
+      rows?.length === 2 &&
+      rows[0]?.length === 2 &&
+      rows[0][0] === "SKU" &&
+      typeof rows[0][1] === "string" &&
+      rows[0][1].trim() &&
+      rows[1]?.length === 2 &&
+      rows[1][0] === "Used in bundles" &&
+      typeof rows[1][1] === "number" &&
+      Number.isSafeInteger(rows[1][1]) &&
+      rows[1][1] >= 0
     );
   }
   const details = reply.review_details;
@@ -913,101 +1212,224 @@ export class MobileAssist {
     return verifiedHealthCsv(result, ticket.check, presentations);
   }
 
-  async rankingCsv(report: Pick<Partial<AssistTurn>, "ranking_export" | "ranking_category" | "scope" | "intent" | "period">, branch: string) {
+  async rankingCsv(
+    report: Pick<
+      Partial<AssistTurn>,
+      "ranking_export" | "ranking_category" | "scope" | "intent" | "period"
+    >,
+    branch: string,
+  ) {
     const { ranking_export: ticket, scope, intent } = report;
     const changed = () => new ApiError("assistReportChanged", 409);
-    const allStock = intent === "no_sale_items" && report.period === "all_time" && scope?.from === null;
-    if (!ticket || !intent || scope?.branch_id !== branch || (!scope.from && !allStock) || !scope.to) throw changed();
+    const allStock =
+      intent === "no_sale_items" &&
+      report.period === "all_time" &&
+      scope?.from === null;
+    if (
+      !ticket ||
+      !intent ||
+      scope?.branch_id !== branch ||
+      (!scope.from && !allStock) ||
+      !scope.to
+    )
+      throw changed();
     const result = await this.request("/reports/product-ranking", {
       ...(report.ranking_category ? { category: report.ranking_category } : {}),
-      intent, report_branch: branch, from: scope.from, to: scope.to, check: ticket.check,
+      intent,
+      report_branch: branch,
+      from: scope.from,
+      to: scope.to,
+      check: ticket.check,
     });
-    return this.verifiedCsv(result, ticket, intent === "category_performance" || intent === "payment_mix");
+    return this.verifiedCsv(
+      result,
+      ticket,
+      intent === "category_performance" || intent === "payment_mix",
+    );
   }
 
-  async ledgerCsv(report: AssistTurn | SavedMessage["payload"], branch: string, expected: string) {
+  async ledgerCsv(
+    report: AssistTurn | SavedMessage["payload"],
+    branch: string,
+    expected: string,
+  ) {
     const ticket = report.ledger_export;
-    if (!ticket || report.intent !== "stock_movements" || report.scope?.branch_id !== branch)
+    if (
+      !ticket ||
+      report.intent !== "stock_movements" ||
+      report.scope?.branch_id !== branch
+    )
       throw new ApiError("assistReportChanged", 409);
     const result = await this.request("/reports/stock-movements/verify", {
-      report_branch: branch, ledger_export: ticket,
+      report_branch: branch,
+      ledger_export: ticket,
     });
-    const { data } = z.object({ data: z.object({ branch_id: id, accessRevision: revision }) }).parse(result);
+    const { data } = z
+      .object({ data: z.object({ branch_id: id, accessRevision: revision }) })
+      .parse(result);
     if (data.branch_id !== branch || data.accessRevision !== expected)
       throw new ApiError("permissionDenied", 403);
     return this.verifiedCsv(result, ticket, false);
   }
 
-  async planningCsv(report: AssistTurn | SavedMessage["payload"], branch: string) {
+  async planningCsv(
+    report: AssistTurn | SavedMessage["payload"],
+    branch: string,
+  ) {
     const { scope, intent, presentation } = report;
     const ticket = scope?.planning_export;
-    if (!ticket || !intent || !scope?.from || !scope.to || scope.branch_id !== branch ||
-        !scope.lookback_days || !scope.coverage_days || ticket.count !== scope.product_count ||
-        presentation?.layout !== "stockPlanning" || presentation.rows.length !== Math.min(ticket.count, 500))
+    if (
+      !ticket ||
+      !intent ||
+      !scope?.from ||
+      !scope.to ||
+      scope.branch_id !== branch ||
+      !scope.lookback_days ||
+      !scope.coverage_days ||
+      ticket.count !== scope.product_count ||
+      presentation?.layout !== "stockPlanning" ||
+      presentation.rows.length !== Math.min(ticket.count, 500)
+    )
       throw new ApiError("assistReportChanged", 409);
     const result = await this.request("/reports/stock-planning", {
-      intent, report_branch: branch, from: scope.from, to: scope.to, planning_export: ticket,
-      lookback_days: scope.lookback_days, coverage_days: scope.coverage_days,
+      intent,
+      report_branch: branch,
+      from: scope.from,
+      to: scope.to,
+      planning_export: ticket,
+      lookback_days: scope.lookback_days,
+      coverage_days: scope.coverage_days,
       within_horizon: scope.within_horizon === true,
     });
-    return this.verifiedCsv(result, ticket, false, { branch, preview: presentation });
+    return this.verifiedCsv(result, ticket, false, {
+      branch,
+      preview: presentation,
+    });
   }
 
-  private verifiedCsv(result: unknown, ticket: { count: number; check: string; digest: string },
-    breakdown: boolean, plan?: { branch: string; preview: NonNullable<AssistTurn["presentation"]> }) {
-    const { data } = z.object({ data: z.object({
-      check: z.string().optional(), report_branch: id.optional(), columns: z.array(z.string()).min(2),
-      rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),
-    }) }).parse(result);
+  private verifiedCsv(
+    result: unknown,
+    ticket: { count: number; check: string; digest: string },
+    breakdown: boolean,
+    plan?: { branch: string; preview: NonNullable<AssistTurn["presentation"]> },
+  ) {
+    const { data } = z
+      .object({
+        data: z.object({
+          check: z.string().optional(),
+          report_branch: id.optional(),
+          columns: z.array(z.string()).min(2),
+          rows: z.array(z.array(z.union([z.string(), z.number().finite()]))),
+        }),
+      })
+      .parse(result);
     const matches = plan
       ? data.report_branch === plan.branch &&
         JSON.stringify(data.columns) === JSON.stringify(plan.preview.columns) &&
-        JSON.stringify(data.rows.slice(0, 500)) === JSON.stringify(plan.preview.rows)
+        JSON.stringify(data.rows.slice(0, 500)) ===
+          JSON.stringify(plan.preview.rows)
       : data.check === ticket.check;
-    if (!matches || data.rows.length !== ticket.count ||
-        data.rows.some(row => row.length !== data.columns.length) ||
-        bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, data.rows])))) !== ticket.digest)
+    if (
+      !matches ||
+      data.rows.length !== ticket.count ||
+      data.rows.some((row) => row.length !== data.columns.length) ||
+      bytesToHex(
+        sha256(utf8ToBytes(JSON.stringify([data.columns, data.rows]))),
+      ) !== ticket.digest
+    )
       throw new ApiError("assistReportChanged", 409);
     const cell = (value: string | number, column: number) => {
-      const loss = breakdown && column === 2 && /^-\d+(?:\.\d{1,4})?$/.test(String(value));
-      const prefix = !loss && typeof value === "string" && /^\s*[=+\-@]|^[\t\r\n]/.test(value) ? "'" : "";
+      const loss =
+        breakdown && column === 2 && /^-\d+(?:\.\d{1,4})?$/.test(String(value));
+      const prefix =
+        !loss &&
+        typeof value === "string" &&
+        /^\s*[=+\-@]|^[\t\r\n]/.test(value)
+          ? "'"
+          : "";
       return '"' + prefix + String(value).replace(/"/g, '""') + '"';
     };
-    return "\ufeff" + [data.columns, ...data.rows].map(row => row.map(cell).join(",")).join("\r\n");
+    return (
+      "\ufeff" +
+      [data.columns, ...data.rows]
+        .map((row) => row.map(cell).join(","))
+        .join("\r\n")
+    );
   }
 
-  async stockCsv(report: Pick<Partial<AssistTurn>, "catalog_branch" | "presentation" | "intent" | "pageHashes">, branch: string) {
+  async stockCsv(
+    report: Pick<
+      Partial<AssistTurn>,
+      "catalog_branch" | "presentation" | "intent" | "pageHashes"
+    >,
+    branch: string,
+  ) {
     const { presentation: view, intent, pageHashes } = report;
     const count = view?.stockCount;
     const changed = () => new ApiError("assistReportChanged", 409);
-    if (!view || !count || !intent || !["out_of_stock", "negative_stock", "zero_stock"].includes(intent) ||
-        report.catalog_branch !== branch || pageHashes?.length !== Math.ceil(count / 200) ||
-        view.rows.length !== Math.min(50, count) || view.itemIds?.length !== view.rows.length) throw changed();
-    const preview = new Map(view.itemIds.map((key, i) => [key, JSON.stringify(view.rows[i])]));
+    if (
+      !view ||
+      !count ||
+      !intent ||
+      !["out_of_stock", "negative_stock", "zero_stock"].includes(intent) ||
+      report.catalog_branch !== branch ||
+      pageHashes?.length !== Math.ceil(count / 200) ||
+      view.rows.length !== Math.min(50, count) ||
+      view.itemIds?.length !== view.rows.length
+    )
+      throw changed();
+    const preview = new Map(
+      view.itemIds.map((key, i) => [key, JSON.stringify(view.rows[i])]),
+    );
     const rows: typeof view.rows = [];
     let after: string | null = null;
     let previous = "";
     for (const expected of pageHashes) {
-      const { data } = z.object({ data: z.object({
-        columns: z.array(z.string()).length(3),
-        itemIds: z.array(id).max(200),
-        rows: z.array(z.tuple([z.string(), z.string(), z.number().finite()])).max(200),
-        pageHash: z.string(),
-        after: id.nullable(),
-      }) }).parse(await this.request("/reports/catalog", { intent, report_branch: branch, after }));
-      if (data.pageHash !== expected || JSON.stringify(data.columns) !== JSON.stringify(view.columns) ||
-          data.rows.length !== Math.min(200, count - rows.length) ||
-          data.itemIds.length !== data.rows.length) throw changed();
+      const { data } = z
+        .object({
+          data: z.object({
+            columns: z.array(z.string()).length(3),
+            itemIds: z.array(id).max(200),
+            rows: z
+              .array(z.tuple([z.string(), z.string(), z.number().finite()]))
+              .max(200),
+            pageHash: z.string(),
+            after: id.nullable(),
+          }),
+        })
+        .parse(
+          await this.request("/reports/catalog", {
+            intent,
+            report_branch: branch,
+            after,
+          }),
+        );
+      if (
+        data.pageHash !== expected ||
+        JSON.stringify(data.columns) !== JSON.stringify(view.columns) ||
+        data.rows.length !== Math.min(200, count - rows.length) ||
+        data.itemIds.length !== data.rows.length
+      )
+        throw changed();
       const pairs = data.rows.map((row, index) => {
         const key = data.itemIds[index]!;
-        if (key <= previous || row[2] > 0 || (intent === "zero_stock" && row[2] !== 0) ||
-            (intent === "negative_stock" && row[2] === 0) ||
-            (preview.has(key) && preview.get(key) !== JSON.stringify(row))) throw changed();
+        if (
+          key <= previous ||
+          row[2] > 0 ||
+          (intent === "zero_stock" && row[2] !== 0) ||
+          (intent === "negative_stock" && row[2] === 0) ||
+          (preview.has(key) && preview.get(key) !== JSON.stringify(row))
+        )
+          throw changed();
         previous = key;
         preview.delete(key);
         return [key, row];
       });
-      if (bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, pairs])))) !== expected)
+      if (
+        bytesToHex(
+          sha256(utf8ToBytes(JSON.stringify([data.columns, pairs]))),
+        ) !== expected
+      )
         throw changed();
       rows.push(...data.rows);
       after = data.after;
@@ -1017,71 +1439,141 @@ export class MobileAssist {
     return reportCsv(view, rows, "");
   }
 
-  async taxCsv(report: Pick<Partial<AssistTurn>, "scope" | "tax_export" | "period" | "presentation" | "intent">, branch: string) {
+  async taxCsv(
+    report: Pick<
+      Partial<AssistTurn>,
+      "scope" | "tax_export" | "period" | "presentation" | "intent"
+    >,
+    branch: string,
+  ) {
     const { scope, tax_export: check, period, presentation } = report;
-    if (report.intent !== "tax_payable" || !check || !period || !presentation?.rows.length ||
-        !scope?.from || !scope.to || !scope.timezone || scope.branch_id !== branch)
+    if (
+      report.intent !== "tax_payable" ||
+      !check ||
+      !period ||
+      !presentation?.rows.length ||
+      !scope?.from ||
+      !scope.to ||
+      !scope.timezone ||
+      scope.branch_id !== branch
+    )
       throw new ApiError("invalidServer");
     const { from, to, timezone } = scope;
-    const { data } = z.object({ data: z.object({
-      check: z.literal(check),
-      scope: z.object({ branch_id: z.literal(branch), from: z.literal(from), to: z.literal(to), timezone: z.literal(timezone) }),
-      view: reportFields.presentation,
-    }) }).parse(await this.request("/reports/tax", { report_branch: branch, from, to, period, check }));
+    const { data } = z
+      .object({
+        data: z.object({
+          check: z.literal(check),
+          scope: z.object({
+            branch_id: z.literal(branch),
+            from: z.literal(from),
+            to: z.literal(to),
+            timezone: z.literal(timezone),
+          }),
+          view: reportFields.presentation,
+        }),
+      })
+      .parse(
+        await this.request("/reports/tax", {
+          report_branch: branch,
+          from,
+          to,
+          period,
+          check,
+        }),
+      );
     const view = data.view;
-    if (!view?.stats?.length || !view.currency || JSON.stringify(view) !== JSON.stringify(presentation))
+    if (
+      !view?.stats?.length ||
+      !view.currency ||
+      JSON.stringify(view) !== JSON.stringify(presentation)
+    )
       throw new ApiError("invalidServer");
     const table = [
       [...view.columns, "Currency", "From UTC", "To UTC", "Outlet time zone"],
       ...view.rows.map((row) => [...row, view.currency, from, to, timezone]),
-      [], ["Report total", "Amount", "Currency"],
+      [],
+      ["Report total", "Amount", "Currency"],
       ...view.stats.map(([label, amount]) => [label, amount, view.currency]),
       [view.note],
     ];
-    return "\uFEFF" + table.map((row) => row.map((cell) => {
-      const text = String(cell ?? "");
-      const escape = /^[\s\u0000-\u001f]*[=+@-]/.test(text) ? "'" : "";
-      return '"' + escape + text.replace(/"/g, '""') + '"';
-    }).join(",")).join("\r\n") + "\r\n";
+    return (
+      "\uFEFF" +
+      table
+        .map((row) =>
+          row
+            .map((cell) => {
+              const text = String(cell ?? "");
+              const escape = /^[\s\u0000-\u001f]*[=+@-]/.test(text) ? "'" : "";
+              return '"' + escape + text.replace(/"/g, '""') + '"';
+            })
+            .join(","),
+        )
+        .join("\r\n") +
+      "\r\n"
+    );
   }
 
   async convertInvoice(reply: AssistTurn, branch: string) {
     const conversion = conversionPreview(turn.parse(reply), branch);
     if (!conversion) throw new ApiError("supplierReviewMismatch", 409);
-    const { data } = z.object({
-      data: z.object({
-        id,
-        invoice_id: z.string().trim().min(1),
-        existing: z.boolean().optional(),
-        conversion_receipt: z.object({
-          id, source_id: id, branch_id: id,
-          kind: z.enum(["order", "quote"]),
-          total: z.number().finite(),
-          tax: z.number().finite(),
-          status: z.string().min(1),
+    const { data } = z
+      .object({
+        data: z.object({
+          id,
+          invoice_id: z.string().trim().min(1),
+          existing: z.boolean().optional(),
+          conversion_receipt: z.object({
+            id,
+            source_id: id,
+            branch_id: id,
+            kind: z.enum(["order", "quote"]),
+            total: z.number().finite(),
+            tax: z.number().finite(),
+            status: z.string().min(1),
+          }),
         }),
-      }),
-    }).parse(await this.request("/quotes/invoice", {token:reply.invoice_review, conversion}));
+      })
+      .parse(
+        await this.request("/quotes/invoice", {
+          token: reply.invoice_review,
+          conversion,
+        }),
+      );
     const receipt = data.conversion_receipt;
-    if (receipt.id !== data.id || receipt.source_id !== conversion.source_id ||
-        receipt.branch_id !== branch || receipt.kind !== conversion.kind ||
-        receipt.total !== conversion.total || receipt.tax !== conversion.tax ||
-        receipt.status === "cancelled") throw new ApiError("supplierReviewMismatch");
+    if (
+      receipt.id !== data.id ||
+      receipt.source_id !== conversion.source_id ||
+      receipt.branch_id !== branch ||
+      receipt.kind !== conversion.kind ||
+      receipt.total !== conversion.total ||
+      receipt.tax !== conversion.tax ||
+      receipt.status === "cancelled"
+    )
+      throw new ApiError("supplierReviewMismatch");
     return data;
   }
   async collectInvoice(reply: AssistTurn, branch: string) {
     const c = verifiedCollection(turn.parse(reply), branch);
     if (!c) throw new ApiError("supplierReviewMismatch", 409);
-    const result = z.object({
-      data: z.object({
-        payment_receipt: z.object({ request_id: id, invoice_id: id, branch_id: id }),
-        amount: z.number().finite(),
-        balance: z.number().finite(),
-        already: z.boolean().optional(),
-      }),
-    }).parse(await this.request("/invoices/payment", {
-      token: reply.invoice_payment_review, collection: c,
-    })).data;
+    const result = z
+      .object({
+        data: z.object({
+          payment_receipt: z.object({
+            request_id: id,
+            invoice_id: id,
+            branch_id: id,
+          }),
+          amount: z.number().finite(),
+          balance: z.number().finite(),
+          already: z.boolean().optional(),
+        }),
+      })
+      .parse(
+        await this.request("/invoices/payment", {
+          token: reply.invoice_payment_review,
+          collection: c,
+        }),
+      ).data;
     const receipt = result.payment_receipt;
     if (
       receipt.request_id !== c.request_id ||
@@ -1089,7 +1581,8 @@ export class MobileAssist {
       receipt.branch_id !== branch ||
       result.amount !== c.amount / 100 ||
       result.balance !== (c.due - c.amount) / 100
-    ) throw new ApiError("supplierReviewMismatch");
+    )
+      throw new ApiError("supplierReviewMismatch");
     return result;
   }
   async schedules(scope: OwnerScope) {
@@ -1148,20 +1641,32 @@ export class MobileAssist {
     else await this.request(path + "/" + action, body);
     return this.schedules(scope);
   }
-  async authorizeStockExport(branch: string, expected: string, report: AssistTurn | SavedMessage["payload"]) {
-    const result = report.intent === "stock_movements"
-      ? await this.request("/reports/stock-movements/verify", {
-          report_branch: branch,
-          employee_ids: report.employee_ids,
-          employee_revision: report.employee_revision,
-        })
-      : await this.request("/access?check=stock-ageing&branch=" + encodeURIComponent(branch));
-    const { data } = z.object({ data: z.object({ branch_id: z.string(), accessRevision: revision }) }).parse(result);
+  async authorizeStockExport(
+    branch: string,
+    expected: string,
+    report: AssistTurn | SavedMessage["payload"],
+  ) {
+    const result =
+      report.intent === "stock_movements"
+        ? await this.request("/reports/stock-movements/verify", {
+            report_branch: branch,
+            employee_ids: report.employee_ids,
+            employee_revision: report.employee_revision,
+          })
+        : await this.request(
+            "/access?check=stock-ageing&branch=" + encodeURIComponent(branch),
+          );
+    const { data } = z
+      .object({
+        data: z.object({ branch_id: z.string(), accessRevision: revision }),
+      })
+      .parse(result);
     if (data.branch_id !== branch || data.accessRevision !== expected)
       throw Object.assign(new Error("Access changed"), { status: 403 });
   }
   async accessRevision() {
-    return z.object({ data: z.object({ accessRevision: revision }) })
+    return z
+      .object({ data: z.object({ accessRevision: revision }) })
       .parse(await this.request("/access?check=revision")).data.accessRevision;
   }
   async access() {
@@ -1188,9 +1693,18 @@ export class MobileAssist {
     await this.request("/history/" + id.parse(chatId), undefined, "DELETE");
   }
   async reportAccess(chatId: string) {
-    const row = z.object({
-      data: z.object({ _id: id, exchanges: z.array(z.string().uuid()).max(100) }),
-    }).parse(await this.request("/history/" + id.parse(chatId) + "?view=report_access")).data;
+    const row = z
+      .object({
+        data: z.object({
+          _id: id,
+          exchanges: z.array(z.string().uuid()).max(100),
+        }),
+      })
+      .parse(
+        await this.request(
+          "/history/" + id.parse(chatId) + "?view=report_access",
+        ),
+      ).data;
     if (row._id !== chatId) throw new ApiError("invalidServer");
     return new Set(row.exchanges);
   }
@@ -1199,9 +1713,14 @@ export class MobileAssist {
       .object({ data: z.object({ _id: id, messages: z.array(savedMessage) }) })
       .parse(await this.request("/history/" + id.parse(chatId))).data;
     if (row._id !== chatId) throw new ApiError("invalidServer");
-    if (row.messages.some(({ payload }) =>
-      payload.intent === "business_health" && (!branchId || payload.scope?.branch_id !== branchId)
-    )) throw new ApiError("connectionWrongShop", 403);
+    if (
+      row.messages.some(
+        ({ payload }) =>
+          payload.intent === "business_health" &&
+          (!branchId || payload.scope?.branch_id !== branchId),
+      )
+    )
+      throw new ApiError("connectionWrongShop", 403);
     return row.messages;
   }
   async setMode(value: AssistMode) {
@@ -1233,7 +1752,7 @@ export class MobileAssist {
   }
   async previewRefund(
     receipt: string,
-    selection?: { key: string; quantity: number; condition?:"damaged" }[],
+    selection?: { key: string; quantity: number; condition?: "damaged" }[],
     count?: number,
     chooseOnly = false,
     expectedVersion?: string,
@@ -1241,7 +1760,7 @@ export class MobileAssist {
   ) {
     const quote = z.object({ data: refundQuote }).parse(
       await this.request("/receipts/" + id.parse(receipt) + "/refund-preview", {
-        client: { surface: "mobile", refund_conditions:true },
+        client: { surface: "mobile", refund_conditions: true },
         ...(chooseOnly ? { choose_only: true } : {}),
         selection,
         expected_return_count: count,
@@ -1249,7 +1768,8 @@ export class MobileAssist {
         refund_turn: turn,
       }),
     ).data;
-    if (!damageMatches(selection ?? [],quote.items)) throw new ApiError("assistUnverifiedDraft", 409);
+    if (!damageMatches(selection ?? [], quote.items))
+      throw new ApiError("assistUnverifiedDraft", 409);
     return quote;
   }
   async refundStatus(input: RefundMarker) {
@@ -1397,14 +1917,16 @@ export class MobileAssist {
         await this.request("/cash-sales/preview", {
           review_id,
           revision,
-          ...("refresh" in draft ? {} : "split_payments" in draft
-            ? { split_payments: draft.split_payments }
-            : "payment_method" in draft
-            ? { payment_method: draft.payment_method }
-            : {
-                lines_text: draft.lines_text,
-                discount_percent: draft.discount_percent,
-              }),
+          ...("refresh" in draft
+            ? {}
+            : "split_payments" in draft
+              ? { split_payments: draft.split_payments }
+              : "payment_method" in draft
+                ? { payment_method: draft.payment_method }
+                : {
+                    lines_text: draft.lines_text,
+                    discount_percent: draft.discount_percent,
+                  }),
         }),
       ).data;
     if (
@@ -1413,12 +1935,18 @@ export class MobileAssist {
     )
       throw new Error("Payment method changed. Review the current bill.");
     if ("split_payments" in draft) {
-      const { allocation, currency, currencyDigits, total } = data.receipt_summary;
-      if (!allocation || currency !== review.receipt_summary?.currency ||
-          currencyDigits !== review.receipt_summary.currencyDigits ||
-          total !== review.receipt_summary.total ||
-          Object.keys(allocation).length !== draft.split_payments.length ||
-          draft.split_payments.some(p => allocation[p.method] !== Number(p.amount)))
+      const { allocation, currency, currencyDigits, total } =
+        data.receipt_summary;
+      if (
+        !allocation ||
+        currency !== review.receipt_summary?.currency ||
+        currencyDigits !== review.receipt_summary.currencyDigits ||
+        total !== review.receipt_summary.total ||
+        Object.keys(allocation).length !== draft.split_payments.length ||
+        draft.split_payments.some(
+          (p) => allocation[p.method] !== Number(p.amount),
+        )
+      )
         throw new ApiError("assistChangedSale");
     }
     return data;
@@ -1426,7 +1954,12 @@ export class MobileAssist {
   async searchSaleItems(query: string, enquiryOnly = false) {
     return z
       .object({ data: z.object({ choices }) })
-      .parse(await this.request(enquiryOnly ? "/reports/item-options" : "/cash-sales/search", { query })).data.choices;
+      .parse(
+        await this.request(
+          enquiryOnly ? "/reports/item-options" : "/cash-sales/search",
+          { query },
+        ),
+      ).data.choices;
   }
   async reviewSupplierPayment(
     invoice: SupplierInvoice,
@@ -1524,11 +2057,18 @@ export class MobileAssist {
     return deliveryResult(pending, review, status);
   }
   async checkoutBasket(lines_text: string) {
-    const { data } = z.object({ data: z.object({
-      scope: z.object({ branch_id: id, user_id: id }),
-      receipt_summary: checkoutSummary.refine(bill =>
-        bill.pricing_version === 1 && !!bill.lines?.every(line => line.item_id && line.item_name)),
-    }) }).parse(await this.request("/checkout/preview", { lines_text }));
+    const { data } = z
+      .object({
+        data: z.object({
+          scope: z.object({ branch_id: id, user_id: id }),
+          receipt_summary: checkoutSummary.refine(
+            (bill) =>
+              bill.pricing_version === 1 &&
+              !!bill.lines?.every((line) => line.item_id && line.item_name),
+          ),
+        }),
+      })
+      .parse(await this.request("/checkout/preview", { lines_text }));
     if (!this.api.matchesOperator(data.scope.branch_id, data.scope.user_id))
       throw new Error("Checkout scope mismatch");
     return data.receipt_summary;
@@ -1562,7 +2102,7 @@ export class MobileAssist {
             : {}),
           local_pdf: localPdf,
           local_xlsx: true,
-          refund_conditions:true,
+          refund_conditions: true,
           locale,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
@@ -1580,12 +2120,25 @@ export class MobileAssist {
       }),
     ).data;
     const follow = reply.cart_item_choice ?? reply.split_amounts;
-    if (follow && (!cartReview || follow.review !== cartReview ||
-        !conversation || reply.conversation_id !== conversation ||
-        reply.cash_review || (reply.cart_item_choice && reply.split_amounts) ||
-        reply.intent !== (reply.cart_item_choice ? "cart_item_choice" : "split_payment_amounts")))
+    if (
+      follow &&
+      (!cartReview ||
+        follow.review !== cartReview ||
+        !conversation ||
+        reply.conversation_id !== conversation ||
+        reply.cash_review ||
+        (reply.cart_item_choice && reply.split_amounts) ||
+        reply.intent !==
+          (reply.cart_item_choice
+            ? "cart_item_choice"
+            : "split_payment_amounts"))
+    )
       throw new ApiError("assistChangedSale", 409);
-    if (reply.sale_review || reply.quotation_review || reply.intent === "sale_draft_action")
+    if (
+      reply.sale_review ||
+      reply.quotation_review ||
+      reply.intent === "sale_draft_action"
+    )
       this.checkedQuote(reply);
     if (reply.purchase_return_token) this.checkedSupplierReturn(reply);
     if (reply.purchase_review) this.checkedPurchase(reply);
@@ -1593,14 +2146,24 @@ export class MobileAssist {
   }
   private checkedQuote(reply: AssistTurn, recovery = false) {
     try {
-      return verifyQuotation(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+      return verifyQuotation(
+        reply,
+        (branch, user) => this.api.matchesOperator(branch, user),
+        recovery,
+      );
     } catch {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
   }
-  async recoverQuotation(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
+  async recoverQuotation(
+    reply: AssistTurn,
+  ): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
     const review = this.checkedQuote(turn.parse(reply), true);
-    return savedQuotation(await this.request("/actions/" + review.id), review.id, true);
+    return savedQuotation(
+      await this.request("/actions/" + review.id),
+      review.id,
+      true,
+    );
   }
   async printReceipt(
     receipt: NonNullable<AssistTurn["receipt_print"]>,
@@ -1648,30 +2211,63 @@ export class MobileAssist {
   }
   private checkedSupplierReturn(reply: AssistTurn, recovery = false) {
     try {
-      return verifySupplierReturn(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+      return verifySupplierReturn(
+        reply,
+        (branch, user) => this.api.matchesOperator(branch, user),
+        recovery,
+      );
     } catch {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
   }
-  async recoverSupplierReturn(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
+  async recoverSupplierReturn(
+    reply: AssistTurn,
+  ): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
     const expected = this.checkedSupplierReturn(turn.parse(reply), true);
-    return savedSupplierReturn(await this.request("/actions/" + expected.action), expected, true);
+    return savedSupplierReturn(
+      await this.request("/actions/" + expected.action),
+      expected,
+      true,
+    );
   }
-  async reviewBudget(plan: Plan, branch: string, values: string[]): Promise<AssistTurn> {
+  async reviewBudget(
+    plan: Plan,
+    branch: string,
+    values: string[],
+  ): Promise<AssistTurn> {
     const selection = [...values];
-    const response = await this.request("/actions/draft", budgetRequest(plan, branch, selection));
+    const response = await this.request(
+      "/actions/draft",
+      budgetRequest(plan, branch, selection),
+    );
     try {
-      const { data } = z.object({ data: z.object({
-        token: z.string(), id, payload: z.unknown()
-      }) }).parse(response);
-      const signed = budgetEnvelope(data.token, "purchase_order", data.id,
-        (outlet, user) => outlet === branch && this.api.matchesOperator(outlet, user), false);
+      const { data } = z
+        .object({
+          data: z.object({
+            token: z.string(),
+            id,
+            payload: z.unknown(),
+          }),
+        })
+        .parse(response);
+      const signed = budgetEnvelope(
+        data.token,
+        "purchase_order",
+        data.id,
+        (outlet, user) =>
+          outlet === branch && this.api.matchesOperator(outlet, user),
+        false,
+      );
       if (JSON.stringify(signed.payload) !== JSON.stringify(data.payload))
         throw Error("invalidServer");
       const orders = matchDraft(plan, selection, signed.payload);
-      const preview = turn.parse({ answer: orders.map(o => o.supplier_name).join(", "),
-        purchase_action_id: data.id, purchase_review: data.token,
-        purchase_groups: orders, purchase_order_count: orders.length });
+      const preview = turn.parse({
+        answer: orders.map((o) => o.supplier_name).join(", "),
+        purchase_action_id: data.id,
+        purchase_review: data.token,
+        purchase_groups: orders,
+        purchase_order_count: orders.length,
+      });
       this.checkedPurchase(preview);
       return preview;
     } catch {
@@ -1680,7 +2276,11 @@ export class MobileAssist {
   }
   private checkedPurchase(reply: AssistTurn, recovery = false) {
     try {
-      return verifyPurchase(reply, (branch, user) => this.api.matchesOperator(branch, user), recovery);
+      return verifyPurchase(
+        reply,
+        (branch, user) => this.api.matchesOperator(branch, user),
+        recovery,
+      );
     } catch {
       throw new ApiError("assistUnverifiedDraft", 409);
     }
@@ -1688,7 +2288,9 @@ export class MobileAssist {
   async cancelReview(reply: AssistTurn, checkOnly = false) {
     const checked = turn.parse(reply);
     const purchase = !!checked.purchase_review;
-    const action = purchase ? this.checkedPurchase(checked, checkOnly) : this.checkedQuote(checked, checkOnly).id;
+    const action = purchase
+      ? this.checkedPurchase(checked, checkOnly)
+      : this.checkedQuote(checked, checkOnly).id;
     const path = "/actions/" + action;
     const identity = z.object({
       id: z.literal(action),
@@ -1699,69 +2301,112 @@ export class MobileAssist {
       const token = purchase ? checked.purchase_review : checked.sale_review;
       try {
         const result = await this.request(path + "/cancel", { token });
-        z.object({data: identity.strict()}).parse(result);
+        z.object({ data: identity.strict() }).parse(result);
         return;
       } catch (error) {
-        if (error instanceof ApiError && [401,403].includes(error.status)) throw error;
+        if (error instanceof ApiError && [401, 403].includes(error.status))
+          throw error;
       }
     }
     // A lost reply is not evidence of cancellation. Require every step
     // to remain unsaved and the review to be permanently closed.
     const count = purchase ? checked.purchase_order_count! : 1;
     const result = await this.request(path);
-    z.object({data: identity.extend({
-      expected: z.literal(count),
-      remaining: z.literal(count),
-      saved: z.tuple([]),
-      resumable: z.literal(false),
-      reopenable: z.literal(false).optional(),
-    })}).parse(result);
+    z.object({
+      data: identity.extend({
+        expected: z.literal(count),
+        remaining: z.literal(count),
+        saved: z.tuple([]),
+        resumable: z.literal(false),
+        reopenable: z.literal(false).optional(),
+      }),
+    }).parse(result);
   }
-  async purchaseHistory(branch:string, before?:string, unfinished=true) {
-    const cursor=before ? "&before="+id.parse(before) : "";
-    const result=await this.request("/actions?type=purchase_order&unfinished="+(unfinished?"1":"0")+cursor);
-    const page=z.object({data:z.object({workflow_history:purchasePage})}).parse(result).data.workflow_history;
-    if(page.branch_id!==branch || page.unfinished!==unfinished)throw new ApiError("invalidServer");
+  async purchaseHistory(branch: string, before?: string, unfinished = true) {
+    const cursor = before ? "&before=" + id.parse(before) : "";
+    const result = await this.request(
+      "/actions?type=purchase_order&unfinished=" +
+        (unfinished ? "1" : "0") +
+        cursor,
+    );
+    const page = z
+      .object({ data: z.object({ workflow_history: purchasePage }) })
+      .parse(result).data.workflow_history;
+    if (page.branch_id !== branch || page.unfinished !== unfinished)
+      throw new ApiError("invalidServer");
     return page;
   }
-  async orderProgress(action:string) {
-    return readProgress(await this.request("/actions/"+id.parse(action)),action);
+  async orderProgress(action: string) {
+    return readProgress(
+      await this.request("/actions/" + id.parse(action)),
+      action,
+    );
   }
-  async prepareOrderHistory(state:SavedProgress){
-    if(!state.reviewable)throw new ApiError("assistUnverifiedDraft");
-    const response=await this.request("/actions/"+id.parse(state.id)+"/resume",{reopen:state.reopen});
-    return readReview(response,state,(branch,user)=>this.api.matchesOperator(branch,user));
+  async prepareOrderHistory(state: SavedProgress) {
+    if (!state.reviewable) throw new ApiError("assistUnverifiedDraft");
+    const response = await this.request(
+      "/actions/" + id.parse(state.id) + "/resume",
+      { reopen: state.reopen },
+    );
+    return readReview(response, state, (branch, user) =>
+      this.api.matchesOperator(branch, user),
+    );
   }
-  async saveOrderHistory(state:SavedProgress, review:FreshReview){
-    recheckReview(state,review,(branch,user)=>this.api.matchesOperator(branch,user));
-    await this.request("/actions/confirm",{token:review.token});
+  async saveOrderHistory(state: SavedProgress, review: FreshReview) {
+    recheckReview(state, review, (branch, user) =>
+      this.api.matchesOperator(branch, user),
+    );
+    await this.request("/actions/confirm", { token: review.token });
   }
   async purchaseProgress(reply: AssistTurn) {
     const action = this.checkedPurchase(turn.parse(reply), true);
     const response = await this.request("/actions/" + action);
     const count = reply.purchase_order_count!;
-    const state = z.object({ data: z.object({ status: z.string() }) }).parse(response);
+    const state = z
+      .object({ data: z.object({ status: z.string() }) })
+      .parse(response);
     if (state.data.status === "completed")
       return { complete: savedPurchase(response, action, count, true) };
     return { partial: partialPurchase(response, action, count) };
   }
   async reviewRemaining(reply: AssistTurn, progress: PurchaseProgress) {
     const action = this.checkedPurchase(turn.parse(reply), true);
-    const response = await this.request("/actions/" + action + "/resume", { reopen: false });
-    const { data } = z.object({ data: z.object({ token: z.string() }) }).parse(response);
-    checkRemaining(reply.purchase_review!, action, progress, data.token,
-      (branch, user) => this.api.matchesOperator(branch, user));
+    const response = await this.request("/actions/" + action + "/resume", {
+      reopen: false,
+    });
+    const { data } = z
+      .object({ data: z.object({ token: z.string() }) })
+      .parse(response);
+    checkRemaining(
+      reply.purchase_review!,
+      action,
+      progress,
+      data.token,
+      (branch, user) => this.api.matchesOperator(branch, user),
+    );
     return data.token;
   }
   async approveRemaining(reply: AssistTurn, progress: PurchaseProgress) {
     const action = this.checkedPurchase(turn.parse(reply), true);
-    checkRemaining(reply.purchase_review!, action, progress, progress.token!,
-      (branch, user) => this.api.matchesOperator(branch, user));
-    await this.request("/actions/confirm", {token: progress.token});
+    checkRemaining(
+      reply.purchase_review!,
+      action,
+      progress,
+      progress.token!,
+      (branch, user) => this.api.matchesOperator(branch, user),
+    );
+    await this.request("/actions/confirm", { token: progress.token });
   }
-  async recoverPurchase(reply: AssistTurn): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
+  async recoverPurchase(
+    reply: AssistTurn,
+  ): Promise<Awaited<ReturnType<MobileAssist["confirm"]>>> {
     const action = this.checkedPurchase(turn.parse(reply), true);
-    return savedPurchase(await this.request("/actions/" + action), action, reply.purchase_order_count!, true);
+    return savedPurchase(
+      await this.request("/actions/" + action),
+      action,
+      reply.purchase_order_count!,
+      true,
+    );
   }
   async cancelProposal(reply: AssistTurn) {
     const checked = turn.parse(reply);
@@ -1790,7 +2435,11 @@ export class MobileAssist {
   }
   async confirm(reply: AssistTurn, tender?: string) {
     const checked = turn.parse(reply);
-    if (checked.sale_review || checked.quotation_review || checked.intent === "sale_draft_action")
+    if (
+      checked.sale_review ||
+      checked.quotation_review ||
+      checked.intent === "sale_draft_action"
+    )
       this.checkedQuote(checked);
     if (!validCataloguePreview(checked)) throw new ApiError("invalidServer");
     let path: string;
@@ -1805,7 +2454,9 @@ export class MobileAssist {
         checked.purchase_review)
     )
       throw new ApiError("invalidServer");
-    const supplierReturn = checked.purchase_return_token ? this.checkedSupplierReturn(checked) : undefined;
+    const supplierReturn = checked.purchase_return_token
+      ? this.checkedSupplierReturn(checked)
+      : undefined;
     if (supplierReturn) {
       path = "/actions/confirm";
       body = { token: checked.purchase_return_token };
@@ -1815,7 +2466,8 @@ export class MobileAssist {
       body = { token: checked.purchase_review };
     } else if (checked.cash_review) {
       path = "/cash-sales/" + checked.cash_review + "/confirm";
-      if (checked.receipt_summary?.split_draft) throw new ApiError("assistResumePayment");
+      if (checked.receipt_summary?.split_draft)
+        throw new ApiError("assistResumePayment");
       const preview = tenderPreview(checked.receipt_summary, tender);
       if (preview?.problem) throw new Error(preview.problem);
       body = {
@@ -1832,9 +2484,15 @@ export class MobileAssist {
         const approval = mergeApproval(checked);
         if (!approval) throw new ApiError("invalidServer");
         body = approval;
-      } else if (checked.catalog_kind === "restore" || checked.catalog_kind === "archive") {
-        body = { review_id: checked.proposal, catalog_branch: checked.catalog_branch,
-          availability_review: checked.availability_review };
+      } else if (
+        checked.catalog_kind === "restore" ||
+        checked.catalog_kind === "archive"
+      ) {
+        body = {
+          review_id: checked.proposal,
+          catalog_branch: checked.catalog_branch,
+          availability_review: checked.availability_review,
+        };
       } else if (checked.review_details) body = { review_id: checked.proposal };
     } else if (checked.sale_review) {
       path = "/actions/confirm";
@@ -1877,23 +2535,39 @@ export class MobileAssist {
             .optional(),
         }),
       })
-      .parse(supplierReturn ? { data: savedSupplierReturn(response, supplierReturn) } : checked.sale_review
-        ? { data: savedQuotation(response, checked.quotation_draft_id!) }
-        : checked.purchase_review
-          ? { data: savedPurchase(response, checked.purchase_action_id!, checked.purchase_order_count!) }
-          : response).data;
+      .parse(
+        supplierReturn
+          ? { data: savedSupplierReturn(response, supplierReturn) }
+          : checked.sale_review
+            ? { data: savedQuotation(response, checked.quotation_draft_id!) }
+            : checked.purchase_review
+              ? {
+                  data: savedPurchase(
+                    response,
+                    checked.purchase_action_id!,
+                    checked.purchase_order_count!,
+                  ),
+                }
+              : response,
+      ).data;
     if (
-      (checked.catalog_kind === "restore" || checked.catalog_kind === "archive") &&
+      (checked.catalog_kind === "restore" ||
+        checked.catalog_kind === "archive") &&
       (saved.confirmed_review !== checked.proposal ||
         saved.catalog_branch !== checked.catalog_branch ||
-        saved.intent !== "catalog_saved" || !saved.answer?.trim() ||
+        saved.intent !== "catalog_saved" ||
+        !saved.answer?.trim() ||
         saved.catalog_kind !== checked.catalog_kind ||
         saved.itemId !== checked.availability_review?.itemId ||
         saved.available_for_sale !== (checked.catalog_kind === "restore"))
-    ) throw new ApiError("invalidServer");
+    )
+      throw new ApiError("invalidServer");
     if (checked.catalog_kind === "bundle" && !verifiedBundle(checked, saved))
       throw new ApiError("invalidServer");
-    if (checked.catalog_kind === "merge_items" && !verifiedMerge(checked, saved))
+    if (
+      checked.catalog_kind === "merge_items" &&
+      !verifiedMerge(checked, saved)
+    )
       throw new ApiError("invalidServer");
     if (
       checked.proposal &&
@@ -2059,8 +2733,11 @@ export class MobileAssist {
         z.object({ orders: z.unknown() }).parse(result.payload).orders,
       );
       this.checkedPurchase({
-        answer: "", purchase_action_id: result.id, purchase_review: result.token,
-        purchase_groups: orders, purchase_order_count: orders.length,
+        answer: "",
+        purchase_action_id: result.id,
+        purchase_review: result.token,
+        purchase_groups: orders,
+        purchase_order_count: orders.length,
       });
       return {
         token: result.token,
@@ -2092,13 +2769,24 @@ export class MobileAssist {
     this.checkedQuote({ ...quotation, answer: "" });
     const quote = review.payload;
     return {
-      quotation, token: result.token,
-      groups: [{
-        name: quote.customer_name,
-        lines: quotationLines(quote).map(({item, amount}) =>
-          item.qty + " × " + item.item_name + " @ " + item.unit_price + " = " + amount.toFixed(2)),
-        total: quote.total,
-      }],
+      quotation,
+      token: result.token,
+      groups: [
+        {
+          name: quote.customer_name,
+          lines: quotationLines(quote).map(
+            ({ item, amount }) =>
+              item.qty +
+              " × " +
+              item.item_name +
+              " @ " +
+              item.unit_price +
+              " = " +
+              amount.toFixed(2),
+          ),
+          total: quote.total,
+        },
+      ],
     };
   }
   async previewItemPhoto(target: string, data: string) {
@@ -2145,17 +2833,23 @@ export class MobileAssist {
     exchange: string | undefined,
     transcript?: string,
   ) {
-    return z.object({ data: z.object({ reference: z.string().regex(/^[A-Z0-9-]{1,32}$/i) }) }).parse(
-      await this.request("/support", {
-        email: email.trim(),
-        detail: detail.trim(),
-        ...(transcript === undefined ? { include_chat: false } : {
-          conversation_id: conversation,
-          exchange_id: exchange,
-          transcript,
+    return z
+      .object({
+        data: z.object({ reference: z.string().regex(/^[A-Z0-9-]{1,32}$/i) }),
+      })
+      .parse(
+        await this.request("/support", {
+          email: email.trim(),
+          detail: detail.trim(),
+          ...(transcript === undefined
+            ? { include_chat: false }
+            : {
+                conversation_id: conversation,
+                exchange_id: exchange,
+                transcript,
+              }),
         }),
-      }),
-    ).data.reference;
+      ).data.reference;
   }
   async rate(exchange: string, helpful: boolean, note = "") {
     const response = await this.request(

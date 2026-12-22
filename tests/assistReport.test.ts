@@ -19,12 +19,40 @@ import {
 } from "../src/services/assistReport";
 
 test("stock adjustments retain reason and operator limits and reject incomplete rows", () => {
-  const columns = ["Item", "Outlet time", "Reason", "Before", "After", "Change", "Item limit",
-    "Result", "Reason limit", "Changed by", "Operator limit"];
-  const row = ["Oil", "10:00", "Damage", 100, 96, -4, 23.5, "Above reason limit", 1, "Owner", 10];
+  const columns = [
+    "Item",
+    "Outlet time",
+    "Reason",
+    "Before",
+    "After",
+    "Change",
+    "Item limit",
+    "Result",
+    "Reason limit",
+    "Changed by",
+    "Operator limit",
+  ];
+  const row = [
+    "Oil",
+    "10:00",
+    "Damage",
+    100,
+    96,
+    -4,
+    23.5,
+    "Above reason limit",
+    1,
+    "Owner",
+    10,
+  ];
   const parse = (labels: string[], values: (string | number)[]) =>
-    reportFields.presentation.parse({ version: 1, title: "Stock adjustment review",
-      layout: "visitHistory", columns: labels, rows: [values] });
+    reportFields.presentation.parse({
+      version: 1,
+      title: "Stock adjustment review",
+      layout: "visitHistory",
+      columns: labels,
+      rows: [values],
+    });
   for (const width of [9, 11]) {
     const values = row.slice(0, width);
     assert.deepEqual(parse(columns.slice(0, width), values)?.rows, [values]);
@@ -153,13 +181,30 @@ test("inventory age accepts paired whole-day cutoffs and rejects mismatched band
 test("daily and hourly transaction plots accept dated sales without monthly coverage flags", () => {
   for (const timeAxis of ["day", "hour"]) {
     const v: ReportView = {
-      version: 1, title: "Sales", columns: ["Period", "Sales", "Transactions"],
-      timeAxis, chartColumn: 1, scatterColumn: 2,
-      rows: [1, 2, 4].map(i => [timeAxis === "day" ? "2026-01-0" + i : "0" + i + ":00", i * 7, i]),
+      version: 1,
+      title: "Sales",
+      columns: ["Period", "Sales", "Transactions"],
+      timeAxis,
+      chartColumn: 1,
+      scatterColumn: 2,
+      rows: [1, 2, 4].map((i) => [
+        timeAxis === "day" ? "2026-01-0" + i : "0" + i + ":00",
+        i * 7,
+        i,
+      ]),
     };
-    assert.deepEqual(reportScatter(v)?.points.map(p => p.x), [0.25, 0.5, 1]);
-    assert.equal(reportScatter({...v,rows:v.rows.map(row=>[...row,"Partial"])}),null);
-    assert.equal(reportScatter({...v,rows:v.rows.map(row=>[row[0]!,row[1]!,1])}),null);
+    assert.deepEqual(
+      reportScatter(v)?.points.map((p) => p.x),
+      [0.25, 0.5, 1],
+    );
+    assert.equal(
+      reportScatter({ ...v, rows: v.rows.map((row) => [...row, "Partial"]) }),
+      null,
+    );
+    assert.equal(
+      reportScatter({ ...v, rows: v.rows.map((row) => [row[0]!, row[1]!, 1]) }),
+      null,
+    );
   }
 });
 
@@ -202,16 +247,29 @@ test("bill and sales comparison retains coincident periods and exact source rows
 test("monthly and weekly lines never join a partial period to a complete one", () => {
   for (const timeAxis of ["month", "week"] as const) {
     const v: ReportView = {
-      version: 1, title: "Sales", columns: ["Period starting", "Sales", "Bills", "Period"],
-      chartColumn: 1, timeAxis,
+      version: 1,
+      title: "Sales",
+      columns: ["Period starting", "Sales", "Bills", "Period"],
+      chartColumn: 1,
+      timeAxis,
       rows: ["Partial", "Full", "Full", "Partial"].map((status, i) => [
-        timeAxis === "month" ? "2026-0" + (i + 1) : "2026-01-" + String(5 + i * 7).padStart(2, "0"),
-        [900, 0, 55, 300][i]!, i === 1 ? 0 : 1, status,
+        timeAxis === "month"
+          ? "2026-0" + (i + 1)
+          : "2026-01-" + String(5 + i * 7).padStart(2, "0"),
+        [900, 0, 55, 300][i]!,
+        i === 1 ? 0 : 1,
+        status,
       ]),
     };
     const timeline = reportTimeline(v)!;
-    assert.deepEqual(timeline.points.map(p => p.connected), [false, false, true, false]);
-    assert.deepEqual(timeline.points.map(p => p.value), [900, 0, 55, 300]);
+    assert.deepEqual(
+      timeline.points.map((p) => p.connected),
+      [false, false, true, false],
+    );
+    assert.deepEqual(
+      timeline.points.map((p) => p.value),
+      [900, 0, 55, 300],
+    );
     assert.equal(timeline.inspect(0), 0);
     assert.equal(timeline.inspect(1), 3);
   }
@@ -686,17 +744,32 @@ test("unsupported or malformed report leaves prose available", () => {
 });
 test("monetary columns preserve product revenue and cost without rounding counts or percentages", () => {
   const data = {
-    version: 1, title: "Product gross margin", currencyDigits: 3,
+    version: 1,
+    title: "Product gross margin",
+    currencyDigits: 3,
     columns: ["Product", "Units", "Revenue", "Cost", "Margin"],
-    rows: [["Tea", 2, 20, 19.8, 1]], chartColumn: 4, percentageColumn: 4, currencyColumns: [2, 3],
+    rows: [["Tea", 2, 20, 19.8, 1]],
+    chartColumn: 4,
+    percentageColumn: 4,
+    currencyColumns: [2, 3],
   };
   const report = reportFields.presentation.parse(data)!;
-  assert.deepEqual(report.rows[0]!.map((cell, i) => reportValue(report, i, cell, "?")),
-    ["Tea", "2", "20.000", "19.800", "1%"]);
+  assert.deepEqual(
+    report.rows[0]!.map((cell, i) => reportValue(report, i, cell, "?")),
+    ["Tea", "2", "20.000", "19.800", "1%"],
+  );
   assert.deepEqual(matchingRows(report, "19.800", "?"), data.rows);
-  for (const change of [{ currencyColumn: 2 }, { currencyDigits: undefined },
-    ...[[], [0], [1.5], [2, 2], [2, 4], [5]].map(currencyColumns => ({ currencyColumns }))]) {
-    assert.equal(reportFields.presentation.parse({ ...data, ...change }), undefined);
+  for (const change of [
+    { currencyColumn: 2 },
+    { currencyDigits: undefined },
+    ...[[], [0], [1.5], [2, 2], [2, 4], [5]].map((currencyColumns) => ({
+      currencyColumns,
+    })),
+  ]) {
+    assert.equal(
+      reportFields.presentation.parse({ ...data, ...change }),
+      undefined,
+    );
   }
 });
 

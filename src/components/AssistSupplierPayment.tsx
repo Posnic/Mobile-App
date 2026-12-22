@@ -208,7 +208,8 @@ export function AssistSupplierPayment({
           {outcome?.verified === false ? null : (
             <>
               {pair("supplierPrevious", money(summary.previous))}
-              {summary.credit && pair("supplierReturnCredit", money(summary.credit))}
+              {summary.credit &&
+                pair("supplierReturnCredit", money(summary.credit))}
               {pair("paid", money(summary.paid))}
               <View
                 style={{

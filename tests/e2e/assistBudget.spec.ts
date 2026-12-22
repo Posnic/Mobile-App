@@ -22,8 +22,10 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
   expect(new URL(url).hostname).toBe("127.0.0.1");
   const cancel = process.env.ASSIST_BUDGET_RECOVERY?.startsWith("cancel");
   const checkOnly = process.env.ASSIST_BUDGET_RECOVERY === "cancel-refresh";
-  const retryCancel = checkOnly || process.env.ASSIST_BUDGET_RECOVERY === "cancel-retry";
-  const lostCancel = retryCancel || process.env.ASSIST_BUDGET_RECOVERY === "cancel-lost";
+  const retryCancel =
+    checkOnly || process.env.ASSIST_BUDGET_RECOVERY === "cancel-retry";
+  const lostCancel =
+    retryCancel || process.env.ASSIST_BUDGET_RECOVERY === "cancel-lost";
   const lost = process.env.ASSIST_BUDGET_RECOVERY === "lost";
   const restart = process.env.ASSIST_BUDGET_RECOVERY === "restart";
   const partial = restart || process.env.ASSIST_BUDGET_RECOVERY === "partial";
@@ -67,7 +69,12 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       requests.push(path.pathname + " " + response.status());
       if (stale && progress && !afterApproval)
         snapshot = (await response.json()).data;
-      if (lostCancel && path.pathname.endsWith("/cancel") && ++writes === 1 && response.ok()) {
+      if (
+        lostCancel &&
+        path.pathname.endsWith("/cancel") &&
+        ++writes === 1 &&
+        response.ok()
+      ) {
         requests.push("Simulated loss after cancellation");
         return route.fulfill({ status: 504, json: {} });
       }
@@ -129,7 +136,8 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     };
     const quotation = process.env.ASSIST_MOBILE_QUOTE === "1";
     let output = page.getByTestId("assist-latest-turn");
-    let approve = quotation ? output.getByRole("button", { name: "Save", exact: true })
+    let approve = quotation
+      ? output.getByRole("button", { name: "Save", exact: true })
       : page.getByTestId("assist-purchase-save");
     if (quotation) {
       await expect(page.getByTestId("quotation-review")).toContainText("90.00");
@@ -137,10 +145,12 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
       await approve.scrollIntoViewIfNeeded();
     } else {
       const fit = page.getByTestId("assist-budget-fit");
-      const field = (index: number) => page.getByTestId("assist-budget-" + index);
+      const field = (index: number) =>
+        page.getByTestId("assist-budget-" + index);
       const packed = process.env.ASSIST_MOBILE_PACKS === "1";
       await expect(field(0)).toHaveValue(packed ? "6" : "5");
-      for (const [i, n] of ["0", "4", packed ? "6" : "5"].entries()) await field(i).fill(n);
+      for (const [i, n] of ["0", "4", packed ? "6" : "5"].entries())
+        await field(i).fill(n);
       const review = page.getByTestId("assist-budget-review");
       await expect(review).toBeDisabled();
       if (packed) {
@@ -170,10 +180,15 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
           expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(box!.width).toBeGreaterThanOrEqual(44);
           expect(box!.x).toBeGreaterThanOrEqual(editor.x + 10);
-          expect(box!.x + box!.width).toBeLessThanOrEqual(editor.x + editor.width - 10);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(
+            editor.x + editor.width - 10,
+          );
           boxes.push(box);
         }
-        writeFileSync(file("geometry.json"), JSON.stringify({ width, editor, boxes }));
+        writeFileSync(
+          file("geometry.json"),
+          JSON.stringify({ width, editor, boxes }),
+        );
       }
       await fit.scrollIntoViewIfNeeded();
       await screen("over");
@@ -198,17 +213,25 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
     writeFileSync(file("preview"), "1");
     await expect.poll(() => existsSync(file("checked"))).toBeTruthy();
     if (cancel) {
-      const cancelButton = output.getByRole("button", { name: "Cancel", exact: true });
+      const cancelButton = output.getByRole("button", {
+        name: "Cancel",
+        exact: true,
+      });
       await expect(cancelButton).toBeEnabled();
       await cancelButton.scrollIntoViewIfNeeded();
-      expect((await cancelButton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await cancelButton.boundingBox())!.height).toBeGreaterThanOrEqual(
+        44,
+      );
       await screen("decision");
       await cancelButton.click();
       if (retryCancel) {
         const retry = output.getByRole("button", { name: /Retry.*Cancel/i });
         await expect(retry).toBeEnabled();
         await expect(approve).toHaveCount(0);
-        const refresh = output.getByRole("button", { name: "Refresh", exact: true });
+        const refresh = output.getByRole("button", {
+          name: "Refresh",
+          exact: true,
+        });
         await expect(refresh).toBeEnabled();
         await retry.scrollIntoViewIfNeeded();
         await screen("interrupted");
@@ -218,13 +241,26 @@ test("Mobile budget edits and approved orders through the isolated POS API", asy
           expect(writes).toBe(1);
         }
       }
-      await expect(output.getByText("Cancelled", {exact:true})).toBeVisible();
+      await expect(
+        output.getByText("Cancelled", { exact: true }),
+      ).toBeVisible();
       await expect(approve).toHaveCount(0);
       await expect(cancelButton).toHaveCount(0);
-      await expect(output).not.toContainText(/saved|review purchase order|review quotation/i);
-      await output.getByText("Cancelled", {exact:true}).scrollIntoViewIfNeeded();
+      await expect(output).not.toContainText(
+        /saved|review purchase order|review quotation/i,
+      );
+      await output
+        .getByText("Cancelled", { exact: true })
+        .scrollIntoViewIfNeeded();
       await screen("cancelled");
-      writeFileSync(file("result.json"), JSON.stringify({ question, requests, result: await output.innerText() }, null, 2));
+      writeFileSync(
+        file("result.json"),
+        JSON.stringify(
+          { question, requests, result: await output.innerText() },
+          null,
+          2,
+        ),
+      );
       writeFileSync(file("finish"), "1");
       return;
     }

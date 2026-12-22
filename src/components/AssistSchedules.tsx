@@ -120,8 +120,12 @@ function controls({ p, busy, t, locale }: Props) {
         {d.decline_percent !== undefined && (
           <Text style={caption}>≥ {d.decline_percent}%</Text>
         )}
-        {d.exceptions_only && <Text style={caption}>{t("scheduleExceptions")}</Text>}
-        {d.stock_alert && <Text style={caption}>{t("scheduleStockChanges")}</Text>}
+        {d.exceptions_only && (
+          <Text style={caption}>{t("scheduleExceptions")}</Text>
+        )}
+        {d.stock_alert && (
+          <Text style={caption}>{t("scheduleStockChanges")}</Text>
+        )}
         {d.expiry_days !== undefined && (
           <Text style={caption}>
             {t("scheduleDays")} · {d.expiry_days}

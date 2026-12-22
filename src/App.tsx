@@ -3864,7 +3864,8 @@ function Till() {
         behavior={
           Platform.OS === "ios"
             ? "padding"
-            : Platform.OS === "android" && (screen === "aiAssist" || screen === "aiAssistSettings")
+            : Platform.OS === "android" &&
+                (screen === "aiAssist" || screen === "aiAssistSettings")
               ? "height"
               : undefined
         }

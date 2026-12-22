@@ -20,20 +20,29 @@ const shop: Shop = {
 const sale = { id: "sale-1", shopId: shop.id, branchId: shop.branchId } as Sale;
 test("Assist binds every token to the paired device identity only on Assist routes", async () => {
   const seen: Headers[] = [];
-  const api = new PosnicApi(remote, async (_, init) => {
-    seen.push(new Headers(init?.headers));
-    return seen.length === 2
-      ? Response.json({ code: "ASSIST_PAIRING_CHANGED" }, { status: 403 })
-      : Response.json({ data: {} });
-  }, 15000, shop);
+  const api = new PosnicApi(
+    remote,
+    async (_, init) => {
+      seen.push(new Headers(init?.headers));
+      return seen.length === 2
+        ? Response.json({ code: "ASSIST_PAIRING_CHANGED" }, { status: 403 })
+        : Response.json({ data: {} });
+    },
+    15000,
+    shop,
+  );
   await api.request("/ask-posnic/access", undefined, "first");
   await assert.rejects(
     api.request("/ask-posnic/cash-sales/123/confirm", {}, "second"),
-    (err: ApiError) => err.message === "connectionWrongShop" && err.status === 403,
+    (err: ApiError) =>
+      err.message === "connectionWrongShop" && err.status === 403,
   );
   await api.request("/mobile/v1/bootstrap", undefined, "second");
   const expected = [shop.id, shop.branchId, shop.staffId].join(".");
-  assert.deepEqual(seen.map(h => h.get("X-Posnic-Assist-Scope")), [expected, expected, null]);
+  assert.deepEqual(
+    seen.map((h) => h.get("X-Posnic-Assist-Scope")),
+    [expected, expected, null],
+  );
   assert.equal(seen[1]?.get("Authorization"), "Bearer second");
 });
 

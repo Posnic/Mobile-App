@@ -65,37 +65,44 @@ test("failed write, short file and same-length corruption remove only the newly 
 });
 
 for (const outcome of ["resume", "foreground", "changed", "offline", "stop"]) {
-  test("folder picker checks access before CSV creation · " + outcome, async () => {
-    const f = target();
-    const states: string[] = [];
-    const watch = watchAssistAccess("same", async () => {
-      if (outcome === "offline") throw { status: 503 };
-      return outcome === "changed" ? "different" : "same";
-    }, state => states.push(state));
-    const guard = watch.beginExport();
-    assert.ok(guard);
-    assert.equal(watch.beginExport(), undefined);
-    watch.suspend();
-    if (outcome === "foreground") await watch.resume();
-    const pending = saveReport("csv", f.pick, guard.authorize);
-    await Promise.resolve();
-    assert.deepEqual(f.log, []);
-    if (outcome === "stop") watch.stop();
-    else if (outcome !== "foreground") await watch.resume();
-    const saved = await pending;
-    const success = outcome === "resume" || outcome === "foreground";
-    assert.equal(!!saved, success);
-    assert.deepEqual(f.log, success ? ["create", "write", "read"] : []);
-    assert.equal(await guard.authorize(), false);
-    guard.release();
-    assert.equal(watch.picking(), false);
-    if (success) {
-      const next = watch.beginExport();
-      assert.ok(next);
+  test(
+    "folder picker checks access before CSV creation · " + outcome,
+    async () => {
+      const f = target();
+      const states: string[] = [];
+      const watch = watchAssistAccess(
+        "same",
+        async () => {
+          if (outcome === "offline") throw { status: 503 };
+          return outcome === "changed" ? "different" : "same";
+        },
+        (state) => states.push(state),
+      );
+      const guard = watch.beginExport();
+      assert.ok(guard);
+      assert.equal(watch.beginExport(), undefined);
+      watch.suspend();
+      if (outcome === "foreground") await watch.resume();
+      const pending = saveReport("csv", f.pick, guard.authorize);
+      await Promise.resolve();
+      assert.deepEqual(f.log, []);
+      if (outcome === "stop") watch.stop();
+      else if (outcome !== "foreground") await watch.resume();
+      const saved = await pending;
+      const success = outcome === "resume" || outcome === "foreground";
+      assert.equal(!!saved, success);
+      assert.deepEqual(f.log, success ? ["create", "write", "read"] : []);
+      assert.equal(await guard.authorize(), false);
       guard.release();
-      assert.equal(watch.picking(), true);
-      next.release();
-    }
-    watch.stop();
-  });
+      assert.equal(watch.picking(), false);
+      if (success) {
+        const next = watch.beginExport();
+        assert.ok(next);
+        guard.release();
+        assert.equal(watch.picking(), true);
+        next.release();
+      }
+      watch.stop();
+    },
+  );
 }
