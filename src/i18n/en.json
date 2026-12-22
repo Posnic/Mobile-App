@@ -43,6 +43,7 @@
   "addOne": "Add one",
   "cash": "Cash",
   "upi": "UPI",
+  "split": "Cash + UPI",
   "hold": "Hold sale",
   "customer": "Customer",
   "addCustomer": "Add customer",

@@ -431,7 +431,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?q=" +
+        "/mobile/v1/receipts?split=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -553,6 +553,7 @@ export const bootstrap = z.object({
       itemWrite: z.boolean(),
       priceOverride: z.boolean(),
       manualUpi: z.boolean(),
+      splitUpi: z.boolean().optional(),
       voidLine: z.boolean().default(false),
       receiptPrint: z.boolean().default(false),
     }),
@@ -605,7 +606,9 @@ const receiptPage = z.object({
         tax: minor,
         currency: z.string(),
         customer: z.string(),
-        method: z.enum(["cash", "card", "upi"]),
+        method: z.enum(["cash", "card", "upi", "split"]),
+        cashAmount: minor.optional(),
+        upiAmount: minor.optional(),
         lines: z
           .array(
             z.object({
