@@ -486,12 +486,14 @@ function PurchasePlanEditor({
   );
 }
 
-const peopleReports = new Set([
+const checkedReports = new Set([
   "employee_sales",
   "employee_performance",
   "employee_ranking",
   "customer_ranking",
   "customer_breakdown",
+  "business_health",
+  "business_review",
 ]);
 
 type Entry = {
@@ -2950,15 +2952,15 @@ export function AssistChat({
   };
   // Recheck visible reports before rendering the follow-up. Replace the
   // entire reply so report controls and feedback disappear with the figures.
-  const refreshPeopleReports = async () => {
+  const refreshOpenReports = async () => {
     const live = new Set(
-      entries.filter((row) => peopleReports.has(row.reply.intent ?? "")),
+      entries.filter((row) => checkedReports.has(row.reply.intent ?? "")),
     );
     const restored = new Set(
       saved.filter(
         (row) =>
           row.role === "assistant" &&
-          peopleReports.has(row.payload.intent ?? ""),
+          checkedReports.has(row.payload.intent ?? ""),
       ),
     );
     if (!live.size && !restored.size) return;
@@ -3147,7 +3149,7 @@ export function AssistChat({
             entry.selection?.check,
             entry.selection?.movementItemId,
           )
-          .finally(refreshPeopleReports);
+          .finally(refreshOpenReports);
         const basket =
           reply.intent === "sale_checkout_action" &&
           reply.action &&

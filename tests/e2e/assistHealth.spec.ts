@@ -12,6 +12,7 @@ for (const width of [320, 390, 768, 1024]) {
       const proof = JSON.parse(readFileSync(join(dir!, "health.json"), "utf8"));
       let response = proof.report;
       let code = 200;
+      let canRead = true;
       const requests: number[] = [];
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -52,6 +53,16 @@ for (const width of [320, 390, 768, 1024]) {
               state: "active",
               mode: "ask",
               restaurant: false,
+            },
+          };
+        else if (
+          path.endsWith("/history/" + proof.report.conversation_id) &&
+          new URL(req.url()).search === "?view=report_access"
+        )
+          data = {
+            data: {
+              _id: proof.report.conversation_id,
+              exchanges: canRead ? [proof.report.exchange_id] : [],
             },
           };
         else if (path.endsWith("/reports/business-health")) {
@@ -211,6 +222,26 @@ for (const width of [320, 390, 768, 1024]) {
       await page.screenshot({
         path: join(dir!, "health-" + width + "-currency.png"),
       });
+      canRead = false;
+      response = {
+        intent: "help",
+        answer: "Open Sales to record a cash sale.",
+        conversation_id: proof.report.conversation_id,
+      };
+      await ask("How do I record a cash sale?");
+      await expect(page.getByText(response.answer)).toBeVisible();
+      await expect(page.getByTestId("assist-report")).toHaveCount(0);
+      await expect(page.getByTestId("report-export")).toHaveCount(0);
+      await expect(
+        page
+          .getByText("Generate a complete business health report last month", {
+            exact: true,
+          })
+          .first(),
+      ).toBeAttached();
+      await page.screenshot({
+        path: join(dir!, "health-" + width + "-access.png"),
+      });
       response = {
         ...proof.report,
         scope: { ...proof.report.scope, branch_id: "another-outlet" },
@@ -221,7 +252,7 @@ for (const width of [320, 390, 768, 1024]) {
         page.getByText(/This connection belongs to another shop/),
       ).toBeVisible();
       await expect(page.getByText("Wrong outlet response")).toHaveCount(0);
-      await expect(page.getByTestId("assist-report")).toHaveCount(3);
+      await expect(page.getByTestId("assist-report")).toHaveCount(0);
       expect(requests).toEqual([200, 409, 403]);
       expect(downloads).toEqual(["posnic-report.csv"]);
       expect(errors).toEqual([]);
@@ -236,6 +267,7 @@ for (const width of [320, 390, 768, 1024]) {
           incompleteExportHidden: true,
           wrongOutletHidden: true,
           mixedInventoryHidden: true,
+          revokedReportsHidden: true,
         }),
       );
     },
