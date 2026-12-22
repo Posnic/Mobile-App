@@ -1,0 +1,60 @@
+name: Appetize simulator QA
+on:
+  push:
+    branches: [codex/appetize-51]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            runner: macos-26-intel
+          - platform: android
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: npx expo prebuild --platform ${{ matrix.platform }} --no-install
+      - run: mkdir bundle
+      - if: matrix.platform == 'ios'
+        run: |
+          (cd ios && pod install)
+          xcodebuild -workspace ios/PosnicPOS.xcworkspace -scheme PosnicPOS -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Derived" \
+            ONLY_ACTIVE_ARCH=NO build -quiet
+          app="$RUNNER_TEMP/Derived/Build/Products/Release-iphonesimulator/PosnicPOS.app"
+          test -s "$app/main.jsbundle"
+          codesign --verify --deep "$app"
+          codesign -d --entitlements :- "$app" || true
+          lipo -archs "$app/PosnicPOS"
+          ditto -c -k --keepParent "$app" bundle/posnic-ios-sim.zip
+      - if: matrix.platform == 'android'
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2
+          cp app/build/outputs/apk/release/app-release.apk ../bundle/posnic-android-sim.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: posnic-sim-${{ matrix.platform }}
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 3
+
