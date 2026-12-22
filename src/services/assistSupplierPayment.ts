@@ -8,6 +8,7 @@ export type SupplierInvoice = {
   supplier: string;
   currency: string;
   previous: string;
+  credit: string;
   due: string;
   digits: number;
   initial: string;
@@ -16,7 +17,7 @@ export type SupplierInvoice = {
 const tag = /^[a-f0-9]{24}$/i;
 const signed = /^[a-f0-9]{64}$/i;
 function minor(value: unknown, digits: number) {
-  if (typeof value !== "string" || !/^\d{1,14}(?:\.\d{1,2})?$/.test(value))
+  if (typeof value !== "string" || !/^\d{1,16}(?:\.\d{1,4})?$/.test(value))
     return NaN;
   const [whole, fraction = ""] = value.split(".");
   const n = Number(whole + fraction.padEnd(digits, "0"));
@@ -53,15 +54,16 @@ export function supplierInvoice(
     typeof currency !== "string" ||
     !currency.trim() ||
     typeof previous !== "string" ||
+    typeof credit !== "string" ||
     typeof due !== "string"
   )
     return;
   const digits = previous.split(".")[1]?.length ?? 0;
   if (
-    digits > 2 ||
-    minor(credit, digits) !== 0 ||
+    digits > 4 ||
     !(minor(due, digits) > 0) ||
-    minor(total, digits) !== minor(previous, digits) + minor(due, digits)
+    minor(total, digits) !==
+      minor(previous, digits) + minor(credit, digits) + minor(due, digits)
   )
     return;
   const targeted = v.openPayment && v.rows.length === 1 && selectedId === id;
@@ -72,6 +74,7 @@ export function supplierInvoice(
     supplier,
     currency,
     previous,
+    credit,
     due,
     digits,
     initial: targeted ? (v.amount ?? "") : "",
@@ -90,6 +93,7 @@ export function paymentInput(
     !ref ||
     ref.length > 120 ||
     /[\x00-\x1f]/.test(ref) ||
+    /^\d{14}/.test(value) ||
     !(change > 0) ||
     change > minor(invoice.due, invoice.digits)
   )
@@ -112,7 +116,7 @@ const review = z.object({
   due: z.string(),
   token: z.string().min(1),
 });
-export type SupplierReview = z.infer<typeof review>;
+export type SupplierReview = z.infer<typeof review> & { credit?: string };
 export type SupplierOutcome = {
   verified: boolean;
   summary: Omit<SupplierReview, "token">;
@@ -122,7 +126,7 @@ export function supplierPreview(
   amount: string,
   reference: string,
   response: unknown,
-) {
+): SupplierReview {
   const r = z
     .object({ type: z.literal("success"), data: review })
     .parse(response).data;
@@ -141,7 +145,7 @@ export function supplierPreview(
     minor(r.due, digits) !== minor(invoice.due, digits) - change
   )
     throw Error("supplierReviewMismatch");
-  return r;
+  return Number(invoice.credit) > 0 ? { ...r, credit: invoice.credit } : r;
 }
 export function verifiedSupplierPayment(
   r: SupplierReview,

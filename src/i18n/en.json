@@ -567,6 +567,7 @@
   "assistChart": "Chart",
   "supplierRecord": "Record payment",
   "supplierDue": "Balance due",
+  "supplierReturnCredit": "Return credit",
   "supplierPrevious": "Previously paid",
   "supplierNotice": "Record only money already paid. No funds will be transferred.",
   "supplierRecorded": "Payment recorded.",

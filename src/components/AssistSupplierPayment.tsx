@@ -208,6 +208,7 @@ export function AssistSupplierPayment({
           {outcome?.verified === false ? null : (
             <>
               {pair("supplierPrevious", money(summary.previous))}
+              {summary.credit && pair("supplierReturnCredit", money(summary.credit))}
               {pair("paid", money(summary.paid))}
               <View
                 style={{
@@ -264,6 +265,8 @@ export function AssistSupplierPayment({
         </>
       ) : selected ? (
         <>
+          {Number(selected.credit) > 0 &&
+            pair("supplierReturnCredit", money(selected.credit))}
           {pair("supplierDue", money(selected.due), true)}
           <Text style={{ color: p.muted, lineHeight: 20 }}>
             {t("supplierNotice")}

@@ -107,3 +107,31 @@ test("Recovery requires explicit verification and exact persisted values", () =>
   assert.equal(check({ ...ok, verified: true, due: 104.51 }), false);
   assert.equal(verifiedSupplierPayment(data, null), false);
 });
+
+for (const [currency, digits] of [["JPY", 0], ["INR", 2], ["KWD", 3], ["CLF", 4]] as const) {
+  test("Supplier payment reconciles return credit in " + currency, () => {
+    const scale = 10 ** digits;
+    const text = (units: number) => (units / scale).toFixed(digits);
+    const row = ["GR-120", "Garden Tea", currency, text(100 * scale),
+      text(20 * scale), text(10 * scale), text(70 * scale), "Unscheduled"];
+    const selected = supplierInvoice({ ...report, rows: [row] }, 0, signature);
+    assert.ok(selected);
+    const amount = text(2 * scale + 1);
+    const paid = text(22 * scale + 1);
+    const due = text(68 * scale - 1);
+    assert.equal(paymentInput(selected, amount, "REF")?.amount, amount);
+    assert.equal(paymentInput(selected, amount + (digits ? "1" : ".1"), "REF"), undefined);
+    const response = { ...data, currency, previous: row[4], amount, paid, due };
+    const preview = supplierPreview(selected, amount, "REF", { type: "success", data: response });
+    assert.equal(preview.credit, row[5]);
+    assert.equal(verifiedSupplierPayment(preview, {
+      type: "success", data: { verified: true, paid: Number(paid), due: Number(due) },
+    }, true), true);
+    assert.throws(() => supplierPreview(selected, amount, "REF", {
+      type: "success", data: { ...response, due: text(78 * scale - 1) },
+    }));
+    const wrong = row.slice();
+    wrong[5] = text(10 * scale + 1);
+    assert.equal(supplierInvoice({ ...report, rows: [wrong] }, 0, signature), undefined);
+  });
+}
