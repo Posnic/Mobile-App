@@ -543,6 +543,7 @@ function Till() {
     };
   }, [repo, code, screen, locked, state?.items]);
   const go = (next: Screen) => {
+    if (next === "cart" && screen !== next) Keyboard.dismiss();
     setCustomerResults(null);
     setConfirmReprint(false);
     if (scanWriting.current) return;
@@ -1238,7 +1239,7 @@ function Till() {
       placeholder?: string;
     } = {},
   ) => (
-    <View style={styles.field}>
+    <View key={options.testID} style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         testID={options.testID}
