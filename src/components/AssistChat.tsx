@@ -2002,6 +2002,15 @@ export function AssistChat({
     const retry = state === "uncertain";
     const done = state === "saved";
     const closed = done || state === "cancelled" || state === "rejected";
+    // Once a new turn removes the payment controls, the proposed balance
+    // must not look like a receipt. Keep saved outcomes and retry controls.
+    if (!latest && !closed && !retry) {
+      return (
+        <Text testID="previous-invoice-payment" selectable style={{ color: p.muted }}>
+          {c.number} · {wording("inventoryReview")} · {wording("inventoryInactive")}
+        </Text>
+      );
+    }
     const record = () => void run(async () => {
       if (locked || !branchId || closed || (!latest && !retry)) return;
       try {
