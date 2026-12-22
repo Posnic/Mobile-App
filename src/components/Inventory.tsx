@@ -429,6 +429,7 @@ export function Inventory({
     const operation = draft.operation
       ? await api.status(draft.operation.operationId)
       : await api.prepare(draft);
+    setOffline(false);
     const saved = { ...value, state: "submitted" as const, operation };
     await save(saved);
     setView("review");
@@ -437,7 +438,18 @@ export function Inventory({
     if (!draft?.operation) return;
     if (draft.mode === "count" && (await repo.load()).outbox.length)
       throw Error("signOutPending");
-    const operation = await api.confirm(draft.operation.operationId);
+    let operation: InventoryOperation;
+    try {
+      operation = await api.confirm(draft.operation.operationId);
+    } catch (error) {
+      setMessage(
+        t(error instanceof Error ? error.message : "unknownError") +
+          " " +
+          t("inventoryUncertain"),
+      );
+      return;
+    }
+    setOffline(false);
     await save({ ...draft, operation });
     setMessage(
       t(
@@ -1391,9 +1403,9 @@ export function Inventory({
             </>
           ) : (
             <>
-              {!["complete", "cancelled"].includes(
-                draft.operation?.state || "",
-              ) && <Text style={s.muted}>{t("inventoryUncertain")}</Text>}
+              {draft.state === "sending" && !busy && (
+                <Text style={s.muted}>{t("inventoryUncertain")}</Text>
+              )}
               {button(t("refresh"), submit)}
               {draft.state === "sending" &&
                 !draft.operation &&
@@ -1439,9 +1451,9 @@ export function Inventory({
               )}
             </>
           )}
-          {!["complete", "cancelled"].includes(
-            draft.operation?.state || "",
-          ) && <Text style={s.muted}>{t("inventoryOnlineConfirm")}</Text>}
+          {offline && draft.state === "draft" && (
+            <Text style={s.muted}>{t("inventoryOnlineConfirm")}</Text>
+          )}
         </>
       )}
       {view === "history" && (

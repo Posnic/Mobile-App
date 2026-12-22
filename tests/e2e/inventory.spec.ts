@@ -104,6 +104,8 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
           };
         else if (url.endsWith("/" + "c".repeat(64))) json = prepared;
         else if (url.endsWith("/confirm")) {
+          if (completedElsewhere && mode === "Count stock")
+            return route.abort();
           writes++;
           json = { ...prepared, state: "complete", applied: [product.id] };
         } else if (url.endsWith("inventory/operations")) {
@@ -170,8 +172,16 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
         }),
       ).toBeVisible();
       expect(writes).toBe(0);
+      await expect(page.getByText(/Reconnect to your shop/)).toHaveCount(0);
+      await expect(page.getByText(/Check the server status/)).toHaveCount(0);
       expect(prepared.lines[0].quantity).toBe(2000);
       if (completedElsewhere) {
+        if (mode === "Count stock") {
+          await page
+            .getByRole("button", { name: "Confirm stock changes", exact: true })
+            .click();
+          await expect(page.getByText(/Check the server status/)).toBeVisible();
+        }
         prepared = { ...prepared, state: "complete", applied: [product.id] };
         await page.getByRole("button", { name: "Back", exact: true }).click();
         await expect(
