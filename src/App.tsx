@@ -282,6 +282,10 @@ function Till() {
     [note, setNote] = useState(""),
     [cash, setCash] = useState(""),
     [code, setCode] = useState("");
+  const [holdDraft, setHoldDraft] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
   const [name, setName] = useState(""),
     [phone, setPhone] = useState(""),
     [itemPrice, setItemPrice] = useState(""),
@@ -2273,6 +2277,13 @@ function Till() {
             )}
             {screen === "sell" ? (
               <>
+                {!catalogueSearchActive &&
+                  !!state.held.length &&
+                  menu(
+                    "pause-circle",
+                    t("held") + " · " + state.held.length,
+                    "held",
+                  )}
                 <View style={styles.searchRow}>
                   <TextInput
                     accessibilityLabel={t("search")}
@@ -2657,11 +2668,29 @@ function Till() {
               !state.cart.lines.length || sum.total <= 0,
               "take-payment",
             )}
+            {!!state.cart.lines.length &&
+              field(
+                t("held") + " · " + t("name") + " (" + t("optional") + ")",
+                holdDraft?.id === state.cart.id
+                  ? holdDraft.label
+                  : (state.cart.holdLabel ?? ""),
+                (label) =>
+                  setHoldDraft({
+                    id: state.cart.id,
+                    label: label.slice(0, 40),
+                  }),
+                { testID: "hold-label" },
+              )}
             {button(
               t("hold"),
               () =>
                 void run(async () => {
-                  await repo.hold();
+                  await repo.hold(
+                    holdDraft?.id === state.cart.id
+                      ? holdDraft.label
+                      : undefined,
+                  );
+                  setHoldDraft(null);
                   go("held");
                 }),
               false,
@@ -3138,7 +3167,9 @@ function Till() {
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.body}>
-                    {cart.customer?.name || t("heldAt")}
+                    {[cart.holdLabel, cart.customer?.name]
+                      .filter(Boolean)
+                      .join(" · ") || t("heldAt")}
                   </Text>
                   <Text numberOfLines={2} style={styles.small}>
                     {cart.lines
@@ -3382,7 +3413,7 @@ function Till() {
                         line.quantity +
                         (line.unit ? " " + line.unit : ""),
                       formatMoney(
-                        line.price * line.quantity,
+                        line.amount ?? Math.round(line.price * line.quantity),
                         serverReceipt.currency,
                         locale,
                       ),
@@ -3397,7 +3428,38 @@ function Till() {
                     locale,
                   ),
                 )}
+                {serverReceipt.tax > 0 &&
+                  row(
+                    t("tax"),
+                    formatMoney(
+                      serverReceipt.tax,
+                      serverReceipt.currency,
+                      locale,
+                    ),
+                  )}
                 {help(t(serverReceipt.method))}
+                {serverReceipt.method === "cash" &&
+                  serverReceipt.received != null &&
+                  serverReceipt.change != null && (
+                    <>
+                      {row(
+                        t("cashReceived"),
+                        formatMoney(
+                          serverReceipt.received,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                      {row(
+                        t("change"),
+                        formatMoney(
+                          serverReceipt.change,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                    </>
+                  )}
                 {button(t("back"), () => setServerReceipt(null))}
               </>
             ) : (
