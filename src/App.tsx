@@ -1925,6 +1925,10 @@ function Till() {
           currency={shop.currency}
           t={t}
           close={() => go(screen === "aiAssistSettings" ? "more" : "sell")}
+          onAccessChanged={() => {
+            go(screen === "aiAssistSettings" ? "more" : "sell");
+            setError("assistAccessChanged");
+          }}
         />
       );
     if (screen === "inventory" && !shop.capabilities.inventory)
@@ -3995,7 +3999,9 @@ function Till() {
           {error && state && !locked && (
             <View accessibilityRole="alert" style={styles.error}>
               <Text style={[styles.body, { color: palette.danger, flex: 1 }]}>
-                {t(error)}
+                {error === "assistAccessChanged"
+                  ? "AI Assist · " + t("permissionDenied")
+                  : t(error)}
               </Text>
               {error === "noMatch" &&
                 unmatchedBarcode &&

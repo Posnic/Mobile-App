@@ -618,6 +618,7 @@ type Props = {
   currency: string;
   t: (key: string) => string;
   close: () => void;
+  onAccessChanged: () => void;
   palette: Record<
     | "paper"
     | "ink"
@@ -1624,6 +1625,7 @@ export function AssistChat({
   currency,
   t,
   close,
+  onAccessChanged,
 }: Props) {
   const api = useMemo(
     () =>
@@ -1657,8 +1659,8 @@ export function AssistChat({
   const watch = useRef<ReturnType<typeof watchAssistAccess> | undefined>(
     undefined,
   );
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  const accessChangedRef = useRef(onAccessChanged);
+  accessChangedRef.current = onAccessChanged;
   useEffect(() => {
     if (!initialRevision) return;
     const current = watchAssistAccess(
@@ -1666,7 +1668,7 @@ export function AssistChat({
       () => api.accessRevision(),
       (state) => {
         setAccessState(state);
-        if (state === "denied") closeRef.current();
+        if (state === "denied") accessChangedRef.current();
       },
     );
     watch.current = current;
@@ -1801,7 +1803,7 @@ export function AssistChat({
       // unmounting this transcript. Never adopt changed rights in place.
       if (initialRevision && initialRevision !== value.accessRevision) {
         setAccessState("denied");
-        closeRef.current();
+        accessChangedRef.current();
         return;
       }
       setInitialRevision((previous) => previous ?? value.accessRevision);
