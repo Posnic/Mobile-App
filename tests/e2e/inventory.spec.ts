@@ -760,3 +760,134 @@ for (const entry of ["Count stock", "Find stock"])
     ).toBeVisible();
     expect(writes).toBe(0);
   });
+
+for (const scenario of [
+  "edit",
+  "read only",
+  "stale",
+  "old server",
+  "no suppliers",
+]) {
+  test("Find stock item actions · " + scenario, async ({ page }) => {
+    const write = scenario !== "read only";
+    const scope = {
+      shopId: shop.id,
+      branchId: shop.branchId,
+      staffId: shop.staffId,
+    };
+    const detailsRevision = "d".repeat(64);
+    const current = {
+      ...product,
+      ...(write && scenario !== "old server" ? { detailsRevision } : {}),
+      quantityScale: 1000,
+      quantity: 10100,
+    };
+    const writes: any[] = [];
+    const supplierId = "e".repeat(24);
+    await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+      const url = route.request().url();
+      let json: unknown = { token: "test-token" };
+      if (url.includes("runtime-info"))
+        json = {
+          edition: "community",
+          apiSchema: 1,
+          features: { mobilePosV1: true },
+        };
+      else if (url.includes("bootstrap"))
+        json = {
+          shop: {
+            ...shop,
+            permissions: {
+              ...shop.permissions,
+              inventoryWrite: write,
+              supplierRead: scenario !== "no suppliers",
+            },
+          },
+          items: [product],
+        };
+      else if (url.includes("inventory/catalogue"))
+        json = {
+          ...scope,
+          asOf: new Date().toISOString(),
+          permissions: { read: true, write, approvalActions: [] },
+          rows: url.includes("kind=suppliers")
+            ? [{ id: supplierId, name: "New supplier", active: true }]
+            : [current],
+          next: null,
+        };
+      else if (
+        url.includes("/inventory/") &&
+        route.request().method() === "POST"
+      ) {
+        writes.push(route.request().postDataJSON());
+        if (scenario === "stale")
+          return route.fulfill({
+            status: 409,
+            json: { error: { message: "Item changed" } },
+          });
+        if (url.endsWith("/items/" + product.id + "/details"))
+          json = {
+            ...scope,
+            item: {
+              ...current,
+              name: "New beans",
+              supplierId,
+              supplierName: "New supplier",
+              detailsRevision: "f".repeat(64),
+            },
+          };
+      }
+      return route.fulfill({ json });
+    });
+    await login(page);
+    const btn = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await btn("Find stock").click();
+    await page.getByRole("button").filter({ hasText: product.name }).click();
+    await expect(page.getByText("On hand: 10.1 piece")).toBeVisible();
+    if (!write) {
+      await expect(btn("Adjust stock")).toHaveCount(0);
+      await expect(btn("Edit item")).toHaveCount(0);
+      return;
+    }
+    if (scenario === "old server") {
+      await expect(btn("Edit item")).toHaveCount(0);
+      await expect(btn("Adjust stock")).toBeVisible();
+      return;
+    }
+    await btn("Edit item").click();
+    if (scenario === "no suppliers") {
+      await expect(btn("Change supplier")).toHaveCount(0);
+      await btn("Cancel").click();
+      expect(writes).toHaveLength(0);
+      return;
+    }
+    await page.getByRole("textbox", { name: "Item name" }).fill("New beans");
+    await btn("Change supplier").click();
+    await btn("New supplier").click();
+    await btn("Save").click();
+    if (scenario === "stale") {
+      await expect(page.getByText(/Item or supplier changed/)).toBeVisible();
+      await expect(btn("Cancel")).toBeVisible();
+      return;
+    }
+    await expect(page.getByText(/Item details saved/)).toBeVisible();
+    expect(writes).toEqual([
+      { scope, name: "New beans", supplierId, detailsRevision },
+    ]);
+    await expect(
+      page.getByText("New beans", { exact: true }).first(),
+    ).toBeVisible();
+    await btn("Adjust stock").click();
+    const qty = page.getByRole("textbox", { name: "Quantity", exact: true });
+    await expect(qty).toHaveValue("10.1");
+    await btn("Increase quantity").click();
+    await expect(qty).toHaveValue("11.1");
+    await btn("Decrease quantity").click();
+    await expect(btn("Review")).toBeDisabled();
+    await btn("Decrease quantity").click();
+    await btn("Review").click();
+    await expect(page.getByText(/New beans · 9.1 piece/)).toBeVisible();
+    expect(writes).toHaveLength(1);
+  });
+}

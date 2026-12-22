@@ -33,6 +33,10 @@ const row = z
   .object({ id: z.string(), name: z.string(), active: z.boolean() })
   .passthrough();
 const inventoryItem = row.extend({
+  detailsRevision: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   tracked: z.boolean(),
   quantity: z.number().int().nullable(),
   revision: z.string().regex(/^[a-f0-9]{64}$/),
@@ -186,6 +190,36 @@ export class InventoryApi {
       ...page,
       rows: rows as unknown as (InventoryItem | InventoryReference)[],
     };
+  }
+  async editDetails(
+    item: InventoryItem,
+    changes: { name?: string; supplierId?: string },
+  ) {
+    if (!item.detailsRevision) throw Error("serverUpgrade");
+    const page = z
+      .object({
+        shopId: z.string(),
+        branchId: z.string(),
+        staffId: z.string(),
+        item: inventoryItem,
+      })
+      .parse(
+        await this.request(
+          "items/" + encodeURIComponent(item.id) + "/details",
+          { ...changes, detailsRevision: item.detailsRevision },
+        ),
+      );
+    if (
+      page.shopId !== this.shop.id ||
+      page.branchId !== this.shop.branchId ||
+      page.staffId !== this.shop.staffId ||
+      page.item.id !== item.id ||
+      !page.item.detailsRevision
+    )
+      throw Error("invalidServer");
+    if (page.item.image?.startsWith("/"))
+      page.item.image = new URL(page.item.image, this.shop.baseUrl).toString();
+    return page.item as InventoryItem;
   }
   async availability(
     id: string,

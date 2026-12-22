@@ -460,7 +460,17 @@
     "addTill": "வேறு கல்லாவை இணை",
     "saveBaskets": "கூடைகளைச் சேமித்து மாறு",
     "keepBaskets": "கூடைகள் இந்தச் சாதனத்தில் இருக்கும். மீண்டும் பயன்படுத்த பழைய சேவையகத்துடன் இணையவும்.",
-    "noOfflineStock": "பொருந்தும் இருப்பு பதிவிறக்கப்படவில்லை. மீண்டும் இணையவும்."
+    "noOfflineStock": "பொருந்தும் இருப்பு பதிவிறக்கப்படவில்லை. மீண்டும் இணையவும்.",
+    "itemEditDetails": "பொருளைத் திருத்து",
+    "itemEditName": "பொருளின் பெயர்",
+    "itemEditSupplier": "சப்ளையரை மாற்று",
+    "itemSupplierSearch": "சப்ளையர்களைத் தேடு",
+    "itemEditSaved": "விவரங்கள் சேமிக்கப்பட்டன. இருப்பு மாறவில்லை.",
+    "itemEditConflict": "பொருள் அல்லது சப்ளையர் மாறிவிட்டார். இருப்புப் பட்டியலைப் புதுப்பிக்கவும்.",
+    "itemEditFailed": "திருத்தத்தை உறுதிப்படுத்த முடியவில்லை. பட்டியலைப் புதுப்பித்துச் சரிபார்க்கவும்.",
+    "itemEditUpgrade": "திருத்தக் கடையின் சேவையகத்தைப் புதுப்பிக்கவும்.",
+    "itemAdjust": "இருப்பைச் சரிசெய்",
+    "itemAdjustHint": "புதிய மொத்தத்தை + அல்லது − மூலம் அமைத்து சரிபார்க்கவும்."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -921,7 +931,17 @@
     "addTill": "दूसरा काउंटर जोड़ें",
     "saveBaskets": "कार्ट सहेजकर बदलें",
     "keepBaskets": "चालू और रोके गए कार्ट फ़ोन पर रहेंगे। वापस पाने के लिए पुराने सर्वर से जुड़ें।",
-    "noOfflineStock": "मिलता हुआ स्टॉक डाउनलोड नहीं हुआ। फिर जुड़ें।"
+    "noOfflineStock": "मिलता हुआ स्टॉक डाउनलोड नहीं हुआ। फिर जुड़ें।",
+    "itemEditDetails": "आइटम संपादित करें",
+    "itemEditName": "आइटम का नाम",
+    "itemEditSupplier": "आपूर्तिकर्ता बदलें",
+    "itemSupplierSearch": "आपूर्तिकर्ता खोजें",
+    "itemEditSaved": "विवरण सहेजे गए। स्टॉक नहीं बदला।",
+    "itemEditConflict": "आइटम या आपूर्तिकर्ता बदल गया। स्टॉक सूची रीफ़्रेश करें।",
+    "itemEditFailed": "बदलाव की पुष्टि नहीं हुई। सूची रीफ़्रेश करके जाँचें।",
+    "itemEditUpgrade": "संपादन के लिए दुकान का सर्वर अपडेट करें।",
+    "itemAdjust": "स्टॉक समायोजित करें",
+    "itemAdjustHint": "+ या − से नई कुल मात्रा तय करें और पुष्टि से पहले जाँचें।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1382,7 +1402,17 @@
     "addTill": "മറ്റൊരു കൗണ്ടർ ചേർക്കുക",
     "saveBaskets": "കാർട്ടുകൾ സൂക്ഷിച്ച് മാറുക",
     "keepBaskets": "കാർട്ടുകൾ ഫോണിൽ തുടരും. പഴയ സെർവറിൽ വീണ്ടും ബന്ധിപ്പിച്ച് തുടരുക.",
-    "noOfflineStock": "സ്റ്റോക്ക് ഡൗൺലോഡ് ചെയ്തിട്ടില്ല. വീണ്ടും ബന്ധിപ്പിക്കുക."
+    "noOfflineStock": "സ്റ്റോക്ക് ഡൗൺലോഡ് ചെയ്തിട്ടില്ല. വീണ്ടും ബന്ധിപ്പിക്കുക.",
+    "itemEditDetails": "ഇനം തിരുത്തുക",
+    "itemEditName": "ഇനത്തിന്റെ പേര്",
+    "itemEditSupplier": "വിതരണക്കാരനെ മാറ്റുക",
+    "itemSupplierSearch": "വിതരണക്കാരെ തിരയുക",
+    "itemEditSaved": "വിവരങ്ങൾ സൂക്ഷിച്ചു. സ്റ്റോക്ക് മാറിയില്ല.",
+    "itemEditConflict": "ഇനമോ വിതരണക്കാരനോ മാറി. സ്റ്റോക്ക് പട്ടിക പുതുക്കുക.",
+    "itemEditFailed": "മാറ്റം സ്ഥിരീകരിക്കാനായില്ല. പട്ടിക പുതുക്കി പരിശോധിക്കുക.",
+    "itemEditUpgrade": "തിരുത്താൻ കടയുടെ സെർവർ അപ്ഡേറ്റ് ചെയ്യുക.",
+    "itemAdjust": "സ്റ്റോക്ക് ക്രമീകരിക്കുക",
+    "itemAdjustHint": "+ അല്ലെങ്കിൽ − ഉപയോഗിച്ച് പുതിയ ആകെ എണ്ണം നൽകി പരിശോധിക്കുക."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1843,7 +1873,17 @@
     "addTill": "ಇನ್ನೊಂದು ಕೌಂಟರ್ ಜೋಡಿಸಿ",
     "saveBaskets": "ಕಾರ್ಟ್ ಉಳಿಸಿ ಬದಲಿಸಿ",
     "keepBaskets": "ಕಾರ್ಟ್‌ಗಳು ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ. ಮುಂದುವರಿಸಲು ಹಿಂದಿನ ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಿಸಿ.",
-    "noOfflineStock": "ಹೊಂದುವ ದಾಸ್ತಾನು ಡೌನ್‌ಲೋಡ್ ಆಗಿಲ್ಲ. ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ."
+    "noOfflineStock": "ಹೊಂದುವ ದಾಸ್ತಾನು ಡೌನ್‌ಲೋಡ್ ಆಗಿಲ್ಲ. ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ.",
+    "itemEditDetails": "ಐಟಂ ತಿದ್ದು",
+    "itemEditName": "ಐಟಂ ಹೆಸರು",
+    "itemEditSupplier": "ಪೂರೈಕೆದಾರರನ್ನು ಬದಲಿಸಿ",
+    "itemSupplierSearch": "ಪೂರೈಕೆದಾರರನ್ನು ಹುಡುಕಿ",
+    "itemEditSaved": "ವಿವರ ಉಳಿಸಲಾಗಿದೆ. ದಾಸ್ತಾನು ಬದಲಾಗಿಲ್ಲ.",
+    "itemEditConflict": "ಐಟಂ ಅಥವಾ ಪೂರೈಕೆದಾರರು ಬದಲಾಗಿದ್ದಾರೆ. ಪಟ್ಟಿಯನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.",
+    "itemEditFailed": "ಬದಲಾವಣೆ ಖಚಿತವಾಗಿಲ್ಲ. ಪಟ್ಟಿಯನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ ಪರಿಶೀಲಿಸಿ.",
+    "itemEditUpgrade": "ತಿದ್ದುಪಡಿಗೆ ಅಂಗಡಿಯ ಸರ್ವರ್ ನವೀಕರಿಸಿ.",
+    "itemAdjust": "ದಾಸ್ತಾನು ಸರಿಪಡಿಸಿ",
+    "itemAdjustHint": "+ ಅಥವಾ − ಬಳಸಿ ಹೊಸ ಒಟ್ಟು ಪ್ರಮಾಣ ಹೊಂದಿಸಿ ಪರಿಶೀಲಿಸಿ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2304,7 +2344,17 @@
     "addTill": "మరో కౌంటర్ జత చేయండి",
     "saveBaskets": "కార్ట్‌లు సేవ్ చేసి మార్చండి",
     "keepBaskets": "కార్ట్‌లు ఫోన్‌లోనే ఉంటాయి. కొనసాగించడానికి పాత సర్వర్‌కు కనెక్ట్ అవ్వండి.",
-    "noOfflineStock": "సరిపోలే స్టాక్ డౌన్‌లోడ్ కాలేదు. మళ్లీ కనెక్ట్ అవ్వండి."
+    "noOfflineStock": "సరిపోలే స్టాక్ డౌన్‌లోడ్ కాలేదు. మళ్లీ కనెక్ట్ అవ్వండి.",
+    "itemEditDetails": "వస్తువును సవరించండి",
+    "itemEditName": "వస్తువు పేరు",
+    "itemEditSupplier": "సరఫరాదారుని మార్చండి",
+    "itemSupplierSearch": "సరఫరాదారులను వెతకండి",
+    "itemEditSaved": "వివరాలు సేవ్ అయ్యాయి. నిల్వ మారలేదు.",
+    "itemEditConflict": "వస్తువు లేదా సరఫరాదారు మారారు. జాబితాను రిఫ్రెష్ చేయండి.",
+    "itemEditFailed": "మార్పు నిర్ధారణ కాలేదు. జాబితాను రిఫ్రెష్ చేసి చూడండి.",
+    "itemEditUpgrade": "సవరించడానికి షాప్ సర్వర్‌ను అప్‌డేట్ చేయండి.",
+    "itemAdjust": "నిల్వ సరిచేయండి",
+    "itemAdjustHint": "+ లేదా − తో కొత్త మొత్తాన్ని సెట్ చేసి తనిఖీ చేయండి."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2765,7 +2815,17 @@
     "addTill": "වෙනත් කවුන්ටරයක් එක් කරන්න",
     "saveBaskets": "කරත්ත සුරකා මාරු වන්න",
     "keepBaskets": "කරත්ත දුරකථනයේ පවතී. නැවත ලබා ගැනීමට පෙර සේවාදායකයට සම්බන්ධ වන්න.",
-    "noOfflineStock": "තොග දත්ත බාගත කර නැත. නැවත සම්බන්ධ වන්න."
+    "noOfflineStock": "තොග දත්ත බාගත කර නැත. නැවත සම්බන්ධ වන්න.",
+    "itemEditDetails": "භාණ්ඩය සංස්කරණය කරන්න",
+    "itemEditName": "භාණ්ඩයේ නම",
+    "itemEditSupplier": "සැපයුම්කරු වෙනස් කරන්න",
+    "itemSupplierSearch": "සැපයුම්කරුවන් සොයන්න",
+    "itemEditSaved": "විස්තර සුරකින ලදී. තොගය වෙනස් වී නැත.",
+    "itemEditConflict": "භාණ්ඩය හෝ සැපයුම්කරු වෙනස් වී ඇත. ලැයිස්තුව නැවුම් කරන්න.",
+    "itemEditFailed": "වෙනස තහවුරු කළ නොහැක. ලැයිස්තුව නැවුම් කර බලන්න.",
+    "itemEditUpgrade": "සංස්කරණයට වෙළඳසැලේ සේවාදායකය යාවත්කාලීන කරන්න.",
+    "itemAdjust": "තොගය සකසන්න",
+    "itemAdjustHint": "+ හෝ − මගින් නව එකතුව සකසා තහවුරු කිරීමට පෙර බලන්න."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3226,7 +3286,17 @@
     "addTill": "अर्को काउन्टर जोड्नुहोस्",
     "saveBaskets": "कार्ट सुरक्षित गरी बदल्नुहोस्",
     "keepBaskets": "कार्ट फोनमा रहन्छन्। फेरि खोल्न पहिलेको सर्भरमा जोडिनुहोस्।",
-    "noOfflineStock": "मिल्दो स्टक डाउनलोड भएको छैन। फेरि जोडिनुहोस्।"
+    "noOfflineStock": "मिल्दो स्टक डाउनलोड भएको छैन। फेरि जोडिनुहोस्।",
+    "itemEditDetails": "वस्तु सम्पादन गर्नुहोस्",
+    "itemEditName": "वस्तुको नाम",
+    "itemEditSupplier": "आपूर्तिकर्ता बदल्नुहोस्",
+    "itemSupplierSearch": "आपूर्तिकर्ता खोज्नुहोस्",
+    "itemEditSaved": "विवरण सुरक्षित भयो। स्टक बदलिएको छैन।",
+    "itemEditConflict": "वस्तु वा आपूर्तिकर्ता बदलिएको छ। सूची ताजा गर्नुहोस्।",
+    "itemEditFailed": "परिवर्तन पुष्टि भएन। सूची ताजा गरेर जाँच्नुहोस्।",
+    "itemEditUpgrade": "सम्पादन गर्न पसलको सर्भर अद्यावधिक गर्नुहोस्।",
+    "itemAdjust": "स्टक मिलाउनुहोस्",
+    "itemAdjustHint": "+ वा − ले नयाँ कुल परिमाण मिलाएर जाँच्नुहोस्।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3688,7 +3758,17 @@
     "addTill": "إقران صندوق آخر",
     "saveBaskets": "حفظ السلال والتبديل",
     "keepBaskets": "تبقى السلال المفتوحة والمعلقة على الهاتف. اتصل بالخادم الأصلي لاستعادتها.",
-    "noOfflineStock": "لم يتم تنزيل مخزون مطابق. أعد الاتصال."
+    "noOfflineStock": "لم يتم تنزيل مخزون مطابق. أعد الاتصال.",
+    "itemEditDetails": "تعديل الصنف",
+    "itemEditName": "اسم الصنف",
+    "itemEditSupplier": "تغيير المورّد",
+    "itemSupplierSearch": "البحث عن مورّدين",
+    "itemEditSaved": "تم حفظ التفاصيل دون تغيير المخزون.",
+    "itemEditConflict": "تغيّر الصنف أو المورّد. حدّث قائمة المخزون.",
+    "itemEditFailed": "تعذّر تأكيد التعديل. حدّث القائمة وتحقق من التفاصيل.",
+    "itemEditUpgrade": "حدّث خادم المتجر لتعديل الاسم والمورّد.",
+    "itemAdjust": "تعديل المخزون",
+    "itemAdjustHint": "اضبط الإجمالي الجديد باستخدام + أو − وراجعه قبل التأكيد."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4149,7 +4229,17 @@
     "addTill": "Associer une autre caisse",
     "saveBaskets": "Enregistrer et changer",
     "keepBaskets": "Les paniers ouverts et en attente restent sur ce téléphone. Reconnectez le serveur initial pour les retrouver.",
-    "noOfflineStock": "Aucun stock correspondant téléchargé. Reconnectez-vous."
+    "noOfflineStock": "Aucun stock correspondant téléchargé. Reconnectez-vous.",
+    "itemEditDetails": "Modifier l’article",
+    "itemEditName": "Nom de l’article",
+    "itemEditSupplier": "Changer de fournisseur",
+    "itemSupplierSearch": "Rechercher un fournisseur",
+    "itemEditSaved": "Détails enregistrés. Stock inchangé.",
+    "itemEditConflict": "L’article ou le fournisseur a changé. Actualisez la liste.",
+    "itemEditFailed": "Modification non confirmée. Actualisez la liste et vérifiez.",
+    "itemEditUpgrade": "Mettez à jour le serveur du magasin pour modifier ces détails.",
+    "itemAdjust": "Ajuster le stock",
+    "itemAdjustHint": "Réglez le nouveau total avec + ou − et vérifiez avant de confirmer."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4610,7 +4700,17 @@
     "addTill": "Vincular otra caja",
     "saveBaskets": "Guardar cestas y cambiar",
     "keepBaskets": "Las cestas abiertas y en espera quedan en el teléfono. Vuelve al servidor original para recuperarlas.",
-    "noOfflineStock": "No hay existencias coincidentes descargadas. Vuelve a conectarte."
+    "noOfflineStock": "No hay existencias coincidentes descargadas. Vuelve a conectarte.",
+    "itemEditDetails": "Editar artículo",
+    "itemEditName": "Nombre del artículo",
+    "itemEditSupplier": "Cambiar proveedor",
+    "itemSupplierSearch": "Buscar proveedores",
+    "itemEditSaved": "Datos guardados. Stock sin cambios.",
+    "itemEditConflict": "El artículo o el proveedor cambió. Actualiza la lista.",
+    "itemEditFailed": "No se pudo confirmar el cambio. Actualiza la lista y comprueba los datos.",
+    "itemEditUpgrade": "Actualiza el servidor de la tienda para editar estos datos.",
+    "itemAdjust": "Ajustar stock",
+    "itemAdjustHint": "Usa + o − para fijar el nuevo total y revísalo antes de confirmar."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5071,7 +5171,17 @@
     "addTill": "Emparelhar outro caixa",
     "saveBaskets": "Salvar cestas e mudar",
     "keepBaskets": "As cestas abertas e em espera ficam no telefone. Reconecte ao servidor original para retomá-las.",
-    "noOfflineStock": "Nenhum estoque correspondente baixado. Reconecte-se."
+    "noOfflineStock": "Nenhum estoque correspondente baixado. Reconecte-se.",
+    "itemEditDetails": "Editar item",
+    "itemEditName": "Nome do item",
+    "itemEditSupplier": "Alterar fornecedor",
+    "itemSupplierSearch": "Pesquisar fornecedores",
+    "itemEditSaved": "Dados guardados. Estoque inalterado.",
+    "itemEditConflict": "O item ou fornecedor mudou. Atualize a lista.",
+    "itemEditFailed": "Não foi possível confirmar a alteração. Atualize a lista e confira.",
+    "itemEditUpgrade": "Atualize o servidor da loja para editar estes dados.",
+    "itemAdjust": "Ajustar estoque",
+    "itemAdjustHint": "Use + ou − para definir o novo total e confira antes de confirmar."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5532,7 +5642,17 @@
     "addTill": "Pasangkan kasir lain",
     "saveBaskets": "Simpan keranjang dan pindah",
     "keepBaskets": "Keranjang aktif dan tertunda tetap di ponsel. Sambungkan lagi ke server awal untuk melanjutkan.",
-    "noOfflineStock": "Stok yang sesuai belum diunduh. Sambungkan kembali."
+    "noOfflineStock": "Stok yang sesuai belum diunduh. Sambungkan kembali.",
+    "itemEditDetails": "Edit barang",
+    "itemEditName": "Nama barang",
+    "itemEditSupplier": "Ganti pemasok",
+    "itemSupplierSearch": "Cari pemasok",
+    "itemEditSaved": "Detail disimpan. Stok tidak berubah.",
+    "itemEditConflict": "Barang atau pemasok berubah. Segarkan daftar stok.",
+    "itemEditFailed": "Perubahan belum dikonfirmasi. Segarkan daftar dan periksa.",
+    "itemEditUpgrade": "Perbarui server toko untuk mengedit detail ini.",
+    "itemAdjust": "Sesuaikan stok",
+    "itemAdjustHint": "Atur total baru dengan + atau − dan periksa sebelum konfirmasi."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -5993,7 +6113,17 @@
     "addTill": "จับคู่เครื่องอื่น",
     "saveBaskets": "บันทึกตะกร้าแล้วสลับ",
     "keepBaskets": "ตะกร้าที่เปิดและพักไว้จะอยู่ในโทรศัพท์ เชื่อมต่อเซิร์ฟเวอร์เดิมเพื่อใช้งานต่อ",
-    "noOfflineStock": "ไม่มีสต็อกที่ตรงกันในเครื่อง เชื่อมต่อใหม่"
+    "noOfflineStock": "ไม่มีสต็อกที่ตรงกันในเครื่อง เชื่อมต่อใหม่",
+    "itemEditDetails": "แก้ไขสินค้า",
+    "itemEditName": "ชื่อสินค้า",
+    "itemEditSupplier": "เปลี่ยนผู้จำหน่าย",
+    "itemSupplierSearch": "ค้นหาผู้จำหน่าย",
+    "itemEditSaved": "บันทึกข้อมูลแล้ว สต็อกไม่เปลี่ยนแปลง",
+    "itemEditConflict": "สินค้าหรือผู้จำหน่ายเปลี่ยนไป โปรดรีเฟรชรายการ",
+    "itemEditFailed": "ยืนยันการแก้ไขไม่ได้ โปรดรีเฟรชและตรวจสอบรายการ",
+    "itemEditUpgrade": "อัปเดตเซิร์ฟเวอร์ร้านค้าเพื่อแก้ไขข้อมูลนี้",
+    "itemAdjust": "ปรับสต็อก",
+    "itemAdjustHint": "ใช้ + หรือ − เพื่อกำหนดยอดรวมใหม่และตรวจสอบก่อนยืนยัน"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6454,7 +6584,17 @@
     "addTill": "Weitere Kasse koppeln",
     "saveBaskets": "Warenkörbe speichern und wechseln",
     "keepBaskets": "Offene und geparkte Warenkörbe bleiben auf dem Gerät. Zum Fortsetzen erneut mit dem ursprünglichen Server verbinden.",
-    "noOfflineStock": "Kein passender Bestand heruntergeladen. Erneut verbinden."
+    "noOfflineStock": "Kein passender Bestand heruntergeladen. Erneut verbinden.",
+    "itemEditDetails": "Artikel bearbeiten",
+    "itemEditName": "Artikelname",
+    "itemEditSupplier": "Lieferant wechseln",
+    "itemSupplierSearch": "Lieferanten suchen",
+    "itemEditSaved": "Details gespeichert. Bestand unverändert.",
+    "itemEditConflict": "Artikel oder Lieferant geändert. Liste aktualisieren.",
+    "itemEditFailed": "Änderung unbestätigt. Liste aktualisieren und prüfen.",
+    "itemEditUpgrade": "Zum Bearbeiten den Filialserver aktualisieren.",
+    "itemAdjust": "Bestand anpassen",
+    "itemAdjustHint": "Mit + oder − den neuen Gesamtbestand einstellen und vor dem Bestätigen prüfen."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -6915,7 +7055,17 @@
     "addTill": "Unganisha mashine nyingine",
     "saveBaskets": "Hifadhi vikapu na ubadilishe",
     "keepBaskets": "Vikapu vilivyo wazi na vilivyosubiri hubaki kwenye simu. Unganisha seva ya awali ili kuendelea.",
-    "noOfflineStock": "Hakuna bidhaa zinazolingana zilizopakuliwa. Unganisha tena."
+    "noOfflineStock": "Hakuna bidhaa zinazolingana zilizopakuliwa. Unganisha tena.",
+    "itemEditDetails": "Hariri bidhaa",
+    "itemEditName": "Jina la bidhaa",
+    "itemEditSupplier": "Badilisha msambazaji",
+    "itemSupplierSearch": "Tafuta wasambazaji",
+    "itemEditSaved": "Maelezo yamehifadhiwa. Stoo haijabadilika.",
+    "itemEditConflict": "Bidhaa au msambazaji amebadilika. Onyesha upya orodha.",
+    "itemEditFailed": "Badiliko halijathibitishwa. Onyesha upya orodha na uhakiki.",
+    "itemEditUpgrade": "Sasisha seva ya duka ili kuhariri maelezo haya.",
+    "itemAdjust": "Rekebisha stoo",
+    "itemAdjustHint": "Tumia + au − kuweka jumla mpya na uhakiki kabla ya kuthibitisha."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7376,7 +7526,17 @@
     "addTill": "Andere kassa koppelen",
     "saveBaskets": "Mandjes opslaan en wisselen",
     "keepBaskets": "Open en geparkeerde mandjes blijven op dit toestel. Verbind opnieuw met de oorspronkelijke server om ze te hervatten.",
-    "noOfflineStock": "Geen bijpassende voorraad gedownload. Maak opnieuw verbinding."
+    "noOfflineStock": "Geen bijpassende voorraad gedownload. Maak opnieuw verbinding.",
+    "itemEditDetails": "Artikel bewerken",
+    "itemEditName": "Artikelnaam",
+    "itemEditSupplier": "Leverancier wijzigen",
+    "itemSupplierSearch": "Leveranciers zoeken",
+    "itemEditSaved": "Gegevens opgeslagen. Voorraad ongewijzigd.",
+    "itemEditConflict": "Artikel of leverancier is gewijzigd. Vernieuw de lijst.",
+    "itemEditFailed": "Wijziging niet bevestigd. Vernieuw de lijst en controleer de gegevens.",
+    "itemEditUpgrade": "Werk de winkelserver bij om deze gegevens te bewerken.",
+    "itemAdjust": "Voorraad aanpassen",
+    "itemAdjustHint": "Stel met + of − het nieuwe totaal in en controleer het voor bevestiging."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -7837,6 +7997,16 @@
     "addTill": "Associa altra cassa",
     "saveBaskets": "Salva carrelli e cambia",
     "keepBaskets": "I carrelli aperti e sospesi restano sul telefono. Riconnettiti al server originale per riprenderli.",
-    "noOfflineStock": "Nessuna scorta corrispondente scaricata. Riconnettiti."
+    "noOfflineStock": "Nessuna scorta corrispondente scaricata. Riconnettiti.",
+    "itemEditDetails": "Modifica articolo",
+    "itemEditName": "Nome articolo",
+    "itemEditSupplier": "Cambia fornitore",
+    "itemSupplierSearch": "Cerca fornitori",
+    "itemEditSaved": "Dettagli salvati. Scorte invariate.",
+    "itemEditConflict": "Articolo o fornitore modificato. Aggiorna l’elenco.",
+    "itemEditFailed": "Modifica non confermata. Aggiorna l’elenco e verifica.",
+    "itemEditUpgrade": "Aggiorna il server del negozio per modificare questi dati.",
+    "itemAdjust": "Rettifica scorte",
+    "itemAdjustHint": "Imposta il nuovo totale con + o − e controllalo prima di confermare."
   }
 }
