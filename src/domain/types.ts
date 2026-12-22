@@ -34,10 +34,13 @@ export interface Item {
   taxInclusive: boolean;
   active: boolean;
   requiresConfiguration?: boolean;
+  catalogueDiscount?: object;
   quantityScale?: 1000;
   unit?: string;
 }
 export interface Line {
+  adjustment?: { original: number; reason: string };
+  cataloguePriced?: boolean;
   id: string;
   snapshotVersion?: string;
   offlineUntil?: string;
@@ -106,6 +109,7 @@ export interface Shop {
     voidLine?: boolean;
     receiptPrint?: boolean;
   };
+  discountLimit?: number;
   paymentMethods?: ("cash" | "card" | "upi")[];
   upiAccounts: UpiAccount[];
   defaultUpiAccountId?: string;
