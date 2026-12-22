@@ -76,7 +76,15 @@ export function designedReceipt(
     customer_name: sale.cart.customer?.name || "",
     customer_phone: sale.cart.customer?.phone || "",
     items: sale.cart.lines.map((line, i) => ({
-      item_name: line.name,
+      item_name:
+        line.name +
+        (line.adjustment
+          ? " (" +
+            (line.adjustment.original / 100).toFixed(2) +
+            " → " +
+            (line.price / 100).toFixed(2) +
+            ")"
+          : ""),
       item_quantity: line.quantity,
       item_unit: line.unit || "",
       item_price: line.price / 100,
@@ -107,9 +115,13 @@ export function designedReceipt(
       BRAND_URL: "https://posnic.com",
     },
     {
-      rows: () => [
-        { method: t(sale.payment.method), amount: sale.total / 100 },
-      ],
+      rows: () =>
+        sale.payment.method === "split"
+          ? [
+              { method: t("cash"), amount: sale.payment.cashAmount / 100 },
+              { method: t("upi"), amount: sale.payment.upiAmount / 100 },
+            ]
+          : [{ method: t(sale.payment.method), amount: sale.total / 100 }],
     },
     plain,
     barcode,
@@ -120,5 +132,5 @@ export function designedReceipt(
       ? t("receipt")
       : t("offlineReceipt");
   const html = engine.render(data, format, false);
-  return `<!doctype html><html lang="${esc(locale)}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"></head><body>${html}<p style="text-align:center;font-size:11px">${esc(status)}${sale.payment.method === "upi" ? " · " + esc(t("unverified")) : ""}</p></body></html>`;
+  return `<!doctype html><html lang="${esc(locale)}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"></head><body>${html}<p style="text-align:center;font-size:11px">${esc(status)}${sale.payment.method === "upi" || sale.payment.method === "split" ? " · " + esc(t("unverified")) : ""}</p></body></html>`;
 }

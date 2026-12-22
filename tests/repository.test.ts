@@ -1109,3 +1109,90 @@ test("branch customer selection is scoped and keeps only the masked phone suffix
   assert.deepEqual(stored.cart.customer, customer);
   assert.equal(stored.customers.length, 0);
 });
+
+test("staff-confirmed split requires an exact balance and prints both tenders", async () => {
+  const { repo } = setup();
+  const account = {
+    id: "qa",
+    name: "QA",
+    vpa: "synthetic@example",
+    active: true,
+    verification: "manual" as const,
+  };
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    permissions: {
+      ...trainingShop.permissions,
+      manualUpi: true,
+      splitUpi: true,
+    },
+    paymentMethods: ["cash" as const, "upi" as const],
+    upiAccounts: [account],
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const cart = (await repo.load()).cart;
+  const payment = {
+    method: "split" as const,
+    cashAmount: 1000,
+    upiAmount: 2500,
+    account,
+    status: "staff-confirmed" as const,
+    reference: "training-reference",
+  };
+  await assert.rejects(
+    repo.checkout(cart.id, { ...payment, upiAmount: 2501 }),
+    /invalidAmount/,
+  );
+  await assert.rejects(
+    repo.checkout(cart.id, { ...payment, reference: "" }),
+    /invalidAmount/,
+  );
+  assert.equal((await repo.load()).sales.length, 0);
+  const paid = await repo.checkout(cart.id, payment);
+  assert.equal(paid.total, 3500);
+  assert.equal(paid.payment.method, "split");
+  const html = receiptHtml(paid, "QA", (k) => k);
+  assert.match(html, /Cash: ₹10/);
+  assert.match(html, /UPI: ₹25/);
+  assert.match(html, /not verified by the bank/);
+});
+
+test("price review keeps a reason, enforces the granted cap and survives recall", async () => {
+  const { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    permissions: { ...trainingShop.permissions, priceOverride: true },
+    discountLimit: 10,
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  const id = cart.lines[0]!.id;
+  await assert.rejects(
+    repo.changePrice(id, 3100, "Below limit"),
+    /permissionDenied/,
+  );
+  await assert.rejects(repo.changePrice(id, 3150, ""), /permissionDenied/);
+  await repo.changePrice(id, 3150, "Shelf label");
+  await repo.hold("Window");
+  await repo.resume(cart.id);
+  const sale = await repo.checkout(cart.id, {
+    method: "cash",
+    received: 4000,
+    change: 0,
+  });
+  assert.equal(sale.total, 3150);
+  assert.equal(sale.cart.lines[0]?.adjustment?.original, 3500);
+  assert.equal(sale.cart.lines[0]?.adjustment?.reason, "Shelf label");
+  assert.match(
+    receiptHtml(sale, "QA", (k) => k),
+    /₹35 → ₹31.50/,
+  );
+});

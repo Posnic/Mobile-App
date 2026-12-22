@@ -34,10 +34,13 @@ export interface Item {
   taxInclusive: boolean;
   active: boolean;
   requiresConfiguration?: boolean;
+  catalogueDiscount?: object;
   quantityScale?: 1000;
   unit?: string;
 }
 export interface Line {
+  adjustment?: { original: number; reason: string };
+  cataloguePriced?: boolean;
   id: string;
   snapshotVersion?: string;
   offlineUntil?: string;
@@ -102,9 +105,11 @@ export interface Shop {
     itemWrite: boolean;
     priceOverride: boolean;
     manualUpi: boolean;
+    splitUpi?: boolean;
     voidLine?: boolean;
     receiptPrint?: boolean;
   };
+  discountLimit?: number;
   paymentMethods?: ("cash" | "card" | "upi")[];
   upiAccounts: UpiAccount[];
   defaultUpiAccountId?: string;
@@ -121,6 +126,14 @@ export interface Shop {
   };
 }
 export type Payment =
+  | {
+      method: "split";
+      cashAmount: number;
+      upiAmount: number;
+      account: UpiAccount;
+      status: "staff-confirmed";
+      reference: string;
+    }
   | { method: "card"; status: "staff-confirmed"; reference?: string }
   | { method: "cash"; received: number; change: number }
   | {

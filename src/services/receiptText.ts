@@ -34,7 +34,8 @@ export function receiptText(
     new Date(sale.createdAt).toLocaleString(locale),
     "────────────────────",
     ...sale.cart.lines.map(
-      (l) => `${clean(l.name)} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
+      (l) =>
+        `${clean(l.name)}${l.adjustment ? " (" + money(l.adjustment.original) + " → " + money(l.price) + ")" : ""} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
     ),
     "────────────────────",
     `${t("total")}: ${money(sale.total)}`,
@@ -46,7 +47,15 @@ export function receiptText(
           t("change") + ": " + money(sale.payment.change),
         ]
       : []),
-    ...(sale.payment.method === "upi" ? [t("unverified")] : []),
+    ...(sale.payment.method === "split"
+      ? [
+          t("cash") + ": " + money(sale.payment.cashAmount),
+          t("upi") + ": " + money(sale.payment.upiAmount),
+        ]
+      : []),
+    ...(sale.payment.method === "upi" || sale.payment.method === "split"
+      ? [t("unverified")]
+      : []),
     "",
   ].join("\n");
 }
