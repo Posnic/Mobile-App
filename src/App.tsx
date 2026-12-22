@@ -285,6 +285,7 @@ function Till() {
     [category, setCategory] = useState(""),
     [amount, setAmount] = useState(""),
     [note, setNote] = useState(""),
+    [splitCash, setSplitCash] = useState(""),
     [cash, setCash] = useState(""),
     [code, setCode] = useState("");
   const [holdDraft, setHoldDraft] = useState<{
@@ -373,6 +374,22 @@ function Till() {
       : count + " " + t(count === 1 ? "item" : "items");
   };
   const sum = totals(state?.cart.lines ?? []);
+  const splitEnabled = !!(
+    shop?.permissions.splitUpi &&
+    shop.paymentMethods?.includes("cash") &&
+    shop.paymentMethods.includes("upi")
+  );
+  const splitActive = splitEnabled && !!splitCash.trim();
+  let part = 0;
+  if (splitActive) {
+    try {
+      part = parseMoney(splitCash);
+    } catch {
+      part = -1;
+    }
+  }
+  const upiDue =
+    splitActive && (part <= 0 || part >= sum.total) ? 0 : sum.total - part;
   const account = shop ? selectedAccount(shop, accountId) : null;
   useEffect(() => {
     const controller = new AbortController();
@@ -556,6 +573,7 @@ function Till() {
     setScanResult("");
     if (next === "scanner") scannerHandled.current = false;
     if (next === "cash") setCash("");
+    if (next === "upi") setSplitCash("");
     if (next === "upi" || next === "card") {
       setAccountId(undefined);
       setChecked(false);
@@ -1154,7 +1172,19 @@ function Till() {
       if (method === "card" && !checked) throw new Error("unavailable");
       if (method === "upi" && (!checked || !account))
         throw new Error("upiUnavailable");
-      const sale = await repo.checkout(state.cart.id, payment);
+      const sale = await repo.checkout(
+        state.cart.id,
+        method === "upi" && splitActive
+          ? {
+              method: "split",
+              cashAmount: part,
+              upiAmount: upiDue,
+              account: account!,
+              status: "staff-confirmed",
+              reference: reference.trim(),
+            }
+          : payment,
+      );
       setLastSale(sale);
       setReceiptDetails(false);
       setScreen("done");
@@ -2742,7 +2772,7 @@ function Till() {
             {(shop.paymentMethods ?? ["cash", "upi"]).includes("upi") &&
               actionRow(
                 "maximize",
-                t("upi"),
+                splitEnabled ? t("upi") + " / " + t("split") : t("upi"),
                 !shop.upiAccounts.some((a) => a.active)
                   ? t("noUpi")
                   : !shop.permissions.manualUpi
@@ -2839,7 +2869,7 @@ function Till() {
         let uri = "";
         if (account) {
           try {
-            uri = upiUri(account, sum.total, currency, state.cart.id);
+            uri = upiUri(account, upiDue, currency, state.cart.id);
           } catch {}
         }
         return (
@@ -2882,6 +2912,29 @@ function Till() {
                       {account.id === a.id ? icon("check") : null}
                     </Pressable>
                   ))}
+                {splitEnabled && account.verification === "manual" && (
+                  <>
+                    {field(
+                      t("split") +
+                        " · " +
+                        t("cashReceived") +
+                        " (" +
+                        t("optional") +
+                        ")",
+                      splitCash,
+                      (v) => {
+                        setSplitCash(v);
+                        setChecked(false);
+                        setReference("");
+                      },
+                      { numeric: true, testID: "split-cash" },
+                    )}
+                    {splitActive &&
+                      (upiDue > 0
+                        ? row(t("upi"), money(upiDue))
+                        : message(t("invalidAmount")))}
+                  </>
+                )}
                 {account.verification === "provider" ? (
                   message(t("providerRequired"))
                 ) : uri ? (
@@ -2891,9 +2944,14 @@ function Till() {
                     </View>
                     {help(t("manualPayment"))}
                     {field(
-                      t("reference") + " · " + t("optional"),
+                      splitActive
+                        ? t("reference")
+                        : t("reference") + " · " + t("optional"),
                       reference,
-                      setReference,
+                      (v) => {
+                        setReference(v);
+                        setChecked(false);
+                      },
                     )}
                     <View style={styles.row}>
                       <Text style={[styles.body, { flex: 1 }]}>
@@ -2909,7 +2967,12 @@ function Till() {
                       t("recordPayment"),
                       () => void finish("upi"),
                       true,
-                      !checked || !shop.permissions.manualUpi,
+                      !checked ||
+                        !shop.permissions.manualUpi ||
+                        (splitActive &&
+                          (!reference.trim() ||
+                            reference.length > 100 ||
+                            !upiDue)),
                     )}
                   </>
                 ) : (
@@ -2931,6 +2994,13 @@ function Till() {
                     {icon("check", 28)}
                     {heading(t("saved"))}
                   </View>
+                )}
+                {lastSale.payment.method === "split" && (
+                  <>
+                    {row(t("cash"), money(lastSale.payment.cashAmount))}
+                    {row(t("upi"), money(lastSale.payment.upiAmount))}
+                    {help(t("unverified"))}
+                  </>
                 )}
                 {lastSale.payment.method === "cash" && (
                   <View testID="change-due" accessibilityLiveRegion="polite">
@@ -3508,6 +3578,29 @@ function Till() {
                     ),
                   )}
                 {help(t(serverReceipt.method))}
+                {serverReceipt.method === "split" &&
+                  serverReceipt.cashAmount != null &&
+                  serverReceipt.upiAmount != null && (
+                    <>
+                      {row(
+                        t("cash"),
+                        formatMoney(
+                          serverReceipt.cashAmount,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                      {row(
+                        t("upi"),
+                        formatMoney(
+                          serverReceipt.upiAmount,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                      {help(t("unverified"))}
+                    </>
+                  )}
                 {serverReceipt.method === "cash" &&
                   serverReceipt.received != null &&
                   serverReceipt.change != null && (

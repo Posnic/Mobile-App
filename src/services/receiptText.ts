@@ -46,7 +46,15 @@ export function receiptText(
           t("change") + ": " + money(sale.payment.change),
         ]
       : []),
-    ...(sale.payment.method === "upi" ? [t("unverified")] : []),
+    ...(sale.payment.method === "split"
+      ? [
+          t("cash") + ": " + money(sale.payment.cashAmount),
+          t("upi") + ": " + money(sale.payment.upiAmount),
+        ]
+      : []),
+    ...(sale.payment.method === "upi" || sale.payment.method === "split"
+      ? [t("unverified")]
+      : []),
     "",
   ].join("\n");
 }

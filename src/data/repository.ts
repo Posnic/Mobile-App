@@ -948,7 +948,28 @@ export class Repository {
         throw new Error("grantExpired");
       const amount = totals(cart.lines);
       if (amount.total <= 0) throw new Error("invalidAmount");
-      if (shop.paymentMethods && !shop.paymentMethods.includes(payment.method))
+      if (payment.method === "split") {
+        if (
+          !shop.permissions.splitUpi ||
+          !shop.paymentMethods?.includes("cash") ||
+          !shop.paymentMethods.includes("upi") ||
+          payment.status !== "staff-confirmed"
+        )
+          throw Error("unavailable");
+        if (
+          !Number.isSafeInteger(payment.cashAmount) ||
+          !Number.isSafeInteger(payment.upiAmount) ||
+          payment.cashAmount <= 0 ||
+          payment.upiAmount <= 0 ||
+          payment.cashAmount + payment.upiAmount !== amount.total ||
+          !payment.reference.trim() ||
+          payment.reference.length > 100
+        )
+          throw Error("invalidAmount");
+      } else if (
+        shop.paymentMethods &&
+        !shop.paymentMethods.includes(payment.method)
+      )
         throw new Error("unavailable");
       if (payment.method === "cash") {
         if (

@@ -102,6 +102,7 @@ export interface Shop {
     itemWrite: boolean;
     priceOverride: boolean;
     manualUpi: boolean;
+    splitUpi?: boolean;
     voidLine?: boolean;
     receiptPrint?: boolean;
   };
@@ -121,6 +122,14 @@ export interface Shop {
   };
 }
 export type Payment =
+  | {
+      method: "split";
+      cashAmount: number;
+      upiAmount: number;
+      account: UpiAccount;
+      status: "staff-confirmed";
+      reference: string;
+    }
   | { method: "card"; status: "staff-confirmed"; reference?: string }
   | { method: "cash"; received: number; change: number }
   | {

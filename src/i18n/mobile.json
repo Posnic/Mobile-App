@@ -473,7 +473,8 @@
     "itemAdjustHint": "புதிய மொத்தத்தை + அல்லது − மூலம் அமைத்து சரிபார்க்கவும்.",
     "subtotal": "கூட்டுத்தொகை",
     "findCustomer": "கிளையில் தொலைபேசி அல்லது பெயரால் தேடுக (3–80)",
-    "receiptNotFound": "பொருந்தும் ரசீது இல்லை. ரசீது எண் அல்லது வாடிக்கையாளர் பெயரை முயலவும்."
+    "receiptNotFound": "பொருந்தும் ரசீது இல்லை. ரசீது எண் அல்லது வாடிக்கையாளர் பெயரை முயலவும்.",
+    "split": "பணம் + UPI"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -947,7 +948,8 @@
     "itemAdjustHint": "+ या − से नई कुल मात्रा तय करें और पुष्टि से पहले जाँचें।",
     "subtotal": "उप-योग",
     "findCustomer": "शाखा में फ़ोन या नाम से खोजें (3–80)",
-    "receiptNotFound": "कोई रसीद नहीं मिली। रसीद संख्या या ग्राहक का नाम आज़माएँ।"
+    "receiptNotFound": "कोई रसीद नहीं मिली। रसीद संख्या या ग्राहक का नाम आज़माएँ।",
+    "split": "नकद + UPI"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1421,7 +1423,8 @@
     "itemAdjustHint": "+ അല്ലെങ്കിൽ − ഉപയോഗിച്ച് പുതിയ ആകെ എണ്ണം നൽകി പരിശോധിക്കുക.",
     "subtotal": "ഉപതുക",
     "findCustomer": "ശാഖയിൽ ഫോൺ അല്ലെങ്കിൽ പേര് ഉപയോഗിച്ച് തിരയുക (3–80)",
-    "receiptNotFound": "രസീത് കണ്ടെത്തിയില്ല. രസീത് നമ്പറോ ഉപഭോക്താവിന്റെ പേരോ ശ്രമിക്കുക."
+    "receiptNotFound": "രസീത് കണ്ടെത്തിയില്ല. രസീത് നമ്പറോ ഉപഭോക്താവിന്റെ പേരോ ശ്രമിക്കുക.",
+    "split": "പണം + UPI"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1895,7 +1898,8 @@
     "itemAdjustHint": "+ ಅಥವಾ − ಬಳಸಿ ಹೊಸ ಒಟ್ಟು ಪ್ರಮಾಣ ಹೊಂದಿಸಿ ಪರಿಶೀಲಿಸಿ.",
     "subtotal": "ಉಪಮೊತ್ತ",
     "findCustomer": "ಶಾಖೆಯಲ್ಲಿ ಫೋನ್ ಅಥವಾ ಹೆಸರಿನಿಂದ ಹುಡುಕಿ (3–80)",
-    "receiptNotFound": "ರಸೀದಿ ಸಿಗಲಿಲ್ಲ. ರಸೀದಿ ಸಂಖ್ಯೆ ಅಥವಾ ಗ್ರಾಹಕರ ಹೆಸರನ್ನು ಪ್ರಯತ್ನಿಸಿ."
+    "receiptNotFound": "ರಸೀದಿ ಸಿಗಲಿಲ್ಲ. ರಸೀದಿ ಸಂಖ್ಯೆ ಅಥವಾ ಗ್ರಾಹಕರ ಹೆಸರನ್ನು ಪ್ರಯತ್ನಿಸಿ.",
+    "split": "ನಗದು + UPI"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2369,7 +2373,8 @@
     "itemAdjustHint": "+ లేదా − తో కొత్త మొత్తాన్ని సెట్ చేసి తనిఖీ చేయండి.",
     "subtotal": "ఉపమొత్తం",
     "findCustomer": "శాఖలో ఫోన్ లేదా పేరుతో వెతకండి (3–80)",
-    "receiptNotFound": "రసీదు కనిపించలేదు. రసీదు సంఖ్య లేదా కస్టమర్ పేరు నమోదు చేయండి."
+    "receiptNotFound": "రసీదు కనిపించలేదు. రసీదు సంఖ్య లేదా కస్టమర్ పేరు నమోదు చేయండి.",
+    "split": "నగదు + UPI"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2843,7 +2848,8 @@
     "itemAdjustHint": "+ හෝ − මගින් නව එකතුව සකසා තහවුරු කිරීමට පෙර බලන්න.",
     "subtotal": "උප එකතුව",
     "findCustomer": "ශාඛාවේ දුරකථන අංකය හෝ නම සොයන්න (3–80)",
-    "receiptNotFound": "රිසිට්පත හමු නොවීය. රිසිට් අංකය හෝ පාරිභෝගික නම යොදන්න."
+    "receiptNotFound": "රිසිට්පත හමු නොවීය. රිසිට් අංකය හෝ පාරිභෝගික නම යොදන්න.",
+    "split": "මුදල් + UPI"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3317,7 +3323,8 @@
     "itemAdjustHint": "+ वा − ले नयाँ कुल परिमाण मिलाएर जाँच्नुहोस्।",
     "subtotal": "उपकुल",
     "findCustomer": "शाखामा फोन वा नामले खोज्नुहोस् (3–80)",
-    "receiptNotFound": "रसिद भेटिएन। रसिद नम्बर वा ग्राहकको नाम प्रयोग गर्नुहोस्।"
+    "receiptNotFound": "रसिद भेटिएन। रसिद नम्बर वा ग्राहकको नाम प्रयोग गर्नुहोस्।",
+    "split": "नगद + UPI"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3792,7 +3799,8 @@
     "itemAdjustHint": "اضبط الإجمالي الجديد باستخدام + أو − وراجعه قبل التأكيد.",
     "subtotal": "المجموع الفرعي",
     "findCustomer": "ابحث في الفرع بالهاتف أو الاسم (3–80)",
-    "receiptNotFound": "لم يتم العثور على إيصال مطابق. جرّب رقم الإيصال أو اسم العميل."
+    "receiptNotFound": "لم يتم العثور على إيصال مطابق. جرّب رقم الإيصال أو اسم العميل.",
+    "split": "نقدي + UPI"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4266,7 +4274,8 @@
     "itemAdjustHint": "Réglez le nouveau total avec + ou − et vérifiez avant de confirmer.",
     "subtotal": "Sous-total",
     "findCustomer": "Rechercher dans la succursale par téléphone ou nom (3–80)",
-    "receiptNotFound": "Aucun reçu trouvé. Essayez le numéro du reçu ou le nom du client."
+    "receiptNotFound": "Aucun reçu trouvé. Essayez le numéro du reçu ou le nom du client.",
+    "split": "Espèces + UPI"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4740,7 +4749,8 @@
     "itemAdjustHint": "Usa + o − para fijar el nuevo total y revísalo antes de confirmar.",
     "subtotal": "Subtotal",
     "findCustomer": "Buscar en la sucursal por teléfono o nombre (3–80)",
-    "receiptNotFound": "No se encontró el recibo. Prueba con el número de recibo o el nombre del cliente."
+    "receiptNotFound": "No se encontró el recibo. Prueba con el número de recibo o el nombre del cliente.",
+    "split": "Efectivo + UPI"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5214,7 +5224,8 @@
     "itemAdjustHint": "Use + ou − para definir o novo total e confira antes de confirmar.",
     "subtotal": "Subtotal",
     "findCustomer": "Pesquisar na filial por telefone ou nome (3–80)",
-    "receiptNotFound": "Nenhum recibo encontrado. Tente o número do recibo ou o nome do cliente."
+    "receiptNotFound": "Nenhum recibo encontrado. Tente o número do recibo ou o nome do cliente.",
+    "split": "Dinheiro + UPI"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5688,7 +5699,8 @@
     "itemAdjustHint": "Atur total baru dengan + atau − dan periksa sebelum konfirmasi.",
     "subtotal": "Subtotal",
     "findCustomer": "Cari di cabang dengan telepon atau nama (3–80)",
-    "receiptNotFound": "Struk tidak ditemukan. Coba nomor struk atau nama pelanggan."
+    "receiptNotFound": "Struk tidak ditemukan. Coba nomor struk atau nama pelanggan.",
+    "split": "Tunai + UPI"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6162,7 +6174,8 @@
     "itemAdjustHint": "ใช้ + หรือ − เพื่อกำหนดยอดรวมใหม่และตรวจสอบก่อนยืนยัน",
     "subtotal": "ยอดรวมก่อนภาษี",
     "findCustomer": "ค้นหาในสาขาด้วยเบอร์โทรหรือชื่อ (3–80)",
-    "receiptNotFound": "ไม่พบใบเสร็จ ลองใช้เลขใบเสร็จหรือชื่อลูกค้า"
+    "receiptNotFound": "ไม่พบใบเสร็จ ลองใช้เลขใบเสร็จหรือชื่อลูกค้า",
+    "split": "เงินสด + UPI"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6636,7 +6649,8 @@
     "itemAdjustHint": "Mit + oder − den neuen Gesamtbestand einstellen und vor dem Bestätigen prüfen.",
     "subtotal": "Zwischensumme",
     "findCustomer": "In der Filiale nach Telefon oder Name suchen (3–80)",
-    "receiptNotFound": "Kein Beleg gefunden. Belegnummer oder Kundenname eingeben."
+    "receiptNotFound": "Kein Beleg gefunden. Belegnummer oder Kundenname eingeben.",
+    "split": "Bargeld + UPI"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -7110,7 +7124,8 @@
     "itemAdjustHint": "Tumia + au − kuweka jumla mpya na uhakiki kabla ya kuthibitisha.",
     "subtotal": "Jumla ndogo",
     "findCustomer": "Tafuta kwa simu au jina katika tawi (3–80)",
-    "receiptNotFound": "Risiti haijapatikana. Jaribu nambari ya risiti au jina la mteja."
+    "receiptNotFound": "Risiti haijapatikana. Jaribu nambari ya risiti au jina la mteja.",
+    "split": "Fedha taslimu + UPI"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7584,7 +7599,8 @@
     "itemAdjustHint": "Stel met + of − het nieuwe totaal in en controleer het voor bevestiging.",
     "subtotal": "Subtotaal",
     "findCustomer": "Zoek in filiaal op telefoon of naam (3–80)",
-    "receiptNotFound": "Geen bon gevonden. Probeer het bonnummer of de klantnaam."
+    "receiptNotFound": "Geen bon gevonden. Probeer het bonnummer of de klantnaam.",
+    "split": "Contant + UPI"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -8058,6 +8074,7 @@
     "itemAdjustHint": "Imposta il nuovo totale con + o − e controllalo prima di confermare.",
     "subtotal": "Subtotale",
     "findCustomer": "Cerca in filiale per telefono o nome (3–80)",
-    "receiptNotFound": "Nessuna ricevuta trovata. Prova il numero della ricevuta o il nome del cliente."
+    "receiptNotFound": "Nessuna ricevuta trovata. Prova il numero della ricevuta o il nome del cliente.",
+    "split": "Contanti + UPI"
   }
 }
