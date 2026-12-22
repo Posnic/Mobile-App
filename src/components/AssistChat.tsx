@@ -486,6 +486,11 @@ function PurchasePlanEditor({
   );
 }
 
+const snapshotExports = new Set([
+  "business_review",
+  "comparison",
+  "quote_funnel",
+]);
 const checkedReports = new Set([
   "employee_sales",
   "employee_performance",
@@ -493,8 +498,7 @@ const checkedReports = new Set([
   "customer_ranking",
   "customer_breakdown",
   "business_health",
-  "business_review",
-  "comparison",
+  ...snapshotExports,
 ]);
 
 type Entry = {
@@ -3308,7 +3312,7 @@ export function AssistChat({
     });
   };
   function exportPermission(reply: AssistTurn | SavedMessage["payload"]) {
-    if (reply.intent === "business_review" || reply.intent === "comparison") {
+    if (snapshotExports.has(reply.intent ?? "")) {
       const exchange = reply.exchange_id;
       if (
         !branchId ||
