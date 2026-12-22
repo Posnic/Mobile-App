@@ -140,6 +140,7 @@
   "close": "Close",
   "noHeld": "No held sales yet",
   "subtotal": "Subtotal",
+  "findCustomer": "Search branch by phone or name (3–80 characters)",
   "receiptNotFound": "No matching receipt. Try the receipt number or customer name.",
   "noReceipts": "Completed sales will appear here.",
   "clear": "Clear",

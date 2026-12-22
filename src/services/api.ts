@@ -329,6 +329,38 @@ export class PosnicApi {
     );
     return { shop, items };
   }
+  async customerSearch(shop: Shop, query: string) {
+    if (
+      !shop.permissions.customerLookup ||
+      !shop.permissions.customerWrite ||
+      !shop.permissions.sell
+    )
+      throw new ApiError("permissionDenied", 403);
+    const answer = z
+      .object({
+        shopId: z.literal(shop.id),
+        branchId: z.literal(shop.branchId),
+        staffId: z.literal(shop.staffId),
+        customers: z
+          .array(
+            z.object({
+              id: z.string().regex(/^branch_[a-f0-9]{24}$/),
+              name: z.string().max(200),
+              phone: z.string().regex(/^[0-9]{0,4}$/),
+            }),
+          )
+          .max(10),
+      })
+      .safeParse(
+        await this.request(
+          "/mobile/v1/customers/search",
+          { query },
+          await credentials.get(this.base),
+        ),
+      );
+    if (!answer.success) throw new ApiError("invalidServer", 409);
+    return answer.data.customers;
+  }
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
@@ -450,6 +482,7 @@ export const bootstrap = z.object({
       sell: z.boolean(),
       quickSale: z.boolean(),
       customerWrite: z.boolean(),
+      customerLookup: z.boolean().optional(),
       itemWrite: z.boolean(),
       priceOverride: z.boolean(),
       manualUpi: z.boolean(),
