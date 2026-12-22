@@ -188,10 +188,20 @@ for (const width of [320, 390, 768, 1024]) {
       ] as const) {
         code = status;
         await save.click();
-        await expect(report.getByText(message, { exact: false })).toBeVisible();
-        await report
-          .getByText(message, { exact: false })
-          .scrollIntoViewIfNeeded();
+        if (status === 403) {
+          await expect(page.getByTestId("assist-report")).toHaveCount(0);
+          await expect(page.getByTestId("report-export")).toHaveCount(0);
+          const notices = page.getByText(message, { exact: true });
+          await expect(notices).toHaveCount(2);
+          await notices.first().scrollIntoViewIfNeeded();
+        } else {
+          await expect(
+            report.getByText(message, { exact: false }),
+          ).toBeVisible();
+          await report
+            .getByText(message, { exact: false })
+            .scrollIntoViewIfNeeded();
+        }
         await page.screenshot({
           path: join(dir!, "health-" + width + "-" + status + ".png"),
         });
@@ -202,6 +212,12 @@ for (const width of [320, 390, 768, 1024]) {
           await expect(save).toHaveText("Save full report as CSV");
         }
       }
+      code = 200;
+      await ask("Refresh my health report after access is restored");
+      await expect(page.getByTestId("assist-report")).toHaveCount(1);
+      await expect(save).toHaveText("Save full report as CSV");
+      await ask("Show another complete health report");
+      await expect(page.getByTestId("assist-report")).toHaveCount(2);
       response = { ...proof.report, complete: false };
       await ask("Review business health again");
       await expect(page.getByTestId("assist-report")).toHaveCount(3);
@@ -268,6 +284,7 @@ for (const width of [320, 390, 768, 1024]) {
           wrongOutletHidden: true,
           mixedInventoryHidden: true,
           revokedReportsHidden: true,
+          deniedExportRemovedReports: true,
         }),
       );
     },

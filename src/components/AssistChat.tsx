@@ -2952,7 +2952,7 @@ export function AssistChat({
   };
   // Recheck visible reports before rendering the follow-up. Replace the
   // entire reply so report controls and feedback disappear with the figures.
-  const refreshOpenReports = async () => {
+  const refreshOpenReports = async (deniedHealthBranch?: string) => {
     const live = new Set(
       entries.filter((row) => checkedReports.has(row.reply.intent ?? "")),
     );
@@ -2966,16 +2966,26 @@ export function AssistChat({
     if (!live.size && !restored.size) return;
     let allowed = new Set<string>();
     let answer = t("permissionDenied");
-    try {
-      if (conversation) allowed = await api.reportAccess(conversation);
-    } catch (error) {
-      answer = error instanceof ApiError ? t(error.message) : t("networkError");
+    if (!deniedHealthBranch) {
+      try {
+        if (conversation) allowed = await api.reportAccess(conversation);
+      } catch (error) {
+        answer =
+          error instanceof ApiError ? t(error.message) : t("networkError");
+      }
     }
+    // A health export denial applies to this outlet. Do not wait for
+    // another request or hide unrelated reports in the same conversation.
+    const restricted = (reply: AssistTurn | SavedMessage["payload"]) =>
+      deniedHealthBranch
+        ? reply.intent === "business_health" &&
+          reply.scope?.branch_id === deniedHealthBranch
+        : !allowed.has(reply.exchange_id ?? "");
     if (!mounted.current) return;
     if (live.size)
       setEntries((rows) =>
         rows.map((row) =>
-          live.has(row) && !allowed.has(row.reply.exchange_id ?? "")
+          live.has(row) && restricted(row.reply)
             ? { question: row.question, reply: { answer } }
             : row,
         ),
@@ -2983,7 +2993,7 @@ export function AssistChat({
     if (restored.size)
       setSaved((rows) =>
         rows.map((row) =>
-          restored.has(row) && !allowed.has(row.payload.exchange_id ?? "")
+          restored.has(row) && restricted(row.payload)
             ? { ...row, payload: { answer } }
             : row,
         ),
@@ -3360,7 +3370,15 @@ export function AssistChat({
         !reply.health_export
       )
         return null;
-      return () => api.healthCsv(reply, branchId);
+      return async () => {
+        try {
+          return await api.healthCsv(reply, branchId);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 403)
+            await refreshOpenReports(branchId);
+          throw error;
+        }
+      };
     }
     if (
       reply.intent &&
