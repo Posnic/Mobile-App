@@ -1634,6 +1634,7 @@ export function AssistChat({
   const revealedTurn = useRef(-1);
   const turnOffsets = useRef<number[]>([]);
   const lastReview = useRef<string | undefined>(undefined);
+  const lastSaleChange = useRef<AssistTurn | undefined>(undefined);
   const [access, setAccess] = useState<AssistAccess>();
   const [initialRevision, setInitialRevision] = useState<string>();
   const [accessState, setAccessState] = useState<AccessState>("ready");
@@ -7836,6 +7837,21 @@ export function AssistChat({
                   <Text
                     accessibilityLiveRegion="polite"
                     testID="assist-sale-change"
+                    key={entries[i]?.changedSale}
+                    onLayout={({ nativeEvent: { layout } }) => {
+                      if (
+                        i !== entries.length - 1 ||
+                        lastSaleChange.current === reply
+                      )
+                        return;
+                      lastSaleChange.current = reply;
+                      requestAnimationFrame(() => {
+                        if (mounted.current && lastSaleChange.current === reply)
+                          revealTurn(
+                            (turnOffsets.current[i] ?? 0) + layout.y - 4,
+                          );
+                      });
+                    }}
                     style={{
                       backgroundColor: p.soft,
                       color: p.ink,

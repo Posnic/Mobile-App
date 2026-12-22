@@ -184,10 +184,16 @@ for (const width of [320, 390, 768, 1024]) {
         await page.screenshot({
           path: join(dir!, "health-" + width + "-" + status + ".png"),
         });
+        if (status === 409) {
+          await expect(save).toHaveCount(0);
+          await ask("Refresh the complete business health report");
+          await expect(page.getByTestId("assist-report")).toHaveCount(2);
+          await expect(save).toHaveText("Save full report as CSV");
+        }
       }
       response = { ...proof.report, complete: false };
       await ask("Review business health again");
-      await expect(page.getByTestId("assist-report")).toHaveCount(2);
+      await expect(page.getByTestId("assist-report")).toHaveCount(3);
       await expect(report.getByTestId("report-export")).toHaveCount(0);
       response = {
         ...proof.report,
@@ -199,7 +205,7 @@ for (const width of [320, 390, 768, 1024]) {
         page.getByText(/This connection belongs to another shop/),
       ).toBeVisible();
       await expect(page.getByText("Wrong outlet response")).toHaveCount(0);
-      await expect(page.getByTestId("assist-report")).toHaveCount(2);
+      await expect(page.getByTestId("assist-report")).toHaveCount(3);
       expect(requests).toEqual([200, 409, 403]);
       expect(downloads).toEqual(["posnic-report.csv"]);
       expect(errors).toEqual([]);

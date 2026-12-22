@@ -211,6 +211,41 @@ test("performance summaries reconcile table-first currencies with and without mi
   }) as any;
   assert.equal(result.presentations[0].warning, "Missing costs");
   assert.equal(result.presentations[2].stats[1][1], "-0.500");
+  const health = {
+    ...summary,
+    columns: ["Measure", "Previous", "Current", "Change"],
+  };
+  const impact = { ...drivers, columns: ["Component", "Profit impact"] };
+  const reviewed = checkReportReply({
+    ...profit,
+    presentations: [health, impact],
+  }) as any;
+  assert.equal(reviewed.presentations[1].columns[1], "Profit impact");
+  assert.equal(reviewed.presentations[1].stats[1][1], "-0.500");
+  rejected({
+    ...profit,
+    presentations: [
+      health,
+      {
+        ...impact,
+        rows: [
+          ["Revenue", 1.005],
+          ["Goods cost", -2.004],
+        ],
+      },
+    ],
+  });
+  rejected({
+    ...profit,
+    presentations: [
+      health,
+      { ...impact, columns: ["Component", "Profit impact (USD)"] },
+    ],
+  });
+  rejected({
+    ...profit,
+    presentations: [{ ...chart, columns: impact.columns }, table],
+  });
   rejected({
     ...profit,
     presentations: [

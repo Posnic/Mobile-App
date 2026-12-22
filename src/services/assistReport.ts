@@ -630,6 +630,8 @@ function reviewCharts(views: ReportView[], scope: unknown) {
       !chart?.waterfall ||
       digits === undefined ||
       chart.stats ||
+      chart.columns[0] !== "Component" ||
+      !["Impact", "Profit impact"].includes(chart.columns[1] ?? "") ||
       chart.waterfall.unit !== table.currency
     )
       return null;
@@ -672,16 +674,22 @@ function reviewCharts(views: ReportView[], scope: unknown) {
     chart.stats = net
       .slice(1)
       .map((n, k) => [table.columns[k + 1]!, Number(n).toFixed(digits)]);
-    pairs.push(chart, {
-      version: 1,
-      title: table.title,
-      columns: table.columns,
-      currency: table.currency,
-      currencyDigits: digits,
-      layout: "profitReconciliation",
-      groupColumns: [1, 2],
-      rows: amounts,
-    });
+    // Validate the derived three-stat pair as a reconciliation. Keep the
+    // original review heading for display and export. Standalone profit
+    // explanations still require currency and margin statistics.
+    pairs.push(
+      { ...chart, columns: ["Component", "Impact"] },
+      {
+        version: 1,
+        title: table.title,
+        columns: table.columns,
+        currency: table.currency,
+        currencyDigits: digits,
+        layout: "profitReconciliation",
+        groupColumns: [1, 2],
+        rows: amounts,
+      },
+    );
   }
   return pairs.length && !validBalances(pairs, scope) ? null : views;
 }
