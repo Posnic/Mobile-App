@@ -6,6 +6,7 @@ export interface InventoryItem extends Item {
   tracked: boolean;
   quantity: number | null;
   revision: string;
+  detailsRevision?: string;
   supplierId: string;
   supplierName: string;
   categoryId: string;
