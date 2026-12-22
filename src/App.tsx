@@ -64,6 +64,7 @@ import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
 
+import { CashReturnPanel } from "./components/CashReturnPanel";
 import { PosnicApi, type ServerReceipt } from "./services/api";
 
 import { SyncWorker } from "./services/sync";
@@ -3528,6 +3529,27 @@ function Till() {
                       )}
                     </>
                   )}
+                {shop.baseUrl && (
+                  <CashReturnPanel
+                    key={JSON.stringify([
+                      shop.baseUrl,
+                      shop.id,
+                      shop.staffId,
+                      shop.branchId,
+                      serverReceipt.returnJournal,
+                    ])}
+                    receipt={serverReceipt}
+                    base={shop.baseUrl}
+                    locale={locale}
+                    run={run}
+                    money={(n) =>
+                      formatMoney(n, serverReceipt.currency, locale)
+                    }
+                    help={help}
+                    field={field}
+                    button={button}
+                  />
+                )}
                 {button(t("back"), () => setServerReceipt(null))}
               </>
             ) : (

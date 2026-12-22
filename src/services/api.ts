@@ -329,6 +329,73 @@ export class PosnicApi {
     );
     return { shop, items };
   }
+  async returnPreview(
+    receipt: ServerReceipt,
+    selection: { key: string; quantity: number; damaged: boolean }[],
+    reason: string,
+  ) {
+    if (
+      receipt.method !== "cash" ||
+      !receipt.returnJournal ||
+      !receipt.returnIds ||
+      !selection.length
+    )
+      throw Error("permissionDenied");
+    const quote = z
+      .object({
+        review: z.string().regex(/^[0-9a-f]{24}$/),
+        journal: z.literal(receipt.returnJournal),
+        receipt: z.literal(receipt.receipt),
+        currency: z.literal(receipt.currency),
+        amount: z.number().int().positive().max(receipt.total),
+        reason: z.literal(reason.trim()),
+        items: z
+          .array(
+            z.object({
+              name: z.string(),
+              quantity: z.number().int().positive(),
+              damaged: z.boolean(),
+            }),
+          )
+          .length(selection.length),
+      })
+      .parse(
+        await this.request(
+          "/mobile/v1/returns/preview",
+          {
+            journal: receipt.returnJournal,
+            count: receipt.returnIds.length,
+            selection,
+            reason,
+          },
+          await credentials.get(this.base),
+        ),
+      );
+    if (
+      quote.items.some(
+        (i, n) =>
+          i.quantity !== selection[n]?.quantity ||
+          i.damaged !== selection[n]?.damaged,
+      )
+    )
+      throw Error("invalidServer");
+    return quote;
+  }
+  async returnConfirm(review: string, amount: number) {
+    return z
+      .object({
+        returnId: z.string().min(1),
+        review: z.literal(review),
+        amount: z.literal(amount),
+      })
+      .parse(
+        await this.request(
+          "/mobile/v1/returns/confirm",
+          { review },
+          await credentials.get(this.base),
+        ),
+      );
+  }
   async customerSearch(shop: Shop, query: string) {
     if (
       !shop.permissions.customerLookup ||
@@ -526,6 +593,11 @@ const receiptPage = z.object({
         id: z.string(),
         receipt: z.string(),
         billNumber: z.string().optional(),
+        returnJournal: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        returnIds: z.array(z.string()).optional(),
         received: minor.optional(),
         change: minor.optional(),
         createdAt: z.string(),
@@ -542,6 +614,7 @@ const receiptPage = z.object({
               unit: z.string().max(30).optional(),
               price: minor,
               amount: minor.optional(),
+              returnKey: z.string().optional(),
             }),
           )
           .max(500),
