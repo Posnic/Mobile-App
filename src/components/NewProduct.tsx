@@ -542,7 +542,13 @@ export function NewProduct({
               {draft.form.tracked ? draft.form.opening || "0" : t("none")}
             </Text>
             <Text style={{ color: c.muted }}>
-              {t(draft.submitted ? "productSavePending" : "productOpeningHelp")}
+              {t(
+                draft.submitted
+                  ? "productSavePending"
+                  : draft.form.tracked
+                    ? "productOpeningHelp"
+                    : "inventoryNotTracked",
+              )}
             </Text>
           </View>
           {!draft.submitted &&
@@ -690,6 +696,9 @@ export function NewProduct({
             })}
           {toggle("weighed", t("productFractional"))}
           {toggle("tracked", t("productTrackStock"))}
+          {!draft.form.tracked && (
+            <Text style={{ color: c.muted }}>{t("stockEnableOpening")}</Text>
+          )}
           {draft.form.tracked && (
             <>
               {field("opening", t("productOpening"), true)}

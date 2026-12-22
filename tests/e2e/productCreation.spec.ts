@@ -158,6 +158,9 @@ for (const retry of [false, true])
     await page
       .getByRole("button", { name: "Market supplier", exact: true })
       .click();
+    await expect(
+      page.getByText("Turn on Track stock to enter opening stock."),
+    ).toBeVisible();
     await page
       .getByRole("switch", { name: "Track stock", exact: true })
       .click();

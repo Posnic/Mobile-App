@@ -622,19 +622,22 @@ export function Inventory({
         {iconButton(t("back"), "arrow-left", goBack)}
         <View style={{ flex: 1 }}>
           {title(
-            view === "home"
-              ? "inventory"
-              : kind !== "items" && view === "find"
-                ? kind === "suppliers"
-                  ? "inventorySuppliers"
-                  : "categories"
-                : view === "review"
-                  ? "inventoryReview"
-                  : draft
-                    ? "inventory" + draft.mode
-                    : "inventoryFind",
+            view === "itemHistory"
+              ? "inventoryHistory"
+              : view === "home"
+                ? "inventory"
+                : kind !== "items" && view === "find"
+                  ? kind === "suppliers"
+                    ? "inventorySuppliers"
+                    : "categories"
+                  : view === "review"
+                    ? "inventoryReview"
+                    : draft
+                      ? "inventory" + draft.mode
+                      : "inventoryFind",
           )}
           {view !== "home" &&
+            view !== "itemHistory" &&
             !["complete", "cancelled"].includes(
               draft?.operation?.state || "",
             ) && (
@@ -968,7 +971,12 @@ export function Inventory({
                 <Text style={s.strong}>{r.name}</Text>
                 {"tracked" in r && (
                   <Text style={s.muted}>
-                    {r.quantity === null ? "—" : r.quantity / 1000} {r.unit}
+                    {r.tracked
+                      ? [
+                          r.quantity === null ? "—" : r.quantity / 1000,
+                          r.unit,
+                        ].join(" ")
+                      : t("inventoryNotTracked")}
                     {r.supplierName ? " · " + r.supplierName : ""}
                     {!r.active ? " · " + t("inventoryInactive") : ""}
                   </Text>
@@ -1005,11 +1013,13 @@ export function Inventory({
               <Image source={{ uri: selected.image }} style={s.image} />
             )}
             <Text style={s.heading}>{selected.name}</Text>
-            <Text style={s.text}>
-              {t("inventoryOnHand")}:{" "}
-              {selected.quantity === null ? "—" : selected.quantity / 1000}{" "}
-              {selected.unit}
-            </Text>
+            {selected.tracked && (
+              <Text style={s.text}>
+                {t("inventoryOnHand")}:{" "}
+                {selected.quantity === null ? "—" : selected.quantity / 1000}{" "}
+                {selected.unit}
+              </Text>
+            )}
             <Text style={s.muted}>
               {selected.barcode} · {selected.category} · {selected.supplierName}
             </Text>
@@ -1036,7 +1046,10 @@ export function Inventory({
             />
           )}
           {!selected.tracked && (
-            <Text style={s.muted}>{t("inventoryNotTracked")}</Text>
+            <View style={s.card}>
+              <Text style={s.strong}>{t("inventoryNotTracked")}</Text>
+              <Text style={s.text}>{t("stockEnableAtTill")}</Text>
+            </View>
           )}
           {button(t("inventoryHistory"), async () => {
             const page = await api.history(selected.id);
@@ -1251,6 +1264,11 @@ export function Inventory({
       {view === "itemHistory" && selected && (
         <>
           <Text style={s.heading}>{selected.name}</Text>
+          {!movements.length && !next && (
+            <View style={s.card}>
+              <Text style={s.text}>{t("stockNoMovements")}</Text>
+            </View>
+          )}
           {movements.map((m) => (
             <View key={m.id} style={s.card}>
               <Text style={s.text}>
