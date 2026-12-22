@@ -490,6 +490,15 @@ const snapshotExports = new Set([
   "business_review",
   "comparison",
   "quote_funnel",
+  "profit_opportunities",
+  "purchase_budget",
+  "sales_forecast",
+  "daily_discounts",
+  "daily_refunds",
+  "weekly_sales",
+  "monthly_sales",
+  "payment_mix",
+  "category_performance",
 ]);
 const checkedReports = new Set([
   "employee_sales",
