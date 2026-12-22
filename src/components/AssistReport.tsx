@@ -199,8 +199,10 @@ function Timeline({
   const [side, setSide] = useState(false);
   const { height: screenHeight } = useWindowDimensions();
   const period = salesPeriod(v, ix);
-  const compactPeriod = !!salesPeriod(v, 0) && screenHeight < 610;
-  const height = compactPeriod ? (side ? 60 : 104) : side
+  // Keep the scale beside the plot on short screens so the selected
+  // point and navigation remain visible above the message composer.
+  const compactTrend = screenHeight < 610 && (!!salesPeriod(v, 0) || (!scatter && !forecast));
+  const height = compactTrend ? (side ? 60 : 104) : side
     ? screenHeight < 420
       ? 72
       : 102
@@ -323,15 +325,16 @@ function Timeline({
   return (
     <>
       {" "}
+      {side && compactTrend && heading}
       <View
         testID="report-timeline"
         onLayout={(e) => setSide(e.nativeEvent.layout.width >= 500)}
         style={{ flexDirection: side ? "row" : "column", gap: side ? 16 : 5 }}
       >
-        <View style={side ? { flex: 1 } : { gap: compactPeriod ? 2 : 5 }}>
+        <View style={side ? { flex: 1 } : { gap: compactTrend ? 2 : 5 }}>
           {!side && heading}
-          <View style={compactPeriod ? { flexDirection: "row", gap: 6, direction: "ltr" } : undefined}>
-            {compactPeriod ? (
+          <View style={compactTrend ? { flexDirection: "row", gap: 6, direction: "ltr" } : undefined}>
+            {compactTrend ? (
               <View style={{ height, justifyContent: "space-between", maxWidth: "35%" }}>
                 <Text style={muted}>{value(max)}</Text>
                 <Text style={muted}>{value(min)}</Text>
@@ -339,7 +342,7 @@ function Timeline({
             ) : (
               <Text style={muted}>{value(max)}</Text>
             )}
-            <View style={compactPeriod ? { flex: 1 } : side ? undefined : { gap: 5 }}>
+            <View style={compactTrend ? { flex: 1 } : side ? undefined : { gap: 5 }}>
               <Pressable
                 testID="trend-plot"
                 accessible
@@ -488,7 +491,7 @@ function Timeline({
                   </View>
                 )}
               </Pressable>
-              {!compactPeriod && <Text style={muted}>{value(min)}</Text>}
+              {!compactTrend && <Text style={muted}>{value(min)}</Text>}
               <View
                 style={{
                   flexDirection: "row",
@@ -512,7 +515,7 @@ function Timeline({
             side ? { width: 242, justifyContent: "center", gap: 10 } : undefined
           }
         >
-          {side && !compactPeriod && heading}
+          {side && !compactTrend && heading}
           <View
             style={{
               backgroundColor: p.soft,
@@ -535,7 +538,7 @@ function Timeline({
                 {period && !scatter ? " · " + period : ""}
               </Text>
               <Text style={{ color: p.ink, fontSize: 18, fontWeight: "700" }}>
-                {(scatter || (side && compactPeriod)) && v.currency ? v.currency + " " : ""}
+                {(scatter || (side && compactTrend)) && v.currency ? v.currency + " " : ""}
                 {point ? value(point.value) : missing}
               </Text>
               {v.rows[ix]?.map((cell, j) =>
