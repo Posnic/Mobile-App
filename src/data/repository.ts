@@ -840,6 +840,31 @@ export class Repository {
       ]);
     });
   }
+  async attachBranchCustomer(
+    expected: Shop,
+    cartId: string,
+    customer: Customer,
+  ) {
+    return this.serial(async () => {
+      const shop = await this.authorized("customerLookup");
+      await this.authorized("customerWrite");
+      await this.authorized("sell");
+      const cart = await this.store.get<Cart>("cart");
+      if (
+        shop.mode !== "live" ||
+        shop.id !== expected.id ||
+        shop.branchId !== expected.branchId ||
+        shop.staffId !== expected.staffId ||
+        shop.baseUrl !== expected.baseUrl ||
+        !cart ||
+        cart.id !== cartId ||
+        !/^branch_[a-f0-9]{24}$/.test(customer.id) ||
+        !/^[0-9]{0,4}$/.test(customer.phone)
+      )
+        throw Error("permissionDenied");
+      await this.store.batch([{ key: "cart", value: { ...cart, customer } }]);
+    });
+  }
   async selectCustomer(id: string) {
     return this.serial(async () => {
       await this.authorized("customerWrite");
@@ -912,6 +937,8 @@ export class Repository {
       if (cart.lines.some((line) => !line.itemId))
         await this.authorized("quickSale");
       if (cart.customer) await this.authorized("customerWrite");
+      if (cart.customer?.id.startsWith("branch_"))
+        await this.authorized("customerLookup");
       if (
         cart.lines.some(
           (line) =>

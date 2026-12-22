@@ -1067,3 +1067,45 @@ test("reuse an existing customer without duplicating local records or losing car
   await assert.rejects(repo.selectCustomer("missing"), /notFound/);
   assert.equal((await repo.load()).cart.customer?.id, id);
 });
+
+test("branch customer selection is scoped and keeps only the masked phone suffix", async () => {
+  const { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    permissions: {
+      ...trainingShop.permissions,
+      customerLookup: true,
+      customerWrite: true,
+    },
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  const customer = {
+    id: "branch_" + "f".repeat(24),
+    name: "Shopper",
+    phone: "2345",
+  };
+  await assert.rejects(
+    repo.attachBranchCustomer(
+      { ...shop, branchId: "elsewhere" },
+      cart.id,
+      customer,
+    ),
+    /permissionDenied/,
+  );
+  await assert.rejects(
+    repo.attachBranchCustomer(shop, cart.id, {
+      ...customer,
+      phone: "9000012345",
+    }),
+    /permissionDenied/,
+  );
+  await repo.attachBranchCustomer(shop, cart.id, customer);
+  const stored = await repo.load();
+  assert.deepEqual(stored.cart.customer, customer);
+  assert.equal(stored.customers.length, 0);
+});
