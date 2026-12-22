@@ -2155,6 +2155,36 @@ function Till() {
           close={() => go(screen === "aiAssistSettings" ? "more" : "sell")}
         />
       );
+    // A refresh can withdraw sell permission while a basket or tender is open.
+    // Leave the stored basket and unsent receipts intact for recovery.
+    if (
+      !shop.permissions.sell &&
+      ([
+        "code",
+        "quantity",
+        "cart",
+        "payment",
+        "card",
+        "cash",
+        "upi",
+        "held",
+        "customer",
+      ].includes(screen) ||
+        (!shop.capabilities.inventory && ["sell", "quick"].includes(screen)))
+    )
+      return (
+        <>
+          {heading(t("permissionDenied"))}
+          {button(
+            t("connection"),
+            () => go("connection"),
+            true,
+            false,
+            "review-access",
+          )}
+          {button(t("more"), () => go("more"))}
+        </>
+      );
     if (screen === "inventory" && !shop.capabilities.inventory)
       return (
         <>
