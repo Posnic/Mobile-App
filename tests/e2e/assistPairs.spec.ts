@@ -36,6 +36,7 @@ for (const width of [320, 390, 768, 1024]) {
             shop: {
               ...trainingShop,
               id: "shop1",
+              branchId: proof.mixed.scope.branch_id,
               capabilities: {
                 ...trainingShop.capabilities,
                 saleSync: true,
@@ -54,6 +55,16 @@ for (const width of [320, 390, 768, 1024]) {
             },
           };
         else if (path.endsWith("/ask")) data = { data: response };
+        else if (
+          path.endsWith("/history/" + response.conversation_id) &&
+          new URL(req.url()).searchParams.get("view") === "report_access"
+        )
+          data = {
+            data: {
+              _id: response.conversation_id,
+              exchanges: [response.exchange_id],
+            },
+          };
         else return route.fulfill({ status: 404, json: {} });
         await route.fulfill({ json: data });
       });

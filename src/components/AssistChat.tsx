@@ -494,6 +494,7 @@ const checkedReports = new Set([
   "customer_breakdown",
   "business_health",
   "business_review",
+  "comparison",
 ]);
 
 type Entry = {
@@ -3307,7 +3308,7 @@ export function AssistChat({
     });
   };
   function exportPermission(reply: AssistTurn | SavedMessage["payload"]) {
-    if (reply.intent === "business_review") {
+    if (reply.intent === "business_review" || reply.intent === "comparison") {
       const exchange = reply.exchange_id;
       if (
         !branchId ||
@@ -3316,7 +3317,7 @@ export function AssistChat({
         !exchange
       )
         return null;
-      // A review CSV is assembled locally from the saved snapshot. Check
+      // A report CSV is assembled locally from the saved snapshot. Check
       // current access before exporting and again after a native picker.
       return async () => {
         const allowed = await refreshOpenReports();
