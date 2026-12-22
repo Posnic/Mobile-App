@@ -2998,6 +2998,7 @@ export function AssistChat({
             : row,
         ),
       );
+    return allowed;
   };
   useEffect(() => {
     const entry = queue[0];
@@ -3159,7 +3160,9 @@ export function AssistChat({
             entry.selection?.check,
             entry.selection?.movementItemId,
           )
-          .finally(refreshOpenReports);
+          .finally(async () => {
+            await refreshOpenReports();
+          });
         const basket =
           reply.intent === "sale_checkout_action" &&
           reply.action &&
@@ -3304,6 +3307,23 @@ export function AssistChat({
     });
   };
   function exportPermission(reply: AssistTurn | SavedMessage["payload"]) {
+    if (reply.intent === "business_review") {
+      const exchange = reply.exchange_id;
+      if (
+        !branchId ||
+        reply.scope?.branch_id !== branchId ||
+        !conversation ||
+        !exchange
+      )
+        return null;
+      // A review CSV is assembled locally from the saved snapshot. Check
+      // current access before exporting and again after a native picker.
+      return async () => {
+        const allowed = await refreshOpenReports();
+        if (!allowed?.has(exchange))
+          throw new ApiError("permissionDenied", 403);
+      };
+    }
     if (
       reply.intent !== "stock_ageing" &&
       !(
