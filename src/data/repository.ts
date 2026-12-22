@@ -810,13 +810,19 @@ export class Repository {
       await this.store.batch([{ key: "cart", value: cart }]);
     });
   }
-  async hold() {
+  async hold(label?: string) {
     return this.serial(async () => {
       await this.authorized("sell");
       const cart = await this.store.get<Cart>("cart");
       if (!cart?.lines.length) throw new Error("emptyCart");
       await this.store.batch([
-        { key: "held:" + cart.id, value: cart },
+        {
+          key: "held:" + cart.id,
+          value: {
+            ...cart,
+            holdLabel: (label ?? cart.holdLabel ?? "").trim().slice(0, 40),
+          },
+        },
         { key: "cart", value: this.newCart() },
       ]);
     });
@@ -832,6 +838,15 @@ export class Repository {
         { key: "cart", value: held },
         { key: "held:" + id, value: null },
       ]);
+    });
+  }
+  async selectCustomer(id: string) {
+    return this.serial(async () => {
+      await this.authorized("customerWrite");
+      const customer = await this.store.get<Customer>("customer:" + id);
+      if (!customer || customer.id !== id) throw new Error("notFound");
+      const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
+      await this.store.batch([{ key: "cart", value: { ...cart, customer } }]);
     });
   }
   async customer(name: string, phone: string) {
@@ -988,6 +1003,8 @@ export class Repository {
             "total",
             "tax",
             "cash",
+            "cashReceived",
+            "change",
             "upi",
             "card",
             "unverified",

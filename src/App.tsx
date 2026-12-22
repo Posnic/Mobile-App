@@ -26,6 +26,7 @@ import {
   FlatList,
   Image,
   Linking,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -50,6 +51,7 @@ import { openStorage } from "./data/openStorage";
 import { Repository } from "./data/repository";
 import { useShopWording } from "./i18n/useShopWording";
 import {
+  lineAmounts,
   formatMoney,
   normalizeDigits,
   parseMoney,
@@ -186,6 +188,20 @@ function Till() {
     null,
   );
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    // Keep the product grid stable between pointer down and blur on desktop.
+    const show = Keyboard.addListener("keyboardDidShow", () =>
+      setKeyboardOpen(true),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboardOpen(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const [receiptQuery, setReceiptQuery] = useState("");
   const [authorizationCode, setAuthorizationCode] = useState("");
   const accountRequest = useRef<AbortController | null>(null);
@@ -266,6 +282,10 @@ function Till() {
     [note, setNote] = useState(""),
     [cash, setCash] = useState(""),
     [code, setCode] = useState("");
+  const [holdDraft, setHoldDraft] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
   const [name, setName] = useState(""),
     [phone, setPhone] = useState(""),
     [itemPrice, setItemPrice] = useState(""),
@@ -331,6 +351,22 @@ function Till() {
     };
   }, [screen, locked, state?.catalogueUpdatedAt]);
   const money = (value: number) => formatMoney(value, currency, locale);
+  const catalogueSearchActive = screen === "sell" && keyboardOpen;
+  const itemSummary = (lines: Sale["cart"]["lines"]) => {
+    const weighed = lines.some(
+      (line) => line.quantityScale === 1000 || line.unit,
+    );
+    const count = weighed
+      ? lines.length
+      : lines.reduce((n, line) => n + line.quantity, 0);
+    return weighed
+      ? t("items") +
+          " · " +
+          lines
+            .map((line) => line.quantity + (line.unit ? " " + line.unit : ""))
+            .join(" + ")
+      : count + " " + t(count === 1 ? "item" : "items");
+  };
   const sum = totals(state?.cart.lines ?? []);
   const account = shop ? selectedAccount(shop, accountId) : null;
   useEffect(() => {
@@ -1115,6 +1151,7 @@ function Till() {
       setLastSale(sale);
       setReceiptDetails(false);
       setScreen("done");
+      setQuery("");
       setAmount("");
       setNote("");
       if (state.settings.autoPrint && state.settings.printer === "system") {
@@ -1320,7 +1357,11 @@ function Till() {
           accessibilityLabel={
             key === "delete" ? t("remove") : key === "clear" ? t("clear") : key
           }
-          style={({ pressed }) => [styles.key, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.key,
+            moneyPad && { minHeight: dimensions.height < 760 ? 44 : 50 },
+            pressed && styles.pressed,
+          ]}
           onPress={() => {
             if (key === "delete") onChange(value.slice(0, -1));
             else if (key === "clear") onChange("");
@@ -1391,8 +1432,9 @@ function Till() {
           </View>
         </View>
       ))}
-      {row(t("total"), money(sum.total))}
+      {sum.tax > 0 && row(t("subtotal"), money(sum.total - sum.tax))}
       {sum.tax > 0 && row(t("tax"), money(sum.tax))}
+      {row(t("total"), money(sum.total))}
     </>
   );
 
@@ -1650,6 +1692,22 @@ function Till() {
                   )}
                 </React.Fragment>
               ))}
+              {!localSetup && (
+                <>
+                  {button(
+                    t("trainingStart"),
+                    () =>
+                      void run(async () => {
+                        await repo.startTraining();
+                        go("sell");
+                      }),
+                    false,
+                    false,
+                    "start-training",
+                  )}
+                  {help(t("trainingHelp"))}
+                </>
+              )}
               {!!authorizationCode && (
                 <>
                   {help(t("authorizeInBrowser") + " " + authorizationCode)}
@@ -1678,6 +1736,7 @@ function Till() {
                 </View>
                 {help(t("selfHostedHelp"))}
                 {button(t("connectLocalShop"), () => {
+                  setError("");
                   setLocalMethod("menu");
                   setLocalSetup(true);
                 })}
@@ -1926,22 +1985,6 @@ function Till() {
               )}
             </View>
           )}
-          {!localSetup && (
-            <>
-              {button(
-                t("trainingStart"),
-                () =>
-                  void run(async () => {
-                    await repo.startTraining();
-                    go("sell");
-                  }),
-                false,
-                false,
-                "start-training",
-              )}
-              {help(t("trainingHelp"))}
-            </>
-          )}
         </>
       );
     if (screen === "language")
@@ -2183,55 +2226,64 @@ function Till() {
                   {button(t("stayWifi"), () => setInternetOfferDismissed(true))}
                 </View>
               )}
-            <View style={styles.segments}>
-              {shop.mode === "live" && shop.capabilities.inventory && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("inventory")}
-                  disabled={busy}
-                  onPress={() => go("inventory")}
-                  style={({ pressed }) => [
-                    styles.segment,
-                    { alignItems: "center", paddingHorizontal: 2 },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  {icon("package")}
-                  <Text
-                    style={[
-                      styles.buttonText,
-                      { fontSize: 13, textAlign: "center" },
+            {!catalogueSearchActive && (
+              <View style={styles.segments}>
+                {shop.mode === "live" && shop.capabilities.inventory && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("inventory")}
+                    disabled={busy}
+                    onPress={() => go("inventory")}
+                    style={({ pressed }) => [
+                      styles.segment,
+                      { alignItems: "center", paddingHorizontal: 2 },
+                      pressed && styles.pressed,
                     ]}
                   >
-                    {t("inventory")}
-                  </Text>
-                </Pressable>
-              )}
-              {(["sell", "quick"] as const).map((tab) => (
-                <Pressable
-                  key={tab}
-                  accessibilityRole="tab"
-                  aria-selected={screen === tab}
-                  accessibilityState={{ selected: screen === tab }}
-                  onPress={() => go(tab)}
-                  style={[
-                    styles.segment,
-                    screen === tab && styles.segmentActive,
-                  ]}
-                >
-                  <Text
+                    {icon("package")}
+                    <Text
+                      style={[
+                        styles.buttonText,
+                        { fontSize: 13, textAlign: "center" },
+                      ]}
+                    >
+                      {t("inventory")}
+                    </Text>
+                  </Pressable>
+                )}
+                {(["sell", "quick"] as const).map((tab) => (
+                  <Pressable
+                    key={tab}
+                    accessibilityRole="tab"
+                    aria-selected={screen === tab}
+                    accessibilityState={{ selected: screen === tab }}
+                    onPress={() => go(tab)}
                     style={[
-                      styles.buttonText,
-                      screen === tab && { color: palette.accent },
+                      styles.segment,
+                      screen === tab && styles.segmentActive,
                     ]}
                   >
-                    {t(tab === "sell" ? "items" : "quick")}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.buttonText,
+                        screen === tab && { color: palette.accent },
+                      ]}
+                    >
+                      {t(tab === "sell" ? "items" : "quick")}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             {screen === "sell" ? (
               <>
+                {!catalogueSearchActive &&
+                  !!state.held.length &&
+                  menu(
+                    "pause-circle",
+                    t("held") + " · " + state.held.length,
+                    "held",
+                  )}
                 <View style={styles.searchRow}>
                   <TextInput
                     accessibilityLabel={t("search")}
@@ -2258,59 +2310,74 @@ function Till() {
                         });
                     }}
                   />
-                  {iconButton("grid", t("code"), () => go("code"))}
-                  {iconButton("maximize", t("scan"), () => go("scanner"))}
-                  {iconButton("camera", t("photoTitle"), () =>
-                    go("photoOrders"),
+                  {!!query && iconButton("x", t("clear"), () => setQuery(""))}
+                  {!catalogueSearchActive && (
+                    <>
+                      {iconButton("grid", t("code"), () => go("code"))}
+                      {iconButton("maximize", t("scan"), () => go("scanner"))}
+                      {iconButton("camera", t("photoTitle"), () =>
+                        go("photoOrders"),
+                      )}
+                    </>
                   )}
                 </View>
-                <View style={styles.searchRow}>
-                  <ScrollView
-                    style={{ flex: 1 }}
-                    scrollsToTop={false}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.categories}
-                  >
-                    <Pressable
-                      testID="favourites-filter"
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: favouritesOnly }}
-                      onPress={() => setFavouritesOnly(!favouritesOnly)}
-                      style={[styles.chip, favouritesOnly && styles.chipActive]}
+                {!catalogueSearchActive && (
+                  <View style={styles.searchRow}>
+                    <ScrollView
+                      style={{ flex: 1 }}
+                      scrollsToTop={false}
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={[
+                        styles.categories,
+                        { flexWrap: "nowrap" },
+                      ]}
                     >
-                      <Text style={styles.small}>{"☆ " + t("favourites")}</Text>
-                    </Pressable>
-                    {["", ...state.catalogue.categories].map((cat) => (
                       <Pressable
-                        key={cat}
-                        onPress={() => setCategory(cat)}
+                        testID="favourites-filter"
                         accessibilityRole="button"
-                        aria-selected={category === cat}
-                        accessibilityState={{ selected: category === cat }}
+                        accessibilityState={{ selected: favouritesOnly }}
+                        onPress={() => setFavouritesOnly(!favouritesOnly)}
                         style={[
                           styles.chip,
-                          category === cat && styles.chipActive,
+                          favouritesOnly && styles.chipActive,
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.small,
-                            category === cat && { color: palette.accent },
-                          ]}
-                        >
-                          {cat || t("all")}
+                        <Text style={styles.small}>
+                          {"☆ " + t("favourites")}
                         </Text>
                       </Pressable>
-                    ))}
-                  </ScrollView>
-                  {iconButton(
-                    "refresh-cw",
-                    t("refresh"),
-                    () => void refreshList(),
-                    syncing || refreshingList,
-                  )}
-                </View>
+                      {["", ...state.catalogue.categories].map((cat) => (
+                        <Pressable
+                          key={cat}
+                          onPress={() => setCategory(cat)}
+                          accessibilityRole="button"
+                          aria-selected={category === cat}
+                          accessibilityState={{ selected: category === cat }}
+                          style={[
+                            styles.chip,
+                            category === cat && styles.chipActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.small,
+                              category === cat && { color: palette.accent },
+                            ]}
+                          >
+                            {cat || t("all")}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                    {iconButton(
+                      "refresh-cw",
+                      t("refresh"),
+                      () => void refreshList(),
+                      syncing || refreshingList,
+                    )}
+                  </View>
+                )}
                 <FlatList
                   scrollsToTop={false}
                   scrollEnabled={false}
@@ -2481,28 +2548,22 @@ function Till() {
               </>
             ) : (
               <>
-                <Text style={styles.amount}>
+                <Text
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                  style={[styles.amount, { marginVertical: 2, fontSize: 34 }]}
+                >
                   {amount ? money(safeAmount(amount)) : money(0)}
                 </Text>
-                {field(t("description") + " · " + t("optional"), note, setNote)}
+                <TextInput
+                  accessibilityLabel={t("description") + " · " + t("optional")}
+                  placeholder={t("description") + " · " + t("optional")}
+                  placeholderTextColor={palette.muted}
+                  value={note}
+                  onChangeText={setNote}
+                  style={[styles.input, { margin: 0, minHeight: 44 }]}
+                />
                 {keypad(amount, setAmount, true)}
-                {button(
-                  t("add"),
-                  () =>
-                    void run(async () => {
-                      await repo.addQuick(
-                        parseMoney(amount),
-                        note || t("quickSale"),
-                      );
-                      setAmount("");
-                      setNote("");
-                      go("cart");
-                    }),
-                  true,
-                  !amount ||
-                    safeAmount(amount) <= 0 ||
-                    !shop.permissions.quickSale,
-                )}
               </>
             )}
           </>
@@ -2597,6 +2658,8 @@ function Till() {
                   go("customer");
                 },
               )}
+            {!state.cart.lines.length &&
+              button(t("add"), () => go("sell"), true)}
             {cartView()}
             {button(
               t("charge") + " · " + money(sum.total),
@@ -2605,11 +2668,29 @@ function Till() {
               !state.cart.lines.length || sum.total <= 0,
               "take-payment",
             )}
+            {!!state.cart.lines.length &&
+              field(
+                t("held") + " · " + t("name") + " (" + t("optional") + ")",
+                holdDraft?.id === state.cart.id
+                  ? holdDraft.label
+                  : (state.cart.holdLabel ?? ""),
+                (label) =>
+                  setHoldDraft({
+                    id: state.cart.id,
+                    label: label.slice(0, 40),
+                  }),
+                { testID: "hold-label" },
+              )}
             {button(
               t("hold"),
               () =>
                 void run(async () => {
-                  await repo.hold();
+                  await repo.hold(
+                    holdDraft?.id === state.cart.id
+                      ? holdDraft.label
+                      : undefined,
+                  );
+                  setHoldDraft(null);
                   go("held");
                 }),
               false,
@@ -2624,9 +2705,7 @@ function Till() {
             <View style={styles.center}>
               {heading(t("charge"))}
               <Text style={styles.amount}>{money(sum.total)}</Text>
-              <Text style={styles.small}>
-                {state.cart.lines.length} {t("items")}
-              </Text>
+              <Text style={styles.small}>{itemSummary(state.cart.lines)}</Text>
             </View>
             {(shop.paymentMethods ?? ["cash", "upi"]).includes("cash") &&
               actionRow(
@@ -2648,7 +2727,11 @@ function Till() {
               actionRow(
                 "maximize",
                 t("upi"),
-                t("manualPayment"),
+                !shop.upiAccounts.some((a) => a.active)
+                  ? t("noUpi")
+                  : !shop.permissions.manualUpi
+                    ? t("upiUnavailable")
+                    : t("manualPayment"),
                 () => go("upi"),
                 !state.cart.lines.length ||
                   !shop.permissions.manualUpi ||
@@ -2703,9 +2786,12 @@ function Till() {
             <View style={styles.categories}>
               {[
                 sum.total,
-                ...[10000, 20000, 50000, 100000]
+                ...(currency === "INR"
+                  ? [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
+                  : [10000, 20000, 50000, 100000]
+                )
                   .filter((n) => n > sum.total)
-                  .slice(0, 2),
+                  .slice(0, 3),
               ].map((value) => (
                 <Pressable
                   key={value}
@@ -2724,7 +2810,6 @@ function Till() {
                 Math.max(0, (cash ? safeAmount(cash) : sum.total) - sum.total),
               ),
             )}
-            {help(t("savedLocally"))}
             {button(
               t("done") + " · " + t("cashReceived"),
               () => void finish("cash"),
@@ -2825,9 +2910,41 @@ function Till() {
             {receiptDetails && back("receipts")}
             {lastSale ? (
               <>
-                <View style={styles.success}>{icon("check", 36)}</View>
-                <View style={styles.center}>{heading(t("saved"))}</View>
-                <Text style={styles.amount}>{money(lastSale.total)}</Text>
+                {!receiptDetails && (
+                  <View style={styles.center}>
+                    {icon("check", 28)}
+                    {heading(t("saved"))}
+                  </View>
+                )}
+                {lastSale.payment.method === "cash" && (
+                  <View testID="change-due" accessibilityLiveRegion="polite">
+                    {row(
+                      t("cashReceived"),
+                      formatMoney(
+                        lastSale.payment.received,
+                        lastSale.currency,
+                        locale,
+                      ),
+                    )}
+                    <Text
+                      style={[
+                        styles.amount,
+                        { fontSize: 30, marginVertical: 6 },
+                      ]}
+                    >
+                      {t("change")}{" "}
+                      {formatMoney(
+                        lastSale.payment.change,
+                        lastSale.currency,
+                        locale,
+                      )}
+                    </Text>
+                  </View>
+                )}
+                {row(
+                  t("total"),
+                  formatMoney(lastSale.total, lastSale.currency, locale),
+                )}
                 {message(
                   t(
                     lastSale.training
@@ -2840,6 +2957,42 @@ function Till() {
                 <Text selectable style={styles.body} testID="receipt-number">
                   {lastSale.receipt}
                 </Text>
+                {receiptDetails && (
+                  <View testID="sale-lines">
+                    {help(
+                      new Date(lastSale.createdAt).toLocaleString(locale, {
+                        dateStyle: "medium",
+                        timeStyle: "long",
+                      }),
+                    )}
+                    {help(t(lastSale.payment.method))}
+                    {!!lastSale.cart.customer?.name &&
+                      help(lastSale.cart.customer.name)}
+                    {lastSale.cart.lines.map((line) => (
+                      <View key={line.id} style={styles.cartLine}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.body}>{line.name}</Text>
+                          <Text style={styles.small}>
+                            {line.quantity} {line.unit} ×{" "}
+                            {formatMoney(line.price, lastSale.currency, locale)}
+                          </Text>
+                        </View>
+                        <Text style={styles.value}>
+                          {formatMoney(
+                            lineAmounts(line).total,
+                            lastSale.currency,
+                            locale,
+                          )}
+                        </Text>
+                      </View>
+                    ))}
+                    {lastSale.tax > 0 &&
+                      row(
+                        t("tax"),
+                        formatMoney(lastSale.tax, lastSale.currency, locale),
+                      )}
+                  </View>
+                )}
                 {lastSale.cloudReceivedAt &&
                   help(
                     t("cloudReceived") +
@@ -2906,7 +3059,7 @@ function Till() {
                     shop.permissions.receiptPrint !== true,
                     "refresh-print-status",
                   )}
-                {receiptDetails && (
+                {receiptDetails && receiptOrder.current.length > 1 && (
                   <View style={styles.row}>
                     <View style={{ flex: 1 }}>
                       {button(
@@ -2946,6 +3099,7 @@ function Till() {
                   t("newSale"),
                   () => {
                     setLastSale(null);
+                    setQuery("");
                     go("sell");
                   },
                   true,
@@ -3013,11 +3167,18 @@ function Till() {
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.body}>
-                    {cart.customer?.name || t("heldAt")}
+                    {[cart.holdLabel, cart.customer?.name]
+                      .filter(Boolean)
+                      .join(" · ") || t("heldAt")}
+                  </Text>
+                  <Text numberOfLines={2} style={styles.small}>
+                    {cart.lines
+                      .map((l) => l.quantity + " × " + l.name)
+                      .join(", ")}
                   </Text>
                   <Text style={styles.small}>
                     {new Date(cart.createdAt).toLocaleTimeString(locale)} ·{" "}
-                    {cart.lines.length} {t("items")}
+                    {itemSummary(cart.lines)}
                   </Text>
                 </View>
                 <Text style={styles.value}>
@@ -3088,6 +3249,7 @@ function Till() {
                         month: "short",
                         hour: "2-digit",
                         minute: "2-digit",
+                        timeZoneName: "short",
                       })}{" "}
                       · {t(sale.training ? "training" : sale.sync)} ·{" "}
                       {t(sale.payment.method)}
@@ -3108,6 +3270,32 @@ function Till() {
             {field(t("phone") + " · " + t("optional"), phone, setPhone, {
               phone: true,
             })}
+            {shop.permissions.customerWrite && (name.trim() || phone.trim())
+              ? state.customers
+                  .filter(
+                    (c) =>
+                      (!name.trim() ||
+                        c.name
+                          .toLocaleLowerCase(locale)
+                          .includes(name.trim().toLocaleLowerCase(locale))) &&
+                      (!phone.trim() || c.phone.includes(phone.trim())),
+                  )
+                  .slice(0, 5)
+                  .map((c) => (
+                    <View key={c.id}>
+                      {actionRow(
+                        "user",
+                        c.name || t("customer"),
+                        c.phone ? "•••• " + c.phone.slice(-4) : t("customer"),
+                        () =>
+                          void run(async () => {
+                            await repo.selectCustomer(c.id);
+                            go("cart");
+                          }),
+                      )}
+                    </View>
+                  ))
+              : null}
             {button(
               t("save"),
               () =>
@@ -3175,12 +3363,19 @@ function Till() {
             {field(
               t("receipts") + " · " + t("customer"),
               serverQuery,
-              setServerQuery,
+              (value) => {
+                setServerQuery(value);
+                setServerSearched(false);
+                setServerReceipt(null);
+                setServerReceipts([]);
+                setServerCursor(null);
+              },
             )}
             {button(
               t("olderReceipts"),
               () =>
                 void run(async () => {
+                  Keyboard.dismiss();
                   setServerReceipt(null);
                   setServerReceipts([]);
                   setServerCursor(null);
@@ -3197,11 +3392,19 @@ function Till() {
               true,
               busy || shop.mode === "training" || !shop.baseUrl,
             )}
-            {serverSearched && !serverReceipts.length && help(t("noReceipts"))}
+            {serverSearched &&
+              !serverReceipts.length &&
+              help(t(searchedQuery.trim() ? "receiptNotFound" : "noReceipts"))}
             {serverReceipt ? (
               <>
                 {heading(serverReceipt.receipt)}
-                {help(new Date(serverReceipt.createdAt).toLocaleString(locale))}
+                {!!serverReceipt.billNumber && help(serverReceipt.billNumber)}
+                {help(
+                  new Date(serverReceipt.createdAt).toLocaleString(locale, {
+                    dateStyle: "medium",
+                    timeStyle: "long",
+                  }),
+                )}
                 {serverReceipt.lines.map((line, index) => (
                   <View key={index}>
                     {row(
@@ -3210,7 +3413,7 @@ function Till() {
                         line.quantity +
                         (line.unit ? " " + line.unit : ""),
                       formatMoney(
-                        line.price * line.quantity,
+                        line.amount ?? Math.round(line.price * line.quantity),
                         serverReceipt.currency,
                         locale,
                       ),
@@ -3225,7 +3428,38 @@ function Till() {
                     locale,
                   ),
                 )}
+                {serverReceipt.tax > 0 &&
+                  row(
+                    t("tax"),
+                    formatMoney(
+                      serverReceipt.tax,
+                      serverReceipt.currency,
+                      locale,
+                    ),
+                  )}
                 {help(t(serverReceipt.method))}
+                {serverReceipt.method === "cash" &&
+                  serverReceipt.received != null &&
+                  serverReceipt.change != null && (
+                    <>
+                      {row(
+                        t("cashReceived"),
+                        formatMoney(
+                          serverReceipt.received,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                      {row(
+                        t("change"),
+                        formatMoney(
+                          serverReceipt.change,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                    </>
+                  )}
                 {button(t("back"), () => setServerReceipt(null))}
               </>
             ) : (
@@ -3240,6 +3474,7 @@ function Till() {
                   >
                     <View style={{ flex: 1 }}>
                       <Text style={styles.body}>{receipt.receipt}</Text>
+                      {!!receipt.billNumber && help(receipt.billNumber)}
                       <Text style={styles.small}>
                         {new Date(receipt.createdAt).toLocaleString(locale)} ·{" "}
                         {receipt.customer}
@@ -3534,7 +3769,9 @@ function Till() {
                   .length,
               ),
             )}
-            {shop.capabilities.cloudDelivery ? (
+            {shop.mode === "training" ? (
+              row(t("receipts"), String(state.sales.length))
+            ) : shop.capabilities.cloudDelivery ? (
               <>
                 {row(
                   t("cloudReceived"),
@@ -4355,15 +4592,49 @@ function Till() {
                 />
               ) : undefined
             }
-            contentContainerStyle={styles.content}
+            contentContainerStyle={
+              screen === "quick"
+                ? [
+                    styles.content,
+                    { paddingVertical: 6, paddingBottom: 6, gap: 6 },
+                  ]
+                : styles.content
+            }
           >
             {content()}
           </GestureScroll>
+          {screen === "quick" &&
+            shop?.permissions.sell &&
+            !locked &&
+            repo &&
+            state && (
+              <View style={styles.checkoutDock}>
+                {button(
+                  t("add"),
+                  () =>
+                    void run(async () => {
+                      await repo.addQuick(
+                        parseMoney(amount),
+                        note || t("quickSale"),
+                      );
+                      setAmount("");
+                      setNote("");
+                      go("cart");
+                    }),
+                  true,
+                  !amount ||
+                    safeAmount(amount) <= 0 ||
+                    !shop.permissions.quickSale,
+                )}
+              </View>
+            )}
           {shop?.mode === "live" &&
+            shop.permissions.sell &&
+            !catalogueSearchActive &&
             shop.baseUrl &&
             shop.capabilities.aiAssist &&
             !locked &&
-            (screen === "sell" || screen === "quick") && (
+            screen === "sell" && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="AI Assist"
@@ -4381,10 +4652,11 @@ function Till() {
                 <Feather name="zap" size={21} color={palette.onAccent} />
               </Pressable>
             )}
-          {shop &&
+          {shop?.permissions.sell &&
             state &&
             !locked &&
-            (screen === "sell" || screen === "quick") && (
+            !catalogueSearchActive &&
+            screen === "sell" && (
               <View style={styles.checkoutDock}>
                 <Pressable
                   testID="view-cart"
@@ -4844,7 +5116,7 @@ function makeStyles(p: {
     },
     keypad: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     key: {
-      width: "31.5%",
+      width: "30%",
       flexGrow: 1,
       minHeight: 62,
       borderRadius: 16,
