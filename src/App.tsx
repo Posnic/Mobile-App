@@ -2384,6 +2384,7 @@ function Till() {
                   </View>
                 )}
                 <FlatList
+                  keyboardShouldPersistTaps="handled"
                   scrollsToTop={false}
                   scrollEnabled={false}
                   key={columns}
@@ -2430,7 +2431,10 @@ function Till() {
                         testID={"item-" + item.id}
                         accessibilityRole="button"
                         accessibilityLabel={item.name + " " + money(item.price)}
-                        onPress={() => void addItem(item)}
+                        onPress={() => {
+                          if (catalogueSearchActive) Keyboard.dismiss();
+                          void addItem(item);
+                        }}
                         style={({ pressed }) => [
                           { width: "100%" },
                           pressed && styles.pressed,
@@ -2652,26 +2656,30 @@ function Till() {
         return (
           <>
             {back()}
-            {shop.permissions.customerWrite &&
-              button(
-                state.cart.customer?.name ||
-                  state.cart.customer?.phone ||
-                  "+ " + t("addCustomer"),
-                () => {
-                  setName("");
-                  setPhone("");
-                  go("customer");
-                },
-              )}
-            {!state.cart.lines.length &&
-              button(t("add"), () => go("sell"), true)}
-            {cartView()}
-            {button(
-              t("charge") + " · " + money(sum.total),
-              () => go("payment"),
-              true,
-              !state.cart.lines.length || sum.total <= 0,
-              "take-payment",
+            {!keyboardOpen && (
+              <>
+                {shop.permissions.customerWrite &&
+                  button(
+                    state.cart.customer?.name ||
+                      state.cart.customer?.phone ||
+                      "+ " + t("addCustomer"),
+                    () => {
+                      setName("");
+                      setPhone("");
+                      go("customer");
+                    },
+                  )}
+                {!state.cart.lines.length &&
+                  button(t("add"), () => go("sell"), true)}
+                {cartView()}
+                {button(
+                  t("charge") + " · " + money(sum.total),
+                  () => go("payment"),
+                  true,
+                  !state.cart.lines.length || sum.total <= 0,
+                  "take-payment",
+                )}
+              </>
             )}
             {!!state.cart.lines.length &&
               field(
@@ -2690,6 +2698,7 @@ function Till() {
               t("hold"),
               () =>
                 void run(async () => {
+                  Keyboard.dismiss();
                   await repo.hold(
                     holdDraft?.id === state.cart.id
                       ? holdDraft.label
