@@ -154,9 +154,14 @@ export function ProductAvailability({
               .join(" · ") || "—"}
           </Text>
           <Text style={{ color: colors.muted }}>
-            {t("availabilityStock")}:{" "}
-            {i.quantity === null ? "—" : i.quantity / 1000} {i.unit} ·{" "}
-            {i.supplierName || t("availability11")}
+            {i.tracked
+              ? [
+                  t("availabilityStock") + ":",
+                  i.quantity === null ? "—" : i.quantity / 1000,
+                  i.unit,
+                ].join(" ")
+              : t("inventoryNotTracked")}{" "}
+            · {i.supplierName || t("availability11")}
           </Text>
           {review && (
             <Text style={{ color: colors.muted }}>

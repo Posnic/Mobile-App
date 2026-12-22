@@ -2184,9 +2184,29 @@ function Till() {
                 </View>
               )}
             <View style={styles.segments}>
-              {shop.mode === "live" &&
-                shop.capabilities.inventory &&
-                iconButton("package", t("inventory"), () => go("inventory"))}
+              {shop.mode === "live" && shop.capabilities.inventory && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("inventory")}
+                  disabled={busy}
+                  onPress={() => go("inventory")}
+                  style={({ pressed }) => [
+                    styles.segment,
+                    { alignItems: "center", paddingHorizontal: 2 },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {icon("package")}
+                  <Text
+                    style={[
+                      styles.buttonText,
+                      { fontSize: 13, textAlign: "center" },
+                    ]}
+                  >
+                    {t("inventory")}
+                  </Text>
+                </Pressable>
+              )}
               {(["sell", "quick"] as const).map((tab) => (
                 <Pressable
                   key={tab}
