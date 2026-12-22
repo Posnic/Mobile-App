@@ -195,6 +195,22 @@ for (const width of [320, 390, 768, 1024]) {
       await ask("Review business health again");
       await expect(page.getByTestId("assist-report")).toHaveCount(3);
       await expect(report.getByTestId("report-export")).toHaveCount(0);
+      response = structuredClone(proof.report);
+      const stock = response.presentations.find(
+        (section: { title: string }) => section.title === "Current inventory",
+      );
+      expect(stock.rows[1]).toEqual(["Retail value", "INR 500.00"]);
+      stock.rows[1][1] = "USD 500.00";
+      response.answer = "Mixed inventory totals";
+      await ask("Recheck the inventory valuation in my health report");
+      const warning = page.getByText(/The figures could not be reconciled/);
+      await expect(warning).toBeVisible();
+      await expect(page.getByText("Mixed inventory totals")).toHaveCount(0);
+      await expect(page.getByTestId("assist-report")).toHaveCount(3);
+      await warning.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: join(dir!, "health-" + width + "-currency.png"),
+      });
       response = {
         ...proof.report,
         scope: { ...proof.report.scope, branch_id: "another-outlet" },
@@ -219,6 +235,7 @@ for (const width of [320, 390, 768, 1024]) {
           accessibility,
           incompleteExportHidden: true,
           wrongOutletHidden: true,
+          mixedInventoryHidden: true,
         }),
       );
     },

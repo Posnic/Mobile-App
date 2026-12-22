@@ -803,6 +803,43 @@ function verifiedAgeBands(v: z.infer<typeof ageingView>) {
   );
 }
 
+function validHealthInventory(section: ReportView, complete: boolean) {
+  if (section.title !== "Current inventory" || section.rows.length !== 4)
+    return false;
+  let currency: string | undefined;
+  let digits: number | undefined;
+  for (const [index, full, partial, excluded] of [
+    [0, "Purchase cost", "Known cost", "Excluded from cost"],
+    [1, "Retail value", "Known retail", "Excluded from retail"],
+  ] as const) {
+    const [label, amount] = section.rows[index]!;
+    const [reason, count] = section.rows[index + 2]!;
+    if (
+      reason !== excluded ||
+      typeof count !== "string" ||
+      !/^(0|[1-9]\d*)$/.test(count) ||
+      !Number.isSafeInteger(Number(count))
+    )
+      return false;
+    const missing = count !== "0";
+    if ((complete && missing) || label !== (missing ? partial : full))
+      return false;
+    if (missing && amount === "Unavailable") continue;
+    if (typeof amount !== "string") return false;
+    const money = /^([A-Z]{3}) (?:0|[1-9]\d*)(?:\.(\d{1,4}))?$/.exec(amount);
+    if (!money) return false;
+    const precision = money[2]?.length ?? 0;
+    if (
+      currency !== undefined &&
+      (money[1] !== currency || digits !== precision)
+    )
+      return false;
+    currency = money[1];
+    digits = precision;
+  }
+  return true;
+}
+
 // Health reports combine completed or current reporting windows with a
 // separate live inventory and accounts snapshot from the same outlet.
 function healthReview(r: Record<string, unknown>) {
@@ -835,26 +872,7 @@ function healthReview(r: Record<string, unknown>) {
     if (seen.has(columns)) return null;
     seen.add(columns);
     if (columns === "Measure|Value") {
-      if (
-        section.title !== "Current inventory" ||
-        section.rows.length !== 4 ||
-        !section.rows.every(
-          ([key, value]) =>
-            typeof key === "string" &&
-            typeof value === "string" &&
-            !!value.trim(),
-        ) ||
-        section.rows[2]?.[0] !== "Excluded from cost" ||
-        section.rows[3]?.[0] !== "Excluded from retail" ||
-        section.rows
-          .slice(2)
-          .some(
-            ([, count]) =>
-              !/^\d+$/.test(String(count)) ||
-              (r.complete === true && count !== "0"),
-          )
-      )
-        return null;
+      if (!validHealthInventory(section, r.complete === true)) return null;
     } else if (
       columns === "Age|Currency|Sales bills|Receivable|Purchases|Payable"
     ) {
@@ -872,6 +890,7 @@ function healthReview(r: Record<string, unknown>) {
 
 function validOpenBalances(section: ReportView) {
   const totals = new Map<string, { units: bigint; digits: number }>();
+  const precisions = new Map<string, number>();
   const bands = new Set<string>();
   for (const [age, code, bills, due, purchases, owed] of section.rows) {
     if (
@@ -895,12 +914,10 @@ function validOpenBalances(section: ReportView) {
       const digits = value.split(".")[1]?.length ?? 0;
       const key = name + " · " + code,
         previous = totals.get(key);
+      if (precisions.has(code) && precisions.get(code) !== digits) return false;
+      precisions.set(code, digits);
       const units = BigInt(value.replace(".", ""));
-      if (
-        (previous && previous.digits !== digits) ||
-        (!count && units !== BigInt(0))
-      )
-        return false;
+      if (!count && units !== BigInt(0)) return false;
       totals.set(key, {
         digits,
         units: (previous?.units ?? BigInt(0)) + units,

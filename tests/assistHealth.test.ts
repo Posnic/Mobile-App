@@ -102,6 +102,53 @@ test("health reports suppress stale and inconsistent sections as a unit", () => 
   ])
     assert.equal(intent({ ...reply, presentations }), "report_unavailable");
 });
+test("inventory figures retain their currency, precision and exclusion labels", () => {
+  const inventory = (rows: string[][], complete = true) =>
+    intent({
+      ...reply,
+      complete,
+      presentations: [summary, { ...stock, rows }, balances],
+    });
+  const rows = (cost: string, retail: string) => [
+    ["Purchase cost", cost],
+    ["Retail value", retail],
+    ...stock.rows.slice(2),
+  ];
+  for (const values of [
+    rows("KWD 5.000", "USD 8.000"),
+    rows("KWD 5.000", "KWD 8.00"),
+    rows("KWD 5.000", "KWD -8.000"),
+    rows("Unavailable", "KWD 8.000"),
+    rows("KWD 5.000", "KWD 8.0000x"),
+    [stock.rows[1]!, stock.rows[0]!, ...stock.rows.slice(2)],
+  ])
+    assert.equal(inventory(values), "report_unavailable");
+  const partial = [
+    ["Known cost", "Unavailable"],
+    ["Known retail", "KWD 8.000"],
+    ["Excluded from cost", "3"],
+    ["Excluded from retail", "1"],
+  ];
+  assert.equal(inventory(partial, false), "business_health");
+  assert.equal(inventory(partial), "report_unavailable");
+  assert.equal(
+    inventory([stock.rows[0]!, ...partial.slice(1)], false),
+    "report_unavailable",
+  );
+  assert.equal(inventory(rows("JPY 5", "JPY 8")), "business_health");
+  assert.equal(inventory(rows("CLF 5.0000", "CLF 8.0000")), "business_health");
+});
+test("receivables and payables use the same precision within each currency", () => {
+  const mixed = {
+    ...balances,
+    rows: [["1-30 days", "KWD", 1, "0.310", 1, "0.40"]],
+    stats: [balances.stats[0], ["Payable · KWD", "0.40"]],
+  };
+  assert.equal(
+    intent({ ...reply, presentations: [summary, stock, mixed] }),
+    "report_unavailable",
+  );
+});
 test("health CSV requires the checked table values and the original verification code", () => {
   const views = reportFields.presentations.parse(reply.presentations)!;
   const tables = views.map(({ snapshot_at, ...v }) => v);
