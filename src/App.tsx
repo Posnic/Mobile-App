@@ -5316,6 +5316,11 @@ function Till() {
               screen === "externalScanner" ? "none" : undefined
             }
             scrollRef={scrollRef}
+            revealFields={
+              screen === "inventory" ||
+              screen === "item" ||
+              shop?.permissions.sell === false
+            }
             width={dimensions.width}
             rtl={rtl}
             canGoBack={screen !== "sell" && !locked}
