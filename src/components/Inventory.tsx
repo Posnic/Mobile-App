@@ -64,6 +64,29 @@ export function Inventory({
     [shop.id, shop.branchId, shop.staffId, shop.baseUrl],
   );
   const [editing, setEditing] = useState(false);
+  type DetailField = "name" | "sku" | "barcode" | "supplier" | "legacy";
+  const [detail, setDetail] = useState<DetailField>("legacy");
+  const [identifier, setIdentifier] = useState("");
+  const [fieldError, setFieldError] = useState("");
+  const quantityInput = useRef<TextInput>(null);
+  const detailInput = useRef<TextInput>(null);
+  function finishEdit() {
+    setEditing(false);
+    setFieldError("");
+    if (draft) requestAnimationFrame(() => quantityInput.current?.focus());
+  }
+  function beginEdit(field: DetailField) {
+    if (!selected) return;
+    setDetail(field);
+    setIdentifier(field === "sku" ? selected.sku : selected.barcode || "");
+    setFieldError("");
+    setEditName(selected.name);
+    setSupplier(null);
+    setChoices(null);
+    setSupplierQuery("");
+    setEditing(true);
+    if (field === "supplier") return suppliers("");
+  }
   const [editName, setEditName] = useState("");
   const [supplier, setSupplier] = useState<InventoryReference | null>(null);
   const [choices, setChoices] = useState<InventoryReference[] | null>(null);
@@ -345,20 +368,60 @@ export function Inventory({
     setSupplierNext(page.next);
   }
   async function saveDetails() {
-    if (!selected || !canWrite || offline || !editing || draft) return;
+    if (
+      !selected ||
+      !canWrite ||
+      offline ||
+      !editing ||
+      (draft && draft.state !== "draft")
+    )
+      return;
     try {
-      const fresh = await api.editDetails(selected, {
-        ...(editName.trim() !== selected.name ? { name: editName.trim() } : {}),
+      const { fresh, previousRevision } = await api.editDetails(selected, {
+        ...(detail === "sku"
+          ? { sku: identifier.trim() }
+          : detail === "barcode"
+            ? { barcode: identifier.trim() }
+            : {}),
+        ...((detail === "name" || detail === "legacy") &&
+        editName.trim() !== selected.name
+          ? { name: editName.trim() }
+          : {}),
         ...(supplier && supplier.id !== selected.supplierId
           ? { supplierId: supplier.id }
           : {}),
       });
+      await store.cache(
+        "items",
+        "details-confirmed:" + fresh.id,
+        [fresh],
+        new Date().toISOString(),
+      );
       setRows((old) => old.map((r) => (r.id === fresh.id ? fresh : r)));
-      setSelected(fresh);
-      setEditing(false);
+      // A details save must never rebase a count over intervening sales.
+      const refreshLine = (item: InventoryItem) =>
+        item.revision === previousRevision
+          ? fresh
+          : { ...fresh, revision: item.revision, quantity: item.quantity };
+      if (draft?.lines.some((l) => l.item.id === fresh.id)) {
+        await save({
+          ...draft,
+          lines: draft.lines.map((l) =>
+            l.item.id === fresh.id ? { ...l, item: refreshLine(l.item) } : l,
+          ),
+        });
+      }
+      setSelected(draft ? refreshLine(selected) : fresh);
+      finishEdit();
       setMessage(t("itemEditSaved"));
     } catch (e) {
       const status = (e as { status?: number })?.status;
+      if (status === 422 && (detail === "barcode" || detail === "sku")) {
+        setFieldError(t("itemCodeTaken"));
+        requestAnimationFrame(() => detailInput.current?.focus());
+        return;
+      }
+      requestAnimationFrame(() => detailInput.current?.focus());
       setMessage(
         t(
           status === 409
@@ -591,7 +654,15 @@ export function Inventory({
       }
     >
       {glyph(icon || actionIcon(label), 19, primary ? "#fff" : colors.accent)}
-      <Text style={[s.strong, primary && { color: "#fff" }]}>{label}</Text>
+      <Text
+        style={[
+          s.strong,
+          { flexShrink: 1, textAlign: "center" },
+          primary && { color: "#fff" },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
   const iconButton = (
@@ -631,7 +702,7 @@ export function Inventory({
     if (view === "home") return back();
     if (view === "item") {
       if (editing || adjusting) {
-        setEditing(false);
+        finishEdit();
         setAdjusting(false);
         setMessage("");
         return;
@@ -1109,129 +1180,241 @@ export function Inventory({
               </Text>
             )}
             <Text style={s.muted}>
-              {draft && selected.barcode
-                ? t("availabilityBarcode") + ": " + selected.barcode + " · "
+              {selected.sku ? "SKU: " + selected.sku + " · " : ""}
+              {selected.barcode || selected.barcodes?.length
+                ? t("availabilityBarcode") +
+                  ": " +
+                  [...new Set([selected.barcode, ...(selected.barcodes || [])])]
+                    .filter(Boolean)
+                    .join(" · ") +
+                  " · "
                 : ""}
               {selected.category} · {selected.supplierName}
             </Text>
           </View>
-          {!draft && !adjusting && !editing && canWrite && (
-            <>
-              {selected.tracked &&
-                selected.quantity !== null &&
-                button(
-                  t("itemAdjust"),
-                  () => {
-                    setAdjusting(true);
-                    setQuantity(String(Math.max(0, selected.quantity!) / 1000));
-                  },
-                  true,
-                  "clipboard",
-                  true,
+          {!adjusting &&
+            !editing &&
+            canWrite &&
+            (!draft || draft.state === "draft") && (
+              <>
+                {!draft && selected.tracked && selected.quantity !== null && (
+                  <View style={[s.row, { flexWrap: "nowrap" }]}>
+                    {iconButton(t("inventoryDecrease"), "minus", () => {
+                      setAdjusting(true);
+                      setQuantity(
+                        String(Math.max(0, selected.quantity! / 1000 - 1)),
+                      );
+                    })}
+                    <View style={{ flex: 1 }}>
+                      {button(
+                        t("itemAdjust"),
+                        () => {
+                          setAdjusting(true);
+                          setQuantity(
+                            String(Math.max(0, selected.quantity!) / 1000),
+                          );
+                        },
+                        true,
+                        "clipboard",
+                        true,
+                      )}
+                    </View>
+                    {iconButton(t("inventoryIncrease"), "plus", () => {
+                      setAdjusting(true);
+                      setQuantity(
+                        String(Math.max(0, selected.quantity! / 1000) + 1),
+                      );
+                    })}
+                  </View>
                 )}
-              {!offline &&
-                (selected.detailsRevision ? (
-                  button(
-                    t("itemEditDetails"),
-                    () => {
-                      setEditName(selected.name);
-                      setSupplier(null);
-                      setChoices(null);
-                      setSupplierQuery("");
-                      setEditing(true);
-                    },
-                    true,
-                    "edit-2",
-                  )
-                ) : (
+                {offline ? (
+                  <Text style={s.muted}>{t("inventoryOnlineConfirm")}</Text>
+                ) : !selected.detailsRevision ? (
                   <Text style={s.muted}>{t("itemEditUpgrade")}</Text>
-                ))}
-            </>
-          )}
+                ) : selected.editIdentifiers ? (
+                  <View style={[s.row, { flexWrap: "wrap" }]}>
+                    {(["name", "sku", "barcode", "supplier"] as const).map(
+                      (field) =>
+                        field === "supplier" &&
+                        !shop.permissions.supplierRead ? null : (
+                          <View
+                            key={field}
+                            style={{ flexGrow: 1, flexBasis: "46%" }}
+                          >
+                            {button(
+                              t(
+                                {
+                                  name: "itemRename",
+                                  sku: "itemEditCode",
+                                  barcode: "itemEditBarcode",
+                                  supplier: "itemEditSupplier",
+                                }[field],
+                              ),
+                              () => beginEdit(field),
+                              true,
+                              field === "supplier" ? "users" : "edit-2",
+                            )}
+                          </View>
+                        ),
+                    )}
+                  </View>
+                ) : (
+                  <>
+                    {button(
+                      t("itemEditDetails"),
+                      () => beginEdit("legacy"),
+                      true,
+                      "edit-2",
+                    )}
+                    <Text style={s.muted}>{t("itemCodeUpgrade")}</Text>
+                  </>
+                )}
+              </>
+            )}
           {editing && canWrite && !offline && (
             <View style={s.card}>
-              <Text style={s.strong}>{t("itemEditName")}</Text>
-              <TextInput
-                accessibilityLabel={t("itemEditName")}
-                style={s.input}
-                value={editName}
-                onChangeText={setEditName}
-                maxLength={160}
-                editable={!busy}
-              />
-              {shop.permissions.supplierRead && (
+              {(detail === "sku" || detail === "barcode") && (
                 <>
-                  <Text style={s.text}>
-                    {supplier?.name ||
-                      selected.supplierName ||
-                      t("availability11")}
+                  <Text style={s.strong}>
+                    {detail === "sku"
+                      ? t("itemEditCode") + " (SKU)"
+                      : t("itemEditBarcode")}
                   </Text>
-                  {!choices ? (
-                    button(
-                      t("itemEditSupplier"),
-                      () => suppliers(""),
-                      true,
-                      "users",
-                    )
-                  ) : (
-                    <>
-                      <TextInput
-                        style={s.input}
-                        accessibilityLabel={t("itemSupplierSearch")}
-                        placeholder={t("itemSupplierSearch")}
-                        value={supplierQuery}
-                        editable={!busy}
-                        onChangeText={(v) => {
-                          setSupplierQuery(v);
-                          setChoices([]);
-                          setSupplierNext(null);
-                        }}
-                        onSubmitEditing={() =>
-                          void run(() => suppliers(supplierQuery))
-                        }
-                      />
-                      {button(
-                        t("itemSupplierSearch"),
-                        () => suppliers(supplierQuery),
-                        true,
-                        "search",
-                      )}
-                      {choices.map((r) => (
-                        <View key={r.id}>
-                          {button(
-                            r.name,
-                            () => {
-                              setSupplier(r);
-                              setChoices(null);
-                              setSupplierQuery("");
-                            },
-                            true,
-                            "user",
-                          )}
-                        </View>
-                      ))}
-                      {supplierNext &&
-                        button(t("loadMore"), () =>
-                          suppliers(supplierQuery, supplierNext),
-                        )}
-                    </>
+                  <TextInput
+                    ref={detailInput}
+                    autoFocus
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    accessibilityLabel={
+                      detail === "sku" ? "SKU" : t("availabilityBarcode")
+                    }
+                    style={s.input}
+                    value={identifier}
+                    onChangeText={(v) => {
+                      setIdentifier(v);
+                      setFieldError("");
+                    }}
+                    editable={!busy}
+                  />
+                  {!!fieldError && (
+                    <Text accessibilityRole="alert" style={s.strong}>
+                      {fieldError}
+                    </Text>
+                  )}
+                  {identifier.length > (detail === "sku" ? 80 : 128) && (
+                    <Text style={s.muted}>
+                      {identifier.length} / {detail === "sku" ? 80 : 128}
+                    </Text>
                   )}
                 </>
               )}
+              {(detail === "legacy" || detail === "name") && (
+                <>
+                  <Text style={s.strong}>{t("itemEditName")}</Text>
+                  <TextInput
+                    ref={detailInput}
+                    autoFocus
+                    accessibilityLabel={t("itemEditName")}
+                    style={s.input}
+                    value={editName}
+                    onChangeText={setEditName}
+                    maxLength={160}
+                    editable={!busy}
+                  />
+                </>
+              )}
+              {(detail === "supplier" || detail === "legacy") &&
+                shop.permissions.supplierRead && (
+                  <>
+                    <Text style={s.text}>
+                      {supplier?.name ||
+                        selected.supplierName ||
+                        t("availability11")}
+                    </Text>
+                    {!choices ? (
+                      button(
+                        t("itemEditSupplier"),
+                        () => suppliers(""),
+                        true,
+                        "users",
+                      )
+                    ) : (
+                      <>
+                        <TextInput
+                          style={s.input}
+                          accessibilityLabel={t("itemSupplierSearch")}
+                          placeholder={t("itemSupplierSearch")}
+                          value={supplierQuery}
+                          editable={!busy}
+                          onChangeText={(v) => {
+                            setSupplierQuery(v);
+                            setChoices([]);
+                            setSupplierNext(null);
+                          }}
+                          onSubmitEditing={() =>
+                            void run(() => suppliers(supplierQuery))
+                          }
+                        />
+                        {button(
+                          t("itemSupplierSearch"),
+                          () => suppliers(supplierQuery),
+                          true,
+                          "search",
+                        )}
+                        {choices.map((r) => (
+                          <View key={r.id}>
+                            {button(
+                              r.name,
+                              () => {
+                                setSupplier(r);
+                                setChoices(null);
+                                setSupplierQuery("");
+                              },
+                              true,
+                              "user",
+                            )}
+                          </View>
+                        ))}
+                        {supplierNext &&
+                          button(t("loadMore"), () =>
+                            suppliers(supplierQuery, supplierNext),
+                          )}
+                      </>
+                    )}
+                  </>
+                )}
               {button(
                 t("save"),
                 saveDetails,
-                !!editName.trim() &&
-                  (editName.trim() !== selected.name ||
-                    (!!supplier && supplier.id !== selected.supplierId)),
+                detail === "sku" || detail === "barcode"
+                  ? !!identifier.trim() &&
+                      !fieldError &&
+                      identifier.length <= (detail === "sku" ? 80 : 128) &&
+                      identifier.trim() !== selected[detail]
+                  : !!editName.trim() &&
+                      (editName.trim() !== selected.name ||
+                        (!!supplier && supplier.id !== selected.supplierId)),
                 "check",
                 true,
               )}
-              {button(t("cancel"), () => setEditing(false))}
+              {button(t("cancel"), finishEdit)}
             </View>
           )}
+          {!editing &&
+            !adjusting &&
+            button(t("inventoryHistory"), async () => {
+              if (offline) {
+                setMessage(t("inventoryOnlineConfirm"));
+                return;
+              }
+              const page = await api.history(selected.id);
+              setMovements(page.rows);
+              setNext(page.next);
+              setView("itemHistory");
+            })}
           {!draft && !adjusting && !editing && (
             <ProductAvailability
+              identifiersShown
               t={t}
               key={selected.id}
               items={[selected]}
@@ -1258,14 +1441,7 @@ export function Inventory({
             </View>
           )}
           {!editing &&
-            !adjusting &&
-            button(t("inventoryHistory"), async () => {
-              const page = await api.history(selected.id);
-              setMovements(page.rows);
-              setNext(page.next);
-              setView("itemHistory");
-            })}
-          {(adjusting || draft?.state === "draft") &&
+            (adjusting || draft?.state === "draft") &&
             canWrite &&
             selected.tracked && (
               <>
@@ -1296,6 +1472,7 @@ export function Inventory({
                       stepQuantity(-1),
                     )}
                     <TextInput
+                      ref={quantityInput}
                       accessibilityLabel={t("quantity")}
                       style={[
                         s.input,

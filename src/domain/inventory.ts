@@ -7,6 +7,7 @@ export interface InventoryItem extends Item {
   quantity: number | null;
   revision: string;
   detailsRevision?: string;
+  editIdentifiers?: boolean;
   supplierId: string;
   supplierName: string;
   categoryId: string;

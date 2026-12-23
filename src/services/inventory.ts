@@ -33,6 +33,7 @@ const row = z
   .object({ id: z.string(), name: z.string(), active: z.boolean() })
   .passthrough();
 const inventoryItem = row.extend({
+  editIdentifiers: z.boolean().optional(),
   detailsRevision: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -193,14 +194,28 @@ export class InventoryApi {
   }
   async editDetails(
     item: InventoryItem,
-    changes: { name?: string; supplierId?: string },
+    changes: {
+      name?: string;
+      supplierId?: string;
+      sku?: string;
+      barcode?: string;
+    },
   ) {
     if (!item.detailsRevision) throw Error("serverUpgrade");
+    if (
+      (changes.sku !== undefined || changes.barcode !== undefined) &&
+      !item.editIdentifiers
+    )
+      throw Error("serverUpgrade");
     const page = z
       .object({
         shopId: z.string(),
         branchId: z.string(),
         staffId: z.string(),
+        previousRevision: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
         item: inventoryItem,
       })
       .parse(
@@ -219,7 +234,10 @@ export class InventoryApi {
       throw Error("invalidServer");
     if (page.item.image?.startsWith("/"))
       page.item.image = new URL(page.item.image, this.shop.baseUrl).toString();
-    return page.item as InventoryItem;
+    return {
+      fresh: page.item as InventoryItem,
+      previousRevision: page.previousRevision,
+    };
   }
   async availability(
     id: string,

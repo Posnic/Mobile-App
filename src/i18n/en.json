@@ -557,5 +557,10 @@
   "replacementNone": "No matching standard products. Try another name or use the till for custom options and weighed items.",
   "exchangePreview": "Review exchange",
   "exchangeTitle": "Exchange",
-  "returnCashAmount": "Return {amount} in cash"
+  "returnCashAmount": "Return {amount} in cash",
+  "itemRename": "Edit item name",
+  "itemEditCode": "Edit item code",
+  "itemEditBarcode": "Edit barcode",
+  "itemCodeTaken": "Already in use. Enter a different value.",
+  "itemCodeUpgrade": "Update the shop server to edit item codes and barcodes."
 }
