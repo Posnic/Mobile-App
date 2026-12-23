@@ -115,6 +115,7 @@ type Screen =
   | "sell"
   | "quick"
   | "cart"
+  | "options"
   | "quantity"
   | "payment"
   | "card"
@@ -1184,6 +1185,24 @@ function Till() {
     setError("");
     setScreen("quantity");
   }
+  const [choice, setChoice] = useState<Item | null>(null);
+  const [family, setFamily] = useState<Item[]>([]);
+  const [picks, setPicks] = useState<number[][]>([]);
+  function selectOptionItem(item: Item) {
+    setChoice(item);
+    setPicks((item.groups ?? []).map(() => []));
+  }
+  async function openOptions(item: Item) {
+    const members = await repo!.variants(item);
+    const found = members.find((m) => m.id === item.id);
+    if (!found) throw Error("itemUnavailable");
+    setFamily(members);
+    selectOptionItem(found);
+    scans?.cancel();
+    scannerInput.current?.blur();
+    Keyboard.dismiss();
+    setScreen("options");
+  }
   const [unmatchedBarcode, setUnmatchedBarcode] = useState("");
   async function acceptProductScan(value: string) {
     let item: Item;
@@ -1195,6 +1214,10 @@ function Till() {
         setUnmatchedBarcode(value);
       throw e;
     }
+    if (item.groups) {
+      await openOptions(item);
+      return { name: item.name, prompt: true };
+    }
     if (item.quantityScale === 1000 && !item.requiresConfiguration) {
       enterQuantity(item);
       return { name: item.name, prompt: true };
@@ -1203,6 +1226,10 @@ function Till() {
     return { name: item.name, prompt: false };
   }
   async function addItem(item: Item) {
+    if (item.groups || item.variant) {
+      await run(() => openOptions(item));
+      return;
+    }
     if (item.quantityScale === 1000 && !item.requiresConfiguration) {
       enterQuantity(item);
       return;
@@ -1521,6 +1548,7 @@ function Till() {
               line.itemId &&
               line.price > 0 &&
               line.snapshotVersion === shop.snapshotVersion &&
+              !line.picks &&
               !line.cataloguePriced &&
               !line.quantityScale &&
               iconButton("edit-2", t("price") + " · " + line.name, () =>
@@ -2235,6 +2263,7 @@ function Till() {
       !shop.permissions.sell &&
       ([
         "code",
+        "options",
         "quantity",
         "cart",
         "payment",
@@ -2466,7 +2495,12 @@ function Till() {
                             limit: 2,
                           });
                           if (exact.total === 1) {
-                            if (exact.items[0]!.quantityScale === 1000)
+                            if (
+                              exact.items[0]!.groups ||
+                              exact.items[0]!.variant
+                            )
+                              await openOptions(exact.items[0]!);
+                            else if (exact.items[0]!.quantityScale === 1000)
                               enterQuantity(exact.items[0]!);
                             else await repo.addItem(exact.items[0]!);
                             setQuery("");
@@ -2762,7 +2796,9 @@ function Till() {
                   t("add"),
                   () =>
                     void run(async () => {
-                      if (matches[0]!.quantityScale === 1000)
+                      if (matches[0]!.groups || matches[0]!.variant)
+                        await openOptions(matches[0]!);
+                      else if (matches[0]!.quantityScale === 1000)
                         enterQuantity(matches[0]!);
                       else {
                         await repo.addItem(matches[0]!);
@@ -2773,6 +2809,114 @@ function Till() {
                   true,
                   matches.length !== 1,
                 )}
+          </>
+        );
+      }
+      case "options": {
+        if (!choice) return back("sell");
+        const groups = choice.groups ?? [];
+        const due = groups.reduce(
+          (total, g, n) =>
+            total +
+            (picks[n] ?? []).reduce(
+              (sum, i) => sum + (g.choices[i]?.delta ?? 0),
+              0,
+            ),
+          choice.price,
+        );
+        const valid =
+          due >= 0 &&
+          groups.every(
+            (g, n) =>
+              (picks[n]?.length ?? 0) >= g.min &&
+              (picks[n]?.length ?? 0) <= g.max,
+          );
+        return (
+          <>
+            {back("sell")}
+            {heading(choice.variant?.parent || choice.name)}
+            {choice.variant && help(choice.variant.axis)}
+            {choice.variant &&
+              family.map((m) => (
+                <View key={m.id}>
+                  {button(
+                    (m.id === choice.id ? "✓ " : "") +
+                      (m.variant?.value || m.name) +
+                      " · " +
+                      money(m.price),
+                    () => selectOptionItem(m),
+                    m.id === choice.id,
+                    false,
+                    "variant-" + m.id,
+                  )}
+                </View>
+              ))}
+            {groups.map((g, n) => (
+              <View key={g.id} style={{ gap: 8 }}>
+                {heading(g.name)}
+                {help(
+                  g.min === g.max
+                    ? locale === "ta"
+                      ? g.min + " தேர்வு செய்யவும்"
+                      : "Choose " + g.min
+                    : g.min === 0
+                      ? t("optional") +
+                        " · " +
+                        (locale === "ta" ? "அதிகபட்சம் " : "Up to ") +
+                        Math.min(g.max, g.choices.length)
+                      : (locale === "ta" ? "" : "Choose ") +
+                        g.min +
+                        "–" +
+                        Math.min(g.max, g.choices.length),
+                )}
+                {g.choices.map((o, i) => {
+                  const selected = picks[n] ?? [];
+                  const checked = selected.includes(i);
+                  return (
+                    <View key={i}>
+                      {button(
+                        (checked ? "✓ " : "") +
+                          o.name +
+                          (o.delta
+                            ? " · " + (o.delta > 0 ? "+" : "") + money(o.delta)
+                            : ""),
+                        () => {
+                          const values = checked
+                            ? selected.filter((v) => v !== i)
+                            : g.max === 1
+                              ? [i]
+                              : [...selected, i].sort((a, b) => a - b);
+                          setPicks(picks.map((s, k) => (k === n ? values : s)));
+                        },
+                        checked,
+                        !checked && g.max > 1 && selected.length >= g.max,
+                        "option-" + n + "-" + i,
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+            {button(
+              t("add") + " · " + money(due),
+              () =>
+                void run(async () => {
+                  if (choice.quantityScale) {
+                    enterQuantity(choice);
+                    return;
+                  }
+                  await repo.addItem(
+                    choice,
+                    1,
+                    choice.groups ? picks : undefined,
+                  );
+                  setChoice(null);
+                  go("sell");
+                }),
+              true,
+              !valid,
+              "options-add",
+            )}
           </>
         );
       }

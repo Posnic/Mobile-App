@@ -33,12 +33,27 @@ export interface Item {
   taxBps: number;
   taxInclusive: boolean;
   active: boolean;
+  variant?: {
+    group: string;
+    axis: string;
+    value: string;
+    parent: string;
+    ids: string[];
+  };
+  groups?: {
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    choices: { name: string; delta: number }[];
+  }[];
   requiresConfiguration?: boolean;
   catalogueDiscount?: object;
   quantityScale?: 1000;
   unit?: string;
 }
 export interface Line {
+  picks?: number[][];
   adjustment?: {
     original: number;
     reason: string;
