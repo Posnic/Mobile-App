@@ -182,7 +182,12 @@ export function GestureScroll({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={
           props.keyboardDismissMode ??
-          (Platform.OS === "ios" ? "interactive" : "on-drag")
+          // Web treats focus-driven scrolling as a drag and blurs the field.
+          (Platform.OS === "web" && revealFields
+            ? "none"
+            : Platform.OS === "ios"
+              ? "interactive"
+              : "on-drag")
         }
       />
     </View>

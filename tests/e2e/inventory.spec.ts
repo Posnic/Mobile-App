@@ -947,6 +947,7 @@ for (const entry of ["Count stock", "Find stock"])
         ...product,
         quantity: 0,
         editIdentifiers: true,
+        editCategory: true,
         detailsRevision: "a".repeat(64),
       };
       const writes: string[] = [];
@@ -961,7 +962,11 @@ for (const entry of ["Count stock", "Find stock"])
           expect(body.scope).toEqual(scope);
           expect(body.detailsRevision).toBe(current.detailsRevision);
           expect(Object.keys(body).sort()).toEqual(
-            [body.sku ? "sku" : "barcode", "scope", "detailsRevision"].sort(),
+            [
+              body.categoryId ? "categoryId" : body.sku ? "sku" : "barcode",
+              "scope",
+              "detailsRevision",
+            ].sort(),
           );
           if (body.sku === "99999")
             return route.fulfill({
@@ -976,6 +981,9 @@ for (const entry of ["Count stock", "Find stock"])
           const previousRevision = current.revision;
           current = {
             ...current,
+            categoryId: body.categoryId ?? current.categoryId,
+            category:
+              body.categoryId === "cat12" ? "Pantry 12" : current.category,
             sku: body.sku ?? current.sku,
             barcode: body.barcode ?? current.barcode,
             detailsRevision: String(writes.length).repeat(64),
@@ -1003,7 +1011,13 @@ for (const entry of ["Count stock", "Find stock"])
                       write: true,
                       approvalActions: [],
                     },
-                    rows: [current],
+                    rows: url.includes("kind=categories")
+                      ? Array.from({ length: 14 }, (_, i) => ({
+                          id: "cat" + i,
+                          name: "Pantry " + i,
+                          active: true,
+                        }))
+                      : [current],
                     next: null,
                   }
                 : { token: "test-token" },
@@ -1021,6 +1035,7 @@ for (const entry of ["Count stock", "Find stock"])
         "Edit item name",
         "Edit item code",
         "Edit barcode",
+        "Category",
         "Change supplier",
         "Stock history",
       ])
@@ -1029,6 +1044,27 @@ for (const entry of ["Count stock", "Find stock"])
       if (count) await field("Quantity").fill("4");
       await page.screenshot({
         path: info.outputPath("item-actions.png"),
+        fullPage: true,
+      });
+      await btn("Category").click();
+      const searchCategory = field("Search Category");
+      await searchCategory.fill("Try 12");
+      await btn("Pantry 12").click();
+      await btn("Cancel").click();
+      expect(writes).toHaveLength(0);
+      await btn("Category").click();
+      await searchCategory.fill("nTRY 12");
+      await searchCategory.press("ArrowDown");
+      await searchCategory.press("Enter");
+      await btn("Save").click();
+      await expect(page.getByText(/Pantry 12/)).toBeVisible();
+      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      if (count) {
+        await expect(field("Quantity")).toHaveValue("4");
+        await expect(field("Quantity")).toBeFocused();
+      }
+      await page.screenshot({
+        path: info.outputPath("category-saved.png"),
         fullPage: true,
       });
       if (!count) {
@@ -1092,7 +1128,8 @@ for (const entry of ["Count stock", "Find stock"])
         await expect(page.getByText(/00002/).first()).toBeVisible();
       }
       expect(current.quantity).toBe(0);
-      expect(writes).toHaveLength(4);
+      expect(current.categoryId).toBe("cat12");
+      expect(writes).toHaveLength(5);
       expect(writes.every((url) => url.endsWith("/details"))).toBe(true);
     },
   );
