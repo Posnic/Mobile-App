@@ -34,7 +34,8 @@ export function receiptText(
     new Date(sale.createdAt).toLocaleString(locale),
     "────────────────────",
     ...sale.cart.lines.map(
-      (l) => `${clean(l.name)} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
+      (l) =>
+        `${clean(l.name)}${l.adjustment ? " (" + money(l.adjustment.original) + " → " + money(l.price) + ")" : ""} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
     ),
     "────────────────────",
     `${t("total")}: ${money(sale.total)}`,

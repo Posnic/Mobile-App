@@ -495,6 +495,7 @@ const item = z.object({
   taxInclusive: z.boolean(),
   active: z.boolean(),
   requiresConfiguration: z.boolean().optional(),
+  catalogueDiscount: z.object({}).optional(),
   quantityScale: z.literal(1000).optional(),
   unit: z.string().max(30).optional(),
 });
@@ -557,6 +558,7 @@ export const bootstrap = z.object({
       voidLine: z.boolean().default(false),
       receiptPrint: z.boolean().default(false),
     }),
+    discountLimit: z.number().optional(),
     paymentMethods: z.array(z.enum(["cash", "card", "upi"])).optional(),
     upiAccounts: z.array(
       z.object({
@@ -617,6 +619,7 @@ const receiptPage = z.object({
               unit: z.string().max(30).optional(),
               price: minor,
               amount: minor.optional(),
+              originalPrice: minor.optional(),
               returnKey: z.string().optional(),
             }),
           )

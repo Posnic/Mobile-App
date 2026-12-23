@@ -193,6 +193,11 @@ function Till() {
     null,
   );
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [priceEdit, setPriceEdit] = useState<{
+    lineId: string;
+    value: string;
+    reason: string;
+  } | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     // Keep the product grid stable between pointer down and blur on desktop.
@@ -561,6 +566,7 @@ function Till() {
     };
   }, [repo, code, screen, locked, state?.items]);
   const go = (next: Screen) => {
+    setPriceEdit(null);
     if (next === "cart" && screen !== next) Keyboard.dismiss();
     setCustomerResults(null);
     setConfirmReprint(false);
@@ -1431,7 +1437,25 @@ function Till() {
         <View key={line.id} style={styles.cartLine}>
           <View style={{ flex: 1 }}>
             <Text style={styles.body}>{line.name}</Text>
-            <Text style={styles.small}>{money(line.price)}</Text>
+            <Text style={styles.small}>
+              {line.adjustment ? money(line.adjustment.original) + " → " : ""}
+              {money(line.price)}
+            </Text>
+            {shop?.permissions.priceOverride &&
+              shop.discountLimit != null &&
+              shop.discountLimit >= 0 &&
+              line.itemId &&
+              line.price > 0 &&
+              line.snapshotVersion === shop.snapshotVersion &&
+              !line.cataloguePriced &&
+              !line.quantityScale &&
+              iconButton("edit-2", t("price") + " · " + line.name, () =>
+                setPriceEdit({
+                  lineId: line.id,
+                  value: (line.price / 100).toFixed(2),
+                  reason: line.adjustment?.reason ?? "",
+                }),
+              )}
           </View>
           <View style={styles.quantity}>
             {iconButton(
@@ -2131,6 +2155,36 @@ function Till() {
           close={() => go(screen === "aiAssistSettings" ? "more" : "sell")}
         />
       );
+    // A refresh can withdraw sell permission while a basket or tender is open.
+    // Leave the stored basket and unsent receipts intact for recovery.
+    if (
+      !shop.permissions.sell &&
+      ([
+        "code",
+        "quantity",
+        "cart",
+        "payment",
+        "card",
+        "cash",
+        "upi",
+        "held",
+        "customer",
+      ].includes(screen) ||
+        (!shop.capabilities.inventory && ["sell", "quick"].includes(screen)))
+    )
+      return (
+        <>
+          {heading(t("permissionDenied"))}
+          {button(
+            t("connection"),
+            () => go("connection"),
+            true,
+            false,
+            "review-access",
+          )}
+          {button(t("more"), () => go("more"))}
+        </>
+      );
     if (screen === "inventory" && !shop.capabilities.inventory)
       return (
         <>
@@ -2685,6 +2739,53 @@ function Till() {
         );
       }
       case "cart":
+        if (priceEdit) {
+          const line = state.cart.lines.find((l) => l.id === priceEdit.lineId);
+          if (line)
+            return (
+              <>
+                {heading(line.name)}
+                {row(
+                  t("price"),
+                  money(line.adjustment?.original ?? line.price),
+                )}
+                {!!shop.discountLimit && help("−" + shop.discountLimit + "%")}
+                {field(
+                  t("price"),
+                  priceEdit.value,
+                  (value) => setPriceEdit({ ...priceEdit, value }),
+                  { numeric: true, testID: "adjust-price" },
+                )}
+                {field(
+                  t("description"),
+                  priceEdit.reason,
+                  (v) =>
+                    setPriceEdit({ ...priceEdit, reason: v.slice(0, 120) }),
+                  { testID: "price-reason" },
+                )}
+                {button(
+                  t("save"),
+                  () =>
+                    void run(async () => {
+                      await repo.changePrice(
+                        line.id,
+                        parseMoney(priceEdit.value),
+                        priceEdit.reason,
+                      );
+                      Keyboard.dismiss();
+                      setPriceEdit(null);
+                    }),
+                  true,
+                  !priceEdit.reason.trim() || !priceEdit.value,
+                  "save-price",
+                )}
+                {button(t("cancel"), () => {
+                  Keyboard.dismiss();
+                  setPriceEdit(null);
+                })}
+              </>
+            );
+        }
         return (
           <>
             {back()}
@@ -3060,6 +3161,13 @@ function Till() {
                           <Text style={styles.body}>{line.name}</Text>
                           <Text style={styles.small}>
                             {line.quantity} {line.unit} ×{" "}
+                            {line.adjustment
+                              ? formatMoney(
+                                  line.adjustment.original,
+                                  lastSale.currency,
+                                  locale,
+                                ) + " → "
+                              : ""}
                             {formatMoney(line.price, lastSale.currency, locale)}
                           </Text>
                         </View>
@@ -3551,7 +3659,21 @@ function Till() {
                       line.name +
                         " × " +
                         line.quantity +
-                        (line.unit ? " " + line.unit : ""),
+                        (line.unit ? " " + line.unit : "") +
+                        (line.originalPrice != null
+                          ? " · " +
+                            formatMoney(
+                              line.originalPrice,
+                              serverReceipt.currency,
+                              locale,
+                            ) +
+                            " → " +
+                            formatMoney(
+                              line.price,
+                              serverReceipt.currency,
+                              locale,
+                            )
+                          : ""),
                       formatMoney(
                         line.amount ?? Math.round(line.price * line.quantity),
                         serverReceipt.currency,

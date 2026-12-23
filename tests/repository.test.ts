@@ -1160,3 +1160,39 @@ test("staff-confirmed split requires an exact balance and prints both tenders", 
   assert.match(html, /UPI: ₹25/);
   assert.match(html, /not verified by the bank/);
 });
+
+test("price review keeps a reason, enforces the granted cap and survives recall", async () => {
+  const { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    permissions: { ...trainingShop.permissions, priceOverride: true },
+    discountLimit: 10,
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  const id = cart.lines[0]!.id;
+  await assert.rejects(
+    repo.changePrice(id, 3100, "Below limit"),
+    /permissionDenied/,
+  );
+  await assert.rejects(repo.changePrice(id, 3150, ""), /permissionDenied/);
+  await repo.changePrice(id, 3150, "Shelf label");
+  await repo.hold("Window");
+  await repo.resume(cart.id);
+  const sale = await repo.checkout(cart.id, {
+    method: "cash",
+    received: 4000,
+    change: 0,
+  });
+  assert.equal(sale.total, 3150);
+  assert.equal(sale.cart.lines[0]?.adjustment?.original, 3500);
+  assert.equal(sale.cart.lines[0]?.adjustment?.reason, "Shelf label");
+  assert.match(
+    receiptHtml(sale, "QA", (k) => k),
+    /₹35 → ₹31.50/,
+  );
+});

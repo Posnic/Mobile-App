@@ -76,7 +76,15 @@ export function designedReceipt(
     customer_name: sale.cart.customer?.name || "",
     customer_phone: sale.cart.customer?.phone || "",
     items: sale.cart.lines.map((line, i) => ({
-      item_name: line.name,
+      item_name:
+        line.name +
+        (line.adjustment
+          ? " (" +
+            (line.adjustment.original / 100).toFixed(2) +
+            " → " +
+            (line.price / 100).toFixed(2) +
+            ")"
+          : ""),
       item_quantity: line.quantity,
       item_unit: line.unit || "",
       item_price: line.price / 100,

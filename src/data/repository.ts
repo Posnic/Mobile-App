@@ -501,7 +501,11 @@ export class Repository {
           key: "shop",
           value: {
             ...shop,
-            capabilities: { ...shop.capabilities, aiAssist: false },
+            capabilities: {
+              ...shop.capabilities,
+              aiAssist: false,
+              inventory: false,
+            },
             permissions: Object.fromEntries(
               Object.keys(shop.permissions).map((key) => [key, false]),
             ),
@@ -619,6 +623,7 @@ export class Repository {
             ? { quantityScale: item.quantityScale, unit: item.unit }
             : {}),
           price: item.price,
+          ...(current.catalogueDiscount ? { cataloguePriced: true } : {}),
           taxBps: item.taxBps,
           taxInclusive: item.taxInclusive,
         });
@@ -798,6 +803,57 @@ export class Repository {
       await this.store.batch([{ key: "cart", value: cart }]);
     });
   }
+  private checkPrice(
+    shop: Shop,
+    original: number,
+    price: number,
+    reason: string,
+  ) {
+    const cap = shop.discountLimit;
+    if (
+      !shop.permissions.priceOverride ||
+      cap === undefined ||
+      !Number.isFinite(cap) ||
+      cap < 0 ||
+      !Number.isSafeInteger(price) ||
+      price <= 0 ||
+      !original ||
+      (!reason.trim() && original !== price) ||
+      reason.length > 120 ||
+      (cap > 0 && (original - price) * 100 > original * cap)
+    )
+      throw Error("permissionDenied");
+  }
+  async changePrice(lineId: string, price: number, reason: string) {
+    return this.serial(async () => {
+      const shop = await this.authorized("sell");
+      const cart = await this.store.get<Cart>("cart");
+      const line = cart?.lines.find((l) => l.id === lineId);
+      if (
+        !cart ||
+        !line?.itemId ||
+        line.cataloguePriced ||
+        line.quantityScale === 1000 ||
+        line.snapshotVersion !== shop.snapshotVersion
+      )
+        throw Error("catalogueChanged");
+      const source = await this.store.get<Item>("item:" + line.itemId);
+      const original = line.adjustment?.original ?? line.price;
+      if (
+        !source?.active ||
+        source.price !== original ||
+        source.catalogueDiscount ||
+        source.requiresConfiguration
+      )
+        throw Error("catalogueChanged");
+      this.checkPrice(shop, original, price, reason);
+      if (original === price) delete line.adjustment;
+      else line.adjustment = { original, reason: reason.trim() };
+      line.price = price;
+      totals(cart.lines);
+      await this.store.batch([{ key: "cart", value: cart }]);
+    });
+  }
   async setQuantity(lineId: string, quantity: number) {
     return this.serial(async () => {
       await this.authorized("sell");
@@ -926,6 +982,13 @@ export class Repository {
       if (!cart?.lines.length || cart.id !== cartId)
         throw new Error("emptyCart");
       for (const line of cart.lines) {
+        if (line.adjustment)
+          this.checkPrice(
+            shop,
+            line.adjustment.original,
+            line.price,
+            line.adjustment.reason,
+          );
         if (
           line.itemId &&
           (await this.store.get<Item>("item:" + line.itemId))?.active === false
