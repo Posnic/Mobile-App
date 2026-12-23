@@ -1568,7 +1568,8 @@ export function Inventory({
                     adjusting || draft?.mode === "count"
                       ? "inventoryCounted"
                       : "quantity",
-                  )}
+                  )}{" "}
+                  <Text style={s.muted}>({selected.unit})</Text>
                 </Text>
                 <View style={[s.card, { gap: 12 }]}>
                   <View style={[s.row, { flexWrap: "nowrap" }]}>
@@ -1597,23 +1598,23 @@ export function Inventory({
                       stepQuantity(1),
                     )}
                   </View>
-                  <Text style={[s.muted, { textAlign: "center" }]}>
-                    {selected.unit}
-                  </Text>
+                  {button(
+                    t(adjusting ? "inventoryReview" : "save"),
+                    add,
+                    !adjusting ||
+                      (!!quantity.trim() &&
+                        Math.round(
+                          Number(
+                            normalizeDigits(quantity).replace(
+                              /[,\u066b]/g,
+                              ".",
+                            ),
+                          ) * 1000,
+                        ) !== selected.quantity),
+                    "check",
+                    true,
+                  )}
                 </View>
-                {button(
-                  t(adjusting ? "inventoryReview" : "save"),
-                  add,
-                  !adjusting ||
-                    (!!quantity.trim() &&
-                      Math.round(
-                        Number(
-                          normalizeDigits(quantity).replace(/[,\u066b]/g, "."),
-                        ) * 1000,
-                      ) !== selected.quantity),
-                  "check",
-                  true,
-                )}
               </>
             )}
         </>

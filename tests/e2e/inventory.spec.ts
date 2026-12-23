@@ -150,10 +150,21 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
         .filter({ hasText: "Warehouse beans" })
         .click();
       if (hint) await expect(page.getByText(hint)).toBeVisible();
-      await page
-        .getByRole("textbox", { name: "Quantity", exact: true })
-        .fill("2");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const quantityField = page.getByRole("textbox", {
+        name: "Quantity",
+        exact: true,
+      });
+      const saveLine = page.getByRole("button", { name: "Save", exact: true });
+      await quantityField.fill("2");
+      // GestureScroll reserves 84 pixels below the focused input on phones.
+      const fieldBox = await quantityField.boundingBox();
+      const saveBox = await saveLine.boundingBox();
+      if (!fieldBox || !saveBox) throw new Error("Missing quantity or Save");
+      expect(saveBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+      expect(
+        saveBox.y + saveBox.height - fieldBox.y - fieldBox.height,
+      ).toBeLessThanOrEqual(84);
+      await saveLine.click();
       await expect(search).toHaveValue("");
       await expect(search).toBeFocused();
       await page
