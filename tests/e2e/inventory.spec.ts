@@ -139,6 +139,12 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
       await expect(
         page.getByText("Tap an item to enter the quantity."),
       ).toBeVisible();
+      const search = page.getByRole("textbox", {
+        name: "Search items",
+        exact: true,
+      });
+      await search.fill("00123");
+      await search.press("Enter");
       await page
         .getByRole("button")
         .filter({ hasText: "Warehouse beans" })
@@ -148,6 +154,8 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
         .getByRole("textbox", { name: "Quantity", exact: true })
         .fill("2");
       await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
       await page
         .getByRole("button", { name: "Review · 1", exact: true })
         .click();
