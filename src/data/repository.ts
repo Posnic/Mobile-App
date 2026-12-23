@@ -501,7 +501,11 @@ export class Repository {
           key: "shop",
           value: {
             ...shop,
-            capabilities: { ...shop.capabilities, aiAssist: false },
+            capabilities: {
+              ...shop.capabilities,
+              aiAssist: false,
+              inventory: false,
+            },
             permissions: Object.fromEntries(
               Object.keys(shop.permissions).map((key) => [key, false]),
             ),
