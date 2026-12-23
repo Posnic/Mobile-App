@@ -194,6 +194,7 @@ function Till() {
     null,
   );
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [managerPin, setManagerPin] = useState("");
   const [priceEdit, setPriceEdit] = useState<{
     lineId: string;
     value: string;
@@ -338,6 +339,7 @@ function Till() {
   const t = useMemo(() => translator(locale, shopWords), [locale, shopWords]);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
   const shop = state?.shop;
+  useEffect(() => setManagerPin(""), [screen, locked]);
   useEffect(() => {
     if (shop?.capabilities.aiAssist) return;
     if (screen === "aiAssist") setScreen("sell");
@@ -1512,7 +1514,8 @@ function Till() {
               {line.adjustment ? money(line.adjustment.original) + " → " : ""}
               {money(line.price)}
             </Text>
-            {shop?.permissions.priceOverride &&
+            {(shop?.permissions.priceOverride ||
+              shop?.permissions.managerPrice) &&
               shop.discountLimit != null &&
               shop.discountLimit >= 0 &&
               line.itemId &&
@@ -2812,6 +2815,14 @@ function Till() {
       case "cart":
         if (priceEdit) {
           const line = state.cart.lines.find((l) => l.id === priceEdit.lineId);
+          const original = line?.adjustment?.original ?? line?.price ?? 0;
+          const target = safeAmount(priceEdit.value);
+          const manager =
+            shop.permissions.managerPrice &&
+            target !== original &&
+            (!shop.permissions.priceOverride ||
+              ((shop.discountLimit ?? 0) > 0 &&
+                (original - target) * 100 > original * shop.discountLimit!));
           if (line)
             return (
               <>
@@ -2820,38 +2831,80 @@ function Till() {
                   t("price"),
                   money(line.adjustment?.original ?? line.price),
                 )}
+                {row(t("quantity"), String(line.quantity))}
                 {!!shop.discountLimit && help("−" + shop.discountLimit + "%")}
                 {field(
                   t("price"),
                   priceEdit.value,
-                  (value) => setPriceEdit({ ...priceEdit, value }),
+                  (value) => {
+                    setManagerPin("");
+                    setPriceEdit({ ...priceEdit, value });
+                  },
                   { numeric: true, testID: "adjust-price" },
                 )}
                 {field(
                   t("description"),
                   priceEdit.reason,
-                  (v) =>
-                    setPriceEdit({ ...priceEdit, reason: v.slice(0, 120) }),
+                  (v) => {
+                    setManagerPin("");
+                    setPriceEdit({ ...priceEdit, reason: v.slice(0, 120) });
+                  },
                   { testID: "price-reason" },
                 )}
+                {manager &&
+                  target > 0 &&
+                  row(
+                    t("total"),
+                    money(lineAmounts({ ...line, price: target }).total),
+                  )}
+                {manager &&
+                  help(
+                    "Approve this quantity and price for the next five minutes.",
+                  )}
+                {manager &&
+                  field(
+                    "Manager PIN",
+                    managerPin,
+                    (v) => setManagerPin(v.replace(/\D/g, "").slice(0, 8)),
+                    { secret: true, numeric: true, testID: "price-pin" },
+                  )}
                 {button(
                   t("save"),
                   () =>
                     void run(async () => {
+                      setManagerPin("");
+                      const ticket = manager
+                        ? await new PosnicApi(shop.baseUrl!).approvePrice(
+                            state.cart.id,
+                            {
+                              ...line,
+                              price: parseMoney(priceEdit.value),
+                              adjustment: {
+                                original,
+                                reason: priceEdit.reason.trim(),
+                              },
+                            },
+                            managerPin,
+                          )
+                        : undefined;
                       await repo.changePrice(
                         line.id,
                         parseMoney(priceEdit.value),
                         priceEdit.reason,
+                        ticket,
                       );
                       Keyboard.dismiss();
                       setPriceEdit(null);
                     }),
                   true,
-                  !priceEdit.reason.trim() || !priceEdit.value,
+                  !priceEdit.reason.trim() ||
+                    !priceEdit.value ||
+                    (!!manager && managerPin.length < 4),
                   "save-price",
                 )}
                 {button(t("cancel"), () => {
                   Keyboard.dismiss();
+                  setManagerPin("");
                   setPriceEdit(null);
                 })}
               </>

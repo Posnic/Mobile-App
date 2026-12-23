@@ -813,10 +813,13 @@ export class Repository {
     original: number,
     price: number,
     reason: string,
+    manager = false,
   ) {
     const cap = shop.discountLimit;
     if (
-      !shop.permissions.priceOverride ||
+      !(manager
+        ? shop.permissions.managerPrice
+        : shop.permissions.priceOverride) ||
       cap === undefined ||
       !Number.isFinite(cap) ||
       cap < 0 ||
@@ -825,11 +828,16 @@ export class Repository {
       !original ||
       (!reason.trim() && original !== price) ||
       reason.length > 120 ||
-      (cap > 0 && (original - price) * 100 > original * cap)
+      (!manager && cap > 0 && (original - price) * 100 > original * cap)
     )
       throw Error("permissionDenied");
   }
-  async changePrice(lineId: string, price: number, reason: string) {
+  async changePrice(
+    lineId: string,
+    price: number,
+    reason: string,
+    ticket?: { approval: string; expires: string },
+  ) {
     return this.serial(async () => {
       const shop = await this.authorized("sell");
       const cart = await this.store.get<Cart>("cart");
@@ -851,9 +859,26 @@ export class Repository {
         source.requiresConfiguration
       )
         throw Error("catalogueChanged");
-      this.checkPrice(shop, original, price, reason);
+      this.checkPrice(
+        shop,
+        original,
+        price,
+        reason,
+        !!ticket || (original === price && !!shop.permissions.managerPrice),
+      );
       if (original === price) delete line.adjustment;
-      else line.adjustment = { original, reason: reason.trim() };
+      else
+        line.adjustment = {
+          original,
+          reason: reason.trim(),
+          ...(ticket
+            ? {
+                approval: ticket.approval,
+                expires: ticket.expires,
+                approvedQuantity: line.quantity,
+              }
+            : {}),
+        };
       line.price = price;
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
@@ -987,12 +1012,21 @@ export class Repository {
       if (!cart?.lines.length || cart.id !== cartId)
         throw new Error("emptyCart");
       for (const line of cart.lines) {
+        if (
+          line.adjustment?.approval &&
+          (line.adjustment.approvedQuantity !== line.quantity ||
+            !(Date.parse(line.adjustment.expires || "") > this.now()))
+        )
+          throw Error(
+            "Price approval expired or quantity changed. Ask the manager to review the price again.",
+          );
         if (line.adjustment)
           this.checkPrice(
             shop,
             line.adjustment.original,
             line.price,
             line.adjustment.reason,
+            !!line.adjustment.approval,
           );
         if (
           line.itemId &&

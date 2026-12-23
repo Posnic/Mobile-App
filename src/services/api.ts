@@ -378,6 +378,7 @@ export class PosnicApi {
       .object({
         review: z.string().regex(/^[0-9a-f]{24}$/),
         journal: z.literal(receipt.returnJournal),
+        managerRequired: z.boolean().optional(),
         receipt: z.literal(receipt.receipt),
         currency: z.literal(receipt.currency),
         amount: z.number().int().positive().max(receipt.total),
@@ -414,7 +415,38 @@ export class PosnicApi {
       throw Error("invalidServer");
     return quote;
   }
-  async returnConfirm(review: string, amount: number) {
+  private requireManagerConnection() {
+    const url = new URL(this.base);
+    if (
+      url.protocol !== "https:" &&
+      !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+    )
+      throw new ApiError(
+        "Use a secure shop connection for manager approval.",
+        403,
+      );
+  }
+  async approvePrice(
+    cartId: string,
+    line: import("../domain/types").Line,
+    managerPin: string,
+  ) {
+    this.requireManagerConnection();
+    return z
+      .object({
+        approval: z.string().regex(/^[a-f0-9]{24}$/),
+        expires: z.string().datetime(),
+      })
+      .parse(
+        await this.request(
+          "/mobile/v1/approvals/price",
+          { cartId, line, managerPin },
+          await credentials.get(this.base),
+        ),
+      );
+  }
+  async returnConfirm(review: string, amount: number, managerPin?: string) {
+    if (managerPin) this.requireManagerConnection();
     return z
       .object({
         returnId: z.string().min(1),
@@ -424,7 +456,7 @@ export class PosnicApi {
       .parse(
         await this.request(
           "/mobile/v1/returns/confirm",
-          { review },
+          { review, managerPin },
           await credentials.get(this.base),
         ),
       );
@@ -586,6 +618,7 @@ export const bootstrap = z.object({
       customerLookup: z.boolean().optional(),
       itemWrite: z.boolean(),
       priceOverride: z.boolean(),
+      managerPrice: z.boolean().optional(),
       manualUpi: z.boolean(),
       splitUpi: z.boolean().optional(),
       voidLine: z.boolean().default(false),

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
-import { PosnicApi, type ServerReceipt } from "../services/api";
+import { ApiError, PosnicApi, type ServerReceipt } from "../services/api";
 import { normalizeDigits } from "../domain/money";
 type Quote = Awaited<ReturnType<PosnicApi["returnPreview"]>>;
 type Render = React.ReactNode;
@@ -22,7 +22,7 @@ interface Props {
     label: string,
     value: string,
     update: (value: string) => void,
-    options?: { numeric?: boolean; testID?: string },
+    options?: { numeric?: boolean; secret?: boolean; testID?: string },
   ) => Render;
 }
 export function CashReturnPanel({
@@ -41,6 +41,7 @@ export function CashReturnPanel({
   >({});
   const [reason, setReason] = useState("");
   const [quote, setQuote] = useState<Quote>();
+  const [pin, setPin] = useState("");
   const [done, setDone] = useState("");
   const [uncertain, setUncertain] = useState(false);
   if (receipt.method !== "cash" || !receipt.returnJournal || !receipt.returnIds)
@@ -96,6 +97,7 @@ export function CashReturnPanel({
       </>
     );
   const cancel = button(labels.cancel, () => {
+    setPin("");
     setQuote(undefined);
     setOpen(false);
     setDraft({});
@@ -116,6 +118,13 @@ export function CashReturnPanel({
             )}
           </View>
         ))}
+        {quote.managerRequired &&
+          field(
+            locale === "ta" ? "மேலாளர் PIN" : "Manager PIN",
+            pin,
+            (v) => setPin(normalizeDigits(v).replace(/\D/g, "").slice(0, 8)),
+            { secret: true, numeric: true, testID: "refund-pin" },
+          )}
         {uncertain && help(labels.check)}
         {button(
           (uncertain ? labels.retry : labels.confirm) +
@@ -123,15 +132,26 @@ export function CashReturnPanel({
             money(quote.amount),
           () =>
             void run(async () => {
-              setUncertain(true);
-              const outcome = await new PosnicApi(base).returnConfirm(
-                quote.review,
-                quote.amount,
-              );
-              setDone(outcome.returnId);
+              setPin("");
+              try {
+                const outcome = await new PosnicApi(base).returnConfirm(
+                  quote.review,
+                  quote.amount,
+                  quote.managerRequired ? pin : undefined,
+                );
+                setDone(outcome.returnId);
+              } catch (error) {
+                setUncertain(
+                  !(
+                    error instanceof ApiError &&
+                    [403, 429].includes(error.status)
+                  ),
+                );
+                throw error;
+              }
             }),
           true,
-          false,
+          !!quote.managerRequired && !uncertain && pin.length < 4,
           "return-confirm",
         )}
         {!uncertain && cancel}
