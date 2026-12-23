@@ -26,7 +26,7 @@ import type {
 import { inventoryPayload } from "../domain/inventory";
 import { normalizeDigits } from "../domain/money";
 import { InventoryApi } from "../services/inventory";
-import { QuickStock } from "./QuickStock";
+import { Choice, QuickStock } from "./QuickStock";
 import { ProductAvailability } from "./ProductAvailability";
 import { ApiError } from "../services/api";
 import { isUnreachable } from "../services/connectionFailure";
@@ -65,7 +65,8 @@ export function Inventory({
     [shop.id, shop.branchId, shop.staffId, shop.baseUrl],
   );
   const [editing, setEditing] = useState(false);
-  type DetailField = "name" | "sku" | "barcode" | "supplier" | "legacy";
+  type DetailField =
+    "name" | "sku" | "barcode" | "supplier" | "category" | "legacy";
   const [detail, setDetail] = useState<DetailField>("legacy");
   const [identifier, setIdentifier] = useState("");
   const [fieldError, setFieldError] = useState("");
@@ -73,10 +74,11 @@ export function Inventory({
   const [focusNext, setFocusNext] = useState(false);
   const quantityInput = useRef<TextInput>(null);
   const detailInput = useRef<TextInput>(null);
+  const [restoreQuantity, setRestoreQuantity] = useState(false);
   function finishEdit() {
     setEditing(false);
     setFieldError("");
-    if (draft) requestAnimationFrame(() => quantityInput.current?.focus());
+    setRestoreQuantity(!!draft);
   }
   function beginEdit(field: DetailField) {
     if (!selected) return;
@@ -84,11 +86,33 @@ export function Inventory({
     setIdentifier(field === "sku" ? selected.sku : selected.barcode || "");
     setFieldError("");
     setEditName(selected.name);
+    setCategoryId(selected.categoryId);
     setSupplier(null);
     setChoices(null);
     setSupplierQuery("");
     setEditing(true);
     if (field === "supplier") return suppliers("");
+    if (field === "category") return loadCategories();
+  }
+  const [categoryId, setCategoryId] = useState("");
+  async function loadCategories() {
+    const categories: InventoryReference[] = [];
+    let cursor = "";
+    const seen = new Set<string>();
+    do {
+      if (seen.has(cursor)) throw Error("itemEditFailed");
+      seen.add(cursor);
+      const page = await api.catalogue("categories", "", cursor);
+      if (!alive.current) return;
+      if (!page.permissions.write) {
+        setCanWrite(false);
+        setEditing(false);
+        throw Error("permissionDenied");
+      }
+      categories.push(...page.rows.filter((r) => r.active));
+      cursor = page.next || "";
+    } while (cursor);
+    setChoices(categories);
   }
   const [editName, setEditName] = useState("");
   const [supplier, setSupplier] = useState<InventoryReference | null>(null);
@@ -141,6 +165,18 @@ export function Inventory({
     });
     return () => cancelAnimationFrame(frame);
   }, [view, busy, kind, draft, focusNext]);
+  useEffect(() => {
+    if (!restoreQuantity || busy || editing) return;
+    if (!draft || view !== "item") {
+      setRestoreQuantity(false);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      quantityInput.current?.focus();
+      setRestoreQuantity(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restoreQuantity, busy, editing, draft, view]);
   const alive = useRef(true);
   const lock = useRef(false),
     sequence = useRef(0);
@@ -403,6 +439,11 @@ export function Inventory({
         ...((detail === "name" || detail === "legacy") &&
         editName.trim() !== selected.name
           ? { name: editName.trim() }
+          : {}),
+        ...(detail === "category" &&
+        categoryId &&
+        categoryId !== selected.categoryId
+          ? { categoryId }
           : {}),
         ...(supplier && supplier.id !== selected.supplierId
           ? { supplierId: supplier.id }
@@ -1262,29 +1303,38 @@ export function Inventory({
                   <Text style={s.muted}>{t("itemEditUpgrade")}</Text>
                 ) : selected.editIdentifiers ? (
                   <View style={[s.row, { flexWrap: "wrap" }]}>
-                    {(["name", "sku", "barcode", "supplier"] as const).map(
-                      (field) =>
-                        field === "supplier" &&
-                        !shop.permissions.supplierRead ? null : (
-                          <View
-                            key={field}
-                            style={{ flexGrow: 1, flexBasis: "46%" }}
-                          >
-                            {button(
-                              t(
-                                {
-                                  name: "itemRename",
-                                  sku: "itemEditCode",
-                                  barcode: "itemEditBarcode",
-                                  supplier: "itemEditSupplier",
-                                }[field],
-                              ),
-                              () => beginEdit(field),
-                              true,
-                              field === "supplier" ? "users" : "edit-2",
-                            )}
-                          </View>
-                        ),
+                    {(
+                      [
+                        "name",
+                        "sku",
+                        "barcode",
+                        "category",
+                        "supplier",
+                      ] as const
+                    ).map((field) =>
+                      (field === "category" && !selected.editCategory) ||
+                      (field === "supplier" &&
+                        !shop.permissions.supplierRead) ? null : (
+                        <View
+                          key={field}
+                          style={{ flexGrow: 1, flexBasis: "46%" }}
+                        >
+                          {button(
+                            t(
+                              {
+                                name: "itemRename",
+                                sku: "itemEditCode",
+                                barcode: "itemEditBarcode",
+                                category: "category",
+                                supplier: "itemEditSupplier",
+                              }[field],
+                            ),
+                            () => beginEdit(field),
+                            true,
+                            field === "supplier" ? "users" : "edit-2",
+                          )}
+                        </View>
+                      ),
                     )}
                   </View>
                 ) : (
@@ -1352,6 +1402,24 @@ export function Inventory({
                   />
                 </>
               )}
+              {detail === "category" &&
+                (!choices ? (
+                  !busy && button(t("refresh"), loadCategories)
+                ) : choices.length ? (
+                  <Choice
+                    required
+                    label={t("category")}
+                    empty={selected.category}
+                    options={choices}
+                    value={categoryId}
+                    select={setCategoryId}
+                    colors={colors}
+                  />
+                ) : (
+                  <Text style={s.muted}>
+                    {t("categories")}: {t("noItems")}
+                  </Text>
+                ))}
               {(detail === "supplier" || detail === "legacy") &&
                 shop.permissions.supplierRead && (
                   <>
@@ -1415,12 +1483,14 @@ export function Inventory({
               {button(
                 t("save"),
                 saveDetails,
-                detail === "sku" || detail === "barcode"
-                  ? !!identifier.trim() &&
+                detail === "category"
+                  ? !!categoryId && categoryId !== selected.categoryId
+                  : detail === "sku" || detail === "barcode"
+                    ? !!identifier.trim() &&
                       !fieldError &&
                       identifier.length <= (detail === "sku" ? 80 : 128) &&
                       identifier.trim() !== selected[detail]
-                  : !!editName.trim() &&
+                    : !!editName.trim() &&
                       (editName.trim() !== selected.name ||
                         (!!supplier && supplier.id !== selected.supplierId)),
                 "check",

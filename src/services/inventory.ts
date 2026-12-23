@@ -34,6 +34,7 @@ const row = z
   .passthrough();
 const inventoryItem = row.extend({
   editIdentifiers: z.boolean().optional(),
+  editCategory: z.boolean().optional(),
   detailsRevision: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -197,11 +198,16 @@ export class InventoryApi {
     changes: {
       name?: string;
       supplierId?: string;
+      categoryId?: string;
       sku?: string;
       barcode?: string;
     },
   ) {
-    if (!item.detailsRevision) throw Error("serverUpgrade");
+    if (
+      !item.detailsRevision ||
+      (changes.categoryId !== undefined && !item.editCategory)
+    )
+      throw Error("serverUpgrade");
     if (
       (changes.sku !== undefined || changes.barcode !== undefined) &&
       !item.editIdentifiers

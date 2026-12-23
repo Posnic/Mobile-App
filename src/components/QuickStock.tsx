@@ -602,7 +602,8 @@ export function QuickStock({
   );
 }
 
-function Choice({
+export function Choice({
+  required = false,
   label,
   empty,
   options,
@@ -611,21 +612,22 @@ function Choice({
   colors,
 }: {
   label: string;
+  required?: boolean;
   empty: string;
   options: { id: string; name: string }[];
   value: string | undefined;
   select: (id: string) => void;
   colors: { ink: string; line: string; accent: string };
 }) {
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(required),
     [search, setSearch] = useState("");
   const [active, setActive] = useState(-1);
   const trigger = useRef<View>(null);
   if (!options.length) return null;
   const query = search.trim().toLowerCase();
-  const matches = [{ id: "", name: empty }, ...options].filter((o) =>
-    o.name.toLowerCase().includes(query),
-  );
+  const matches = (
+    required ? options : [{ id: "", name: empty }, ...options]
+  ).filter((o) => o.name.toLowerCase().includes(query));
   const size = 6,
     start = Math.floor(Math.max(0, active) / size) * size;
   function close() {
