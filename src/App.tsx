@@ -414,6 +414,15 @@ function Till() {
   const [checkingQr, setCheckingQr] = useState(false);
   const draft = state?.upiDraft;
   const checkingRef = useRef(false);
+  const retryQr = useRef({ failures: 0, after: 0 });
+  useEffect(() => {
+    if (!qr) return;
+    const timer = setTimeout(
+      () => setQr((current) => (current === qr ? null : current)),
+      Math.max(0, qr.expires * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [qr]);
   async function pollUpi(cancel = false) {
     if (
       !draft ||
@@ -426,11 +435,13 @@ function Till() {
       return;
     checkingRef.current = true;
     setCheckingQr(true);
+    if (cancel) setQr(null);
     try {
       const response = await new PosnicApi(shop.baseUrl).collectUpi(
         draft,
         cancel,
       );
+      retryQr.current = { failures: 0, after: 0 };
       setQrError(false);
       if ("status" in response) {
         setQr(response.status === "waiting" ? response : null);
@@ -452,6 +463,12 @@ function Till() {
           (e instanceof ApiError && e.status === 401))
       )
         setQrLogin(true);
+      setQr(null);
+      const failures = Math.min(4, retryQr.current.failures + 1);
+      retryQr.current = {
+        failures,
+        after: Date.now() + Math.min(60000, 4000 * 2 ** failures),
+      };
       setQrError(true);
     } finally {
       checkingRef.current = false;
@@ -463,7 +480,9 @@ function Till() {
   useEffect(() => {
     if (!draft || locked || qrLogin || !shop?.baseUrl) return;
     void pollRef.current();
-    const timer = setInterval(() => void pollRef.current(), 4000);
+    const timer = setInterval(() => {
+      if (Date.now() >= retryQr.current.after) void pollRef.current();
+    }, 4000);
     return () => clearInterval(timer);
   }, [draft?.id, locked, shop?.baseUrl, qrLogin]);
   useEffect(() => {
