@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Keyboard,
   ActivityIndicator,
   Image,
   Pressable,
@@ -1019,6 +1020,7 @@ export function Inventory({
                   setScanning(false);
                   return;
                 }
+                Keyboard.dismiss();
                 const p = permission?.granted
                   ? permission
                   : await requestPermission();
