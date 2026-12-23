@@ -522,7 +522,12 @@
     "replacementNone": "பொருள் கிடைக்கவில்லை. வேறு பெயரில் தேடவும். சிறப்பு விருப்பம் அல்லது எடைப் பொருளுக்குக் கடை கணினியைப் பயன்படுத்தவும்.",
     "exchangePreview": "மாற்றத்தை மதிப்பாய்வு செய்",
     "exchangeTitle": "மாற்றம்",
-    "returnCashAmount": "{amount} ரொக்கமாகத் திருப்பவும்"
+    "returnCashAmount": "{amount} ரொக்கமாகத் திருப்பவும்",
+    "itemRename": "பொருளின் பெயரைத் திருத்து",
+    "itemEditCode": "பொருளின் குறியீட்டைத் திருத்து",
+    "itemEditBarcode": "பார்கோடைத் திருத்து",
+    "itemCodeTaken": "ஏற்கனவே பயன்பாட்டில் உள்ளது. வேறு மதிப்பை உள்ளிடவும்.",
+    "itemCodeUpgrade": "பொருளின் குறியீடுகள் மற்றும் பார்கோடுகளைத் திருத்த கடை சர்வரைப் புதுப்பிக்கவும்."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1045,7 +1050,12 @@
     "replacementNone": "सामान नहीं मिला। दूसरा नाम खोजें। विकल्प वाले या तौल के सामान के लिए काउंटर इस्तेमाल करें।",
     "exchangePreview": "बदलाव देखें",
     "exchangeTitle": "बदलाव",
-    "returnCashAmount": "{amount} नकद लौटाएँ"
+    "returnCashAmount": "{amount} नकद लौटाएँ",
+    "itemRename": "आइटम का नाम बदलें",
+    "itemEditCode": "आइटम कोड बदलें",
+    "itemEditBarcode": "बारकोड बदलें",
+    "itemCodeTaken": "यह पहले से उपयोग में है। कोई दूसरा मान दर्ज करें।",
+    "itemCodeUpgrade": "आइटम कोड और बारकोड बदलने के लिए शॉप सर्वर अपडेट करें।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1568,7 +1578,12 @@
     "replacementNone": "സാധനം കണ്ടില്ല. മറ്റൊരു പേര് തിരയുക. പ്രത്യേക ഓപ്ഷനും തൂക്കത്തിനും കൗണ്ടർ ഉപയോഗിക്കുക.",
     "exchangePreview": "മാറ്റം അവലോകനം ചെയ്യുക",
     "exchangeTitle": "മാറ്റം",
-    "returnCashAmount": "{amount} പണമായി നൽകുക"
+    "returnCashAmount": "{amount} പണമായി നൽകുക",
+    "itemRename": "ഇനത്തിന്റെ പേര് തിരുത്തുക",
+    "itemEditCode": "ഇനത്തിന്റെ കോഡ് തിരുത്തുക",
+    "itemEditBarcode": "ബാർകോഡ് തിരുത്തുക",
+    "itemCodeTaken": "ഇത് ഇതിനകം ഉപയോഗത്തിലാണ്. മറ്റൊരു മൂല്യം നൽകുക.",
+    "itemCodeUpgrade": "ഇനത്തിന്റെ കോഡുകളും ബാർകോഡുകളും തിരുത്താൻ ഷോപ്പ് സെർവർ അപ്ഡേറ്റ് ചെയ്യുക."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2091,7 +2106,12 @@
     "replacementNone": "ವಸ್ತು ಸಿಗಲಿಲ್ಲ. ಬೇರೆ ಹೆಸರು ಬಳಸಿ. ವಿಶೇಷ ಆಯ್ಕೆ ಮತ್ತು ತೂಕದ ವಸ್ತುಗಳಿಗೆ ಕೌಂಟರ್ ಬಳಸಿ.",
     "exchangePreview": "ವಿನಿಮಯ ನೋಡಿ",
     "exchangeTitle": "ವಿನಿಮಯ",
-    "returnCashAmount": "{amount} ನಗದು ಹಿಂತಿರುಗಿಸಿ"
+    "returnCashAmount": "{amount} ನಗದು ಹಿಂತಿರುಗಿಸಿ",
+    "itemRename": "ವಸ್ತುವಿನ ಹೆಸರನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ",
+    "itemEditCode": "ವಸ್ತುವಿನ ಕೋಡ್ ತಿದ್ದುಪಡಿ ಮಾಡಿ",
+    "itemEditBarcode": "ಬಾರ್‌ಕೋಡ್ ತಿದ್ದುಪಡಿ ಮಾಡಿ",
+    "itemCodeTaken": "ಈಗಾಗಲೇ ಬಳಕೆಯಲ್ಲಿದೆ. ಬೇರೆ ಮೌಲ್ಯವನ್ನು ನಮೂದಿಸಿ.",
+    "itemCodeUpgrade": "ವಸ್ತುವಿನ ಕೋಡ್‌ಗಳು ಮತ್ತು ಬಾರ್‌ಕೋಡ್‌ಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಲು ಶಾಪ್ ಸರ್ವರ್ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2614,7 +2634,12 @@
     "replacementNone": "వస్తువు దొరకలేదు. వేరే పేరు ప్రయత్నించండి. ప్రత్యేక ఎంపికలు, తూకం కోసం కౌంటర్ వాడండి.",
     "exchangePreview": "మార్పిడి సమీక్ష",
     "exchangeTitle": "మార్పిడి",
-    "returnCashAmount": "{amount} నగదు తిరిగి ఇవ్వండి"
+    "returnCashAmount": "{amount} నగదు తిరిగి ఇవ్వండి",
+    "itemRename": "వస్తువు పేరును సవరించండి",
+    "itemEditCode": "వస్తువు కోడ్‌ను సవరించండి",
+    "itemEditBarcode": "బార్‌కోడ్‌ను సవరించండి",
+    "itemCodeTaken": "ఇది ఇప్పటికే వాడుకలో ఉంది. వేరే విలువను నమోదు చేయండి.",
+    "itemCodeUpgrade": "వస్తువు కోడ్‌లు మరియు బార్‌కోడ్‌లను సవరించడానికి షాప్ సర్వర్‌ను అప్‌డేట్ చేయండి."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3137,7 +3162,12 @@
     "replacementNone": "භාණ්ඩ නැත. වෙනත් නමක් සොයන්න. විශේෂ තේරීම් සහ බර අනුව විකිණීමට කවුන්ටරය භාවිත කරන්න.",
     "exchangePreview": "හුවමාරුව සමාලෝචනය",
     "exchangeTitle": "හුවමාරුව",
-    "returnCashAmount": "{amount} මුදලින් ආපසු දෙන්න"
+    "returnCashAmount": "{amount} මුදලින් ආපසු දෙන්න",
+    "itemRename": "අයිතමයේ නම සංස්කරණය කරන්න",
+    "itemEditCode": "අයිතම කේතය සංස්කරණය කරන්න",
+    "itemEditBarcode": "බාර්කෝඩය සංස්කරණය කරන්න",
+    "itemCodeTaken": "දැනටමත් භාවිතයේ පවතී. වෙනත් අගයක් ඇතුළත් කරන්න.",
+    "itemCodeUpgrade": "අයිතම කේත සහ බාර්කෝඩ් සංස්කරණය කිරීමට වෙළඳසැල් සේවාදායකය යාවත්කාලීන කරන්න."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3660,7 +3690,12 @@
     "replacementNone": "सामान भेटिएन। अर्को नाम खोज्नुहोस्। विशेष विकल्प वा तौलका लागि काउन्टर प्रयोग गर्नुहोस्।",
     "exchangePreview": "साटफेर हेर्नुहोस्",
     "exchangeTitle": "साटफेर",
-    "returnCashAmount": "{amount} नगद फर्काउनुहोस्"
+    "returnCashAmount": "{amount} नगद फर्काउनुहोस्",
+    "itemRename": "सामानको नाम सम्पादन गर्नुहोस्",
+    "itemEditCode": "सामानको कोड सम्पादन गर्नुहोस्",
+    "itemEditBarcode": "बारकोड सम्पादन गर्नुहोस्",
+    "itemCodeTaken": "पहिले नै प्रयोगमा छ। अर्को मान प्रविष्ट गर्नुहोस्।",
+    "itemCodeUpgrade": "सामानको कोड र बारकोड सम्पादन गर्न पसल सर्भर अपडेट गर्नुहोस्।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4184,7 +4219,12 @@
     "replacementNone": "لا توجد منتجات عادية مطابقة. جرّب اسمًا آخر أو استخدم الصندوق للخيارات الخاصة والأصناف الموزونة.",
     "exchangePreview": "مراجعة الاستبدال",
     "exchangeTitle": "استبدال",
-    "returnCashAmount": "أعد {amount} نقدًا"
+    "returnCashAmount": "أعد {amount} نقدًا",
+    "itemRename": "تعديل اسم الصنف",
+    "itemEditCode": "تعديل رمز الصنف",
+    "itemEditBarcode": "تعديل الباركود",
+    "itemCodeTaken": "قيد الاستخدام بالفعل. أدخل قيمة مختلفة.",
+    "itemCodeUpgrade": "قم بتحديث خادم المتجر لتعديل رموز الأصناف والباركود."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4707,7 +4747,12 @@
     "replacementNone": "Aucun produit standard. Essayez un autre nom ou passez en caisse pour les options et produits pesés.",
     "exchangePreview": "Revoir l’échange",
     "exchangeTitle": "Échange",
-    "returnCashAmount": "Rendre {amount} en espèces"
+    "returnCashAmount": "Rendre {amount} en espèces",
+    "itemRename": "Modifier le nom de l'article",
+    "itemEditCode": "Modifier le code de l'article",
+    "itemEditBarcode": "Modifier le code-barres",
+    "itemCodeTaken": "Déjà utilisé. Saisissez une autre valeur.",
+    "itemCodeUpgrade": "Mettez à jour le serveur du magasin pour modifier les codes d'articles et les codes-barres."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5230,7 +5275,12 @@
     "replacementNone": "Sin productos estándar. Pruebe otro nombre o use la caja para opciones y productos al peso.",
     "exchangePreview": "Revisar cambio",
     "exchangeTitle": "Cambio",
-    "returnCashAmount": "Devolver {amount} en efectivo"
+    "returnCashAmount": "Devolver {amount} en efectivo",
+    "itemRename": "Editar nombre del artículo",
+    "itemEditCode": "Editar código del artículo",
+    "itemEditBarcode": "Editar código de barras",
+    "itemCodeTaken": "Ya está en uso. Ingrese un valor diferente.",
+    "itemCodeUpgrade": "Actualice el servidor de la tienda para editar códigos de artículos y códigos de barras."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5753,7 +5803,12 @@
     "replacementNone": "Nenhum produto padrão. Tente outro nome ou use o caixa para opções e itens por peso.",
     "exchangePreview": "Revisar troca",
     "exchangeTitle": "Troca",
-    "returnCashAmount": "Devolver {amount} em dinheiro"
+    "returnCashAmount": "Devolver {amount} em dinheiro",
+    "itemRename": "Editar nome do item",
+    "itemEditCode": "Editar código do item",
+    "itemEditBarcode": "Editar código de barras",
+    "itemCodeTaken": "Já está em uso. Insira um valor diferente.",
+    "itemCodeUpgrade": "Atualize o servidor da loja para editar códigos de itens e códigos de barras."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6276,7 +6331,12 @@
     "replacementNone": "Produk standar tidak ditemukan. Coba nama lain atau gunakan kasir untuk opsi khusus dan barang timbang.",
     "exchangePreview": "Tinjau penukaran",
     "exchangeTitle": "Penukaran",
-    "returnCashAmount": "Kembalikan {amount} secara tunai"
+    "returnCashAmount": "Kembalikan {amount} secara tunai",
+    "itemRename": "Edit nama barang",
+    "itemEditCode": "Edit kode barang",
+    "itemEditBarcode": "Edit barcode",
+    "itemCodeTaken": "Sudah digunakan. Masukkan nilai lain.",
+    "itemCodeUpgrade": "Perbarui server toko untuk mengedit kode barang dan barcode."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6799,7 +6859,12 @@
     "replacementNone": "ไม่พบสินค้าปกติ ลองชื่ออื่นหรือใช้เครื่องขายสำหรับตัวเลือกพิเศษและสินค้าชั่งน้ำหนัก",
     "exchangePreview": "ตรวจทานการแลก",
     "exchangeTitle": "การแลก",
-    "returnCashAmount": "คืนเงินสด {amount}"
+    "returnCashAmount": "คืนเงินสด {amount}",
+    "itemRename": "แก้ไขชื่อสินค้า",
+    "itemEditCode": "แก้ไขรหัสสินค้า",
+    "itemEditBarcode": "แก้ไขบาร์โค้ด",
+    "itemCodeTaken": "ถูกใช้งานแล้ว โปรดกรอกค่าอื่น",
+    "itemCodeUpgrade": "อัปเดตเซิร์ฟเวอร์ร้านค้าเพื่อแก้ไขรหัสสินค้าและบาร์โค้ด"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7322,7 +7387,12 @@
     "replacementNone": "Kein Standardprodukt gefunden. Anderen Namen versuchen oder für Optionen und Wiegeartikel die Kasse nutzen.",
     "exchangePreview": "Umtausch ansehen",
     "exchangeTitle": "Umtausch",
-    "returnCashAmount": "{amount} bar auszahlen"
+    "returnCashAmount": "{amount} bar auszahlen",
+    "itemRename": "Artikelnamen bearbeiten",
+    "itemEditCode": "Artikelcode bearbeiten",
+    "itemEditBarcode": "Barcode bearbeiten",
+    "itemCodeTaken": "Bereits vergeben. Geben Sie einen anderen Wert ein.",
+    "itemCodeUpgrade": "Aktualisieren Sie den Shop-Server, um Artikelcodes und Barcodes zu bearbeiten."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -7845,7 +7915,12 @@
     "replacementNone": "Hakuna bidhaa ya kawaida. Jaribu jina lingine au tumia kaunta kwa chaguo maalum na bidhaa za kupima.",
     "exchangePreview": "Pitia badilisho",
     "exchangeTitle": "Badilisho",
-    "returnCashAmount": "Rudisha {amount} kwa pesa taslimu"
+    "returnCashAmount": "Rudisha {amount} kwa pesa taslimu",
+    "itemRename": "Hariri jina la bidhaa",
+    "itemEditCode": "Hariri msimbo wa bidhaa",
+    "itemEditBarcode": "Hariri msimbopau",
+    "itemCodeTaken": "Inatumika tayari. Weka thamani tofauti.",
+    "itemCodeUpgrade": "Sasisha seva ya duka ili kuhariri misimbo ya bidhaa na misimbopau."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8368,7 +8443,12 @@
     "replacementNone": "Geen standaardproducten gevonden. Probeer een andere naam of gebruik de kassa voor opties en weegartikelen.",
     "exchangePreview": "Ruil bekijken",
     "exchangeTitle": "Ruil",
-    "returnCashAmount": "Geef {amount} contant terug"
+    "returnCashAmount": "Geef {amount} contant terug",
+    "itemRename": "Artikelnaam bewerken",
+    "itemEditCode": "Artikelcode bewerken",
+    "itemEditBarcode": "Streepjescode bewerken",
+    "itemCodeTaken": "Al in gebruik. Voer een andere waarde in.",
+    "itemCodeUpgrade": "Werk de winkelserver bij om artikelcodes en streepjescodes te bewerken."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -8891,6 +8971,11 @@
     "replacementNone": "Nessun prodotto standard. Prova un altro nome o usa la cassa per opzioni e articoli a peso.",
     "exchangePreview": "Rivedi cambio",
     "exchangeTitle": "Cambio",
-    "returnCashAmount": "Restituisci {amount} in contanti"
+    "returnCashAmount": "Restituisci {amount} in contanti",
+    "itemRename": "Modifica nome articolo",
+    "itemEditCode": "Modifica codice articolo",
+    "itemEditBarcode": "Modifica codice a barre",
+    "itemCodeTaken": "Già in uso. Inserisci un valore diverso.",
+    "itemCodeUpgrade": "Aggiorna il server del negozio per modificare codici articolo e codici a barre."
   }
 }

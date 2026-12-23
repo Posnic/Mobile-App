@@ -901,3 +901,166 @@ for (const scenario of [
     expect(writes).toHaveLength(1);
   });
 }
+
+for (const entry of ["Count stock", "Find stock"])
+  test(
+    entry + " shows independent item edits at zero stock",
+    async ({ page }, info) => {
+      const scope = {
+        shopId: shop.id,
+        branchId: shop.branchId,
+        staffId: shop.staffId,
+      };
+      let current = {
+        ...product,
+        quantity: 0,
+        editIdentifiers: true,
+        detailsRevision: "a".repeat(64),
+      };
+      const writes: string[] = [];
+      await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+        const url = route.request().url();
+        if (
+          url.includes("/inventory/") &&
+          route.request().method() === "POST"
+        ) {
+          writes.push(url);
+          const body = route.request().postDataJSON();
+          expect(body.scope).toEqual(scope);
+          expect(body.detailsRevision).toBe(current.detailsRevision);
+          expect(Object.keys(body).sort()).toEqual(
+            [body.sku ? "sku" : "barcode", "scope", "detailsRevision"].sort(),
+          );
+          if (body.sku === "99999")
+            return route.fulfill({
+              status: 409,
+              json: { error: { message: "Stale" } },
+            });
+          if (body.barcode === "00111")
+            return route.fulfill({
+              status: 422,
+              json: { error: { message: "Already used" } },
+            });
+          const previousRevision = current.revision;
+          current = {
+            ...current,
+            sku: body.sku ?? current.sku,
+            barcode: body.barcode ?? current.barcode,
+            detailsRevision: String(writes.length).repeat(64),
+            revision: String(writes.length).repeat(64),
+          };
+          return route.fulfill({
+            json: { ...scope, previousRevision, item: current },
+          });
+        }
+        return route.fulfill({
+          json: url.includes("runtime-info")
+            ? {
+                edition: "community",
+                apiSchema: 1,
+                features: { mobilePosV1: true },
+              }
+            : url.includes("bootstrap")
+              ? { shop, items: [current] }
+              : url.includes("inventory/catalogue")
+                ? {
+                    ...scope,
+                    asOf: new Date().toISOString(),
+                    permissions: {
+                      read: true,
+                      write: true,
+                      approvalActions: [],
+                    },
+                    rows: [current],
+                    next: null,
+                  }
+                : { token: "test-token" },
+        });
+      });
+      await login(page);
+      const btn = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const field = (name: string) =>
+        page.getByRole("textbox", { name, exact: true });
+      await btn(entry).click();
+      await page.getByRole("button").filter({ hasText: product.name }).click();
+      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      for (const label of [
+        "Edit item name",
+        "Edit item code",
+        "Edit barcode",
+        "Change supplier",
+        "Stock history",
+      ])
+        await expect(btn(label)).toBeVisible();
+      const count = entry === "Count stock";
+      if (count) await field("Quantity").fill("4");
+      await page.screenshot({
+        path: info.outputPath("item-actions.png"),
+        fullPage: true,
+      });
+      if (!count) {
+        await btn("Increase quantity").click();
+        await expect(field("Quantity")).toHaveValue("1");
+        await btn("Decrease quantity").click();
+        await expect(field("Quantity")).toHaveValue("0");
+        await btn("Back").click();
+      }
+      await btn("Edit item name").click();
+      await field("Item name").fill("Cancelled");
+      await btn("Cancel").click();
+      await btn("Edit item code").click();
+      await field("SKU").fill("99999");
+      await btn("Save").click();
+      await expect(page.getByText(/Item or supplier changed/)).toBeVisible();
+      await expect(field("SKU")).toHaveValue("99999");
+      await expect(field("SKU")).toBeFocused();
+      await field("SKU").fill("00008");
+      await btn("Save").click();
+      await expect(page.getByText(/Item details saved/)).toBeVisible();
+      await btn("Edit barcode").click();
+      await expect(field("Barcode")).toHaveValue("00123");
+      await field("Barcode").fill("00111");
+      await btn("Save").click();
+      await expect(page.getByText(/Already in use/)).toBeVisible();
+      await expect(field("Barcode")).toBeFocused();
+      await field("Barcode").fill("00002");
+      await btn("Save").click();
+      await expect(page.getByText(/Item details saved/)).toBeVisible();
+      if (count) {
+        await expect(field("Quantity")).toHaveValue("4");
+        await expect(field("Quantity")).toBeFocused();
+        await btn("Save").click();
+        await expect(btn("Review · 1")).toBeVisible();
+        await page.reload();
+        await btn("Inventory").click();
+        await page.getByRole("button", { name: /Count stock · 1/ }).click();
+        await expect(
+          page.getByText("Warehouse beans · 4 piece", { exact: true }),
+        ).toBeVisible();
+      } else {
+        await page.reload();
+        await btn("Connection & sync").first().click();
+        if (!(await page.getByTestId("connection-panel").count()))
+          await btn("Server settings").click();
+        await btn("Other ways to connect").click();
+        await btn("Server address").click();
+        await field("Server address").fill("192.168.50.4:5555");
+        await btn("Next").click();
+        await field("Username").fill("owner");
+        await field("Password").fill("test-password");
+        await btn("Sign in").click();
+        await btn("Inventory").click();
+        await btn(entry).click();
+        await page
+          .getByRole("button")
+          .filter({ hasText: product.name })
+          .click();
+        await expect(page.getByText(/00008/).first()).toBeVisible();
+        await expect(page.getByText(/00002/).first()).toBeVisible();
+      }
+      expect(current.quantity).toBe(0);
+      expect(writes).toHaveLength(4);
+      expect(writes.every((url) => url.endsWith("/details"))).toBe(true);
+    },
+  );
