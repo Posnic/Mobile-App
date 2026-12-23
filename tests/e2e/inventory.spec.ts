@@ -1066,7 +1066,19 @@ for (const entry of ["Count stock", "Find stock"])
       ])
         await expect(btn(label)).toBeVisible();
       const count = entry === "Count stock";
-      if (count) await field("Quantity").fill("4");
+      const supplierBox = await btn("Change supplier").boundingBox();
+      const historyBox = await btn("Stock history").boundingBox();
+      if (!supplierBox || !historyBox) throw new Error("Missing item actions");
+      // A wrapped label can make one button taller than its neighbour.
+      const rowCenter = (box: { y: number; height: number }) =>
+        box.y + box.height / 2;
+      expect(
+        Math.abs(rowCenter(supplierBox) - rowCenter(historyBox)),
+      ).toBeLessThan(2);
+      if (count) {
+        await expect(btn("Save")).toBeInViewport({ ratio: 1 });
+        await field("Quantity").fill("4");
+      }
       await page.screenshot({
         path: info.outputPath("item-actions.png"),
         fullPage: true,

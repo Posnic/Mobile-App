@@ -841,6 +841,27 @@ export function Inventory({
       )}
     </>
   );
+  const inlineHistory =
+    canWrite &&
+    (!draft || draft.state === "draft") &&
+    !offline &&
+    selected?.detailsRevision &&
+    selected.editIdentifiers;
+  const historyAction =
+    view === "item" &&
+    selected &&
+    !editing &&
+    !adjusting &&
+    button(t("inventoryHistory"), async () => {
+      if (offline) {
+        setMessage(t("inventoryOnlineConfirm"));
+        return;
+      }
+      const page = await api.history(selected.id);
+      setMovements(page.rows);
+      setNext(page.next);
+      setView("itemHistory");
+    });
   return (
     <View style={s.root}>
       <View style={[s.row, { flexWrap: "nowrap" }]}>
@@ -1340,6 +1361,9 @@ export function Inventory({
                         </View>
                       ),
                     )}
+                    <View style={{ flexGrow: 1, flexBasis: "46%" }}>
+                      {historyAction}
+                    </View>
                   </View>
                 ) : (
                   <>
@@ -1504,18 +1528,7 @@ export function Inventory({
               {button(t("cancel"), finishEdit)}
             </View>
           )}
-          {!editing &&
-            !adjusting &&
-            button(t("inventoryHistory"), async () => {
-              if (offline) {
-                setMessage(t("inventoryOnlineConfirm"));
-                return;
-              }
-              const page = await api.history(selected.id);
-              setMovements(page.rows);
-              setNext(page.next);
-              setView("itemHistory");
-            })}
+          {!inlineHistory && historyAction}
           {!draft && !adjusting && !editing && (
             <ProductAvailability
               identifiersShown
