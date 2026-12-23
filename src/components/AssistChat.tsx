@@ -1,3 +1,4 @@
+import { currentReportChoices } from "../services/assistReportChoices";
 import { PurchaseHistory } from "./PurchaseHistory";
 import type { PurchaseProgress } from "../services/assistPurchase";
 import {
@@ -569,12 +570,17 @@ function currentCart(entry?: Pick<Entry, "reply" | "result">) {
 }
 function reportOptions(
   reply: AssistTurn,
+  branch: string,
   conversation?: string,
 ): {
   code: string;
   question: string;
   movementItemId?: string;
 }[] {
+  if (reply.reportChoices)
+    return currentReportChoices(reply, conversation, branch).map(
+      (question) => ({ code: question, question }),
+    );
   if (reply.intent === "employee_sales") {
     if (!conversation || reply.conversation_id !== conversation) return [];
     return (reply.cashierChoices ?? []).map((name) => ({
@@ -7469,11 +7475,14 @@ export function AssistChat({
                 {i === entries.length - 1 &&
                   !result &&
                   branchId &&
-                  reply.scope?.branch_id === branchId &&
-                  (!!reply.promotion_choices?.length ||
-                    !!reply.cashierChoices?.length ||
-                    (reply.intent === "stock_movements" &&
-                      !!reply.stock_choices?.length)) && (
+                  (reply.reportChoices
+                    ? currentReportChoices(reply, conversation, branchId)
+                        .length > 0
+                    : reply.scope?.branch_id === branchId &&
+                      (!!reply.promotion_choices?.length ||
+                        !!reply.cashierChoices?.length ||
+                        (reply.intent === "stock_movements" &&
+                          !!reply.stock_choices?.length))) && (
                     <View
                       style={{
                         flexDirection: "row",
@@ -7482,7 +7491,7 @@ export function AssistChat({
                         marginVertical: 8,
                       }}
                     >
-                      {reportOptions(reply, conversation).map(
+                      {reportOptions(reply, branchId, conversation).map(
                         ({ code, question, movementItemId }) => (
                           <Pressable
                             accessibilityRole="button"
@@ -7493,7 +7502,9 @@ export function AssistChat({
                               submitQuestion(
                                 question,
                                 false,
-                                movementItemId || reply.cashierChoices
+                                movementItemId ||
+                                  reply.cashierChoices ||
+                                  reply.reportChoices
                                   ? { label: question, movementItemId }
                                   : undefined,
                               )

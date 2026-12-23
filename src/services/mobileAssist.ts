@@ -1,3 +1,4 @@
+import { reportChoices } from "./assistReportChoices";
 import {
   purchasePage,
   readProgress,
@@ -541,6 +542,7 @@ function checkTurn(raw: unknown) {
     ...data,
     plan,
     receiptDay,
+    reportChoices: reportChoices(data),
     cashierChoices: picker?.success ? picker.data.suggestions : undefined,
     mergeChoices:
       data.intent === "duplicate_products" ? mergeChoices(data) : undefined,
@@ -613,6 +615,7 @@ const turn = z.object({
     .optional()
     .catch(undefined),
   receiptDay: receiptWindow.optional(),
+  reportChoices: z.array(z.string()).optional(),
   cashierChoices: z.array(z.string()).optional(),
   mergeChoices: z.array(z.string()).optional(),
   receipt_window: z
