@@ -366,6 +366,7 @@ export class PosnicApi {
     receipt: ServerReceipt,
     selection: { key: string; quantity: number; damaged: boolean }[],
     reason: string,
+    replacement?: Replacement,
   ) {
     if (
       !["cash", "upi", "split"].includes(receipt.method) ||
@@ -379,6 +380,7 @@ export class PosnicApi {
         review: z.string().regex(/^[0-9a-f]{24}$/),
         journal: z.literal(receipt.returnJournal),
         managerRequired: z.boolean().optional(),
+        replacement: exchangeDetails.optional(),
         digital: minor.optional(),
         cash: minor.optional(),
         receipt: z.literal(receipt.receipt),
@@ -404,11 +406,18 @@ export class PosnicApi {
             count: receipt.returnIds.length,
             selection,
             reason,
+            replacement,
           },
           await credentials.get(this.base),
         ),
       );
     if (
+      quote.replacement?.total !== replacement?.total ||
+      (replacement &&
+        (quote.replacement?.items.length !== replacement.lines.length ||
+          quote.replacement.items.some(
+            (l, n) => l.quantity !== replacement.lines[n]?.quantity,
+          ))) ||
       (receipt.method !== "cash" &&
         (quote.digital === undefined ||
           quote.cash === undefined ||
@@ -457,11 +466,13 @@ export class PosnicApi {
     amount: number,
     managerPin?: string,
     original = false,
+    exchange?: string,
   ) {
     if (managerPin) this.requireManagerConnection();
     return z
       .object({
         returnId: z.string().min(1),
+        replacement: exchangeDetails.optional(),
         digital: minor.optional(),
         cash: minor.optional(),
         status: z.enum(["pending", "processed", "review"]).optional(),
@@ -475,6 +486,7 @@ export class PosnicApi {
           {
             review,
             managerPin,
+            exchange,
             ...(original ? { destination: "original" } : {}),
           },
           await credentials.get(this.base),
@@ -563,6 +575,19 @@ export class PosnicApi {
   }
 }
 const minor = z.number().int().min(0).max(99999999999);
+const exchangeDetails = z.object({
+  receipt: z.string().regex(/^EX-[a-f0-9]{24}$/),
+  total: minor.positive(),
+  items: z
+    .array(z.object({ name: z.string(), quantity: z.number().positive() }))
+    .min(1),
+});
+export type Replacement = {
+  snapshotVersion: string;
+  lines: import("../domain/types").Line[];
+  total: number;
+  tax: number;
+};
 const item = z.object({
   stockLocations: z.array(z.string().min(1).max(120)).max(12).optional(),
   id: z.string().min(1),
@@ -717,10 +742,14 @@ const receiptPage = z.object({
           .regex(/^[a-f0-9]{64}$/)
           .optional(),
         returnIds: z.array(z.string()).optional(),
+        canExchange: z.boolean().optional(),
+        exchangeFor: z.string().optional(),
+        exchangeReturn: z.string().optional(),
         pendingRefund: z
           .object({
             review: z.string().regex(/^[a-f0-9]{24}$/),
             amount: minor,
+            replacement: exchangeDetails.optional(),
             cash: minor,
             digital: minor,
           })

@@ -4055,6 +4055,13 @@ function Till() {
                       )}
                     </>
                   )}
+                {serverReceipt.exchangeReturn &&
+                  help(
+                    "Exchange · " +
+                      serverReceipt.exchangeFor +
+                      " · " +
+                      serverReceipt.exchangeReturn,
+                  )}
                 {shop.baseUrl && (
                   <CashReturnPanel
                     key={JSON.stringify([
@@ -4065,6 +4072,15 @@ function Till() {
                       serverReceipt.returnJournal,
                     ])}
                     receipt={serverReceipt}
+                    snapshotVersion={shop.snapshotVersion}
+                    search={
+                      serverReceipt.canExchange &&
+                      shop.permissions.sell &&
+                      shop.paymentMethods?.includes("cash")
+                        ? async (search) =>
+                            (await repo!.catalogue({ search, limit: 24 })).items
+                        : undefined
+                    }
                     base={shop.baseUrl}
                     locale={locale}
                     run={run}
