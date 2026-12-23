@@ -1,4 +1,5 @@
 import {
+  verifiedToken,
   decision,
   nearby,
   rememberVisit,
@@ -65,7 +66,7 @@ import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
 
 import { CashReturnPanel } from "./components/CashReturnPanel";
-import { PosnicApi, type ServerReceipt } from "./services/api";
+import { ApiError, PosnicApi, type ServerReceipt } from "./services/api";
 
 import { SyncWorker } from "./services/sync";
 import { isLocalServer, parseServerInput } from "./services/serverAddress";
@@ -396,6 +397,72 @@ function Till() {
   const upiDue =
     splitActive && (part <= 0 || part >= sum.total) ? 0 : sum.total - part;
   const account = shop ? selectedAccount(shop, accountId) : null;
+  const gateway =
+    shop?.mode === "live" &&
+    shop.countryCode === "IN" &&
+    shop.currency === "INR" &&
+    shop.permissions.sell &&
+    shop.paymentMethods?.includes("upi")
+      ? shop.razorpay
+      : undefined;
+  const [qr, setQr] = useState<{ image: string; expires: number } | null>(null);
+  const [qrLogin, setQrLogin] = useState(false);
+  const [qrError, setQrError] = useState(false);
+  const [checkingQr, setCheckingQr] = useState(false);
+  const draft = state?.upiDraft;
+  const checkingRef = useRef(false);
+  async function pollUpi(cancel = false) {
+    if (
+      !draft ||
+      !shop?.baseUrl ||
+      !repo ||
+      locked ||
+      checkingRef.current ||
+      !state
+    )
+      return;
+    checkingRef.current = true;
+    setCheckingQr(true);
+    try {
+      const response = await new PosnicApi(shop.baseUrl).collectUpi(
+        draft,
+        cancel,
+      );
+      setQrError(false);
+      if ("status" in response) {
+        setQr(response.status === "waiting" ? response : null);
+        if (response.status === "cancelled") {
+          await repo.resolveUpi(draft, null);
+          setScreen("payment");
+          await refresh();
+        }
+      } else {
+        const sale = await repo.resolveUpi(draft, response);
+        setQr(null);
+        await refresh();
+        if (sale) await showReceipt(sale);
+      }
+    } catch (e) {
+      if (
+        e instanceof Error &&
+        (e.message === "serverSignIn" ||
+          (e instanceof ApiError && e.status === 401))
+      )
+        setQrLogin(true);
+      setQrError(true);
+    } finally {
+      checkingRef.current = false;
+      setCheckingQr(false);
+    }
+  }
+  const pollRef = useRef(pollUpi);
+  pollRef.current = pollUpi;
+  useEffect(() => {
+    if (!draft || locked || qrLogin || !shop?.baseUrl) return;
+    void pollRef.current();
+    const timer = setInterval(() => void pollRef.current(), 4000);
+    return () => clearInterval(timer);
+  }, [draft?.id, locked, shop?.baseUrl, qrLogin]);
   useEffect(() => {
     const controller = new AbortController();
     let pending: Record<string, string> = {};
@@ -1191,30 +1258,34 @@ function Till() {
             }
           : payment,
       );
-      setLastSale(sale);
-      setReceiptDetails(false);
-      setScreen("done");
-      setQuery("");
-      setAmount("");
-      setNote("");
-      if (state.settings.autoPrint && state.settings.printer === "system") {
-        try {
-          await printSale(sale, shop, state.settings, t);
-        } catch {
-          setNotice("printUnknown");
-        }
-      }
-      if (state.settings.autoPrint && state.settings.printer === "bluetooth") {
-        try {
-          await printDirect(repo, sale, shop.name, state.settings.locale, t);
-        } catch {
-          setNotice("printUnknown");
-        } finally {
-          setDirectJobs(await repo.directPrintJobs());
-        }
-      }
-      void syncNow(true);
+      await showReceipt(sale);
     });
+  }
+  async function showReceipt(sale: Sale) {
+    if (!state || !repo || !shop) return;
+    setLastSale(sale);
+    setReceiptDetails(false);
+    setScreen("done");
+    setQuery("");
+    setAmount("");
+    setNote("");
+    if (state.settings.autoPrint && state.settings.printer === "system") {
+      try {
+        await printSale(sale, shop, state.settings, t);
+      } catch {
+        setNotice("printUnknown");
+      }
+    }
+    if (state.settings.autoPrint && state.settings.printer === "bluetooth") {
+      try {
+        await printDirect(repo, sale, shop.name, state.settings.locale, t);
+      } catch {
+        setNotice("printUnknown");
+      } finally {
+        setDirectJobs(await repo.directPrintJobs());
+      }
+    }
+    void syncNow(true);
   }
   const icon = (glyph: IconName, size = 20) => (
     <Feather name={glyph} size={size} color={palette.ink} />
@@ -2870,11 +2941,13 @@ function Till() {
                 () => go("card"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
-            {account &&
+            {(account || gateway) &&
               actionRow(
                 "maximize",
                 splitEnabled ? t("upi") + " / " + t("split") : t("upi"),
-                t("manualPayment"),
+                gateway
+                  ? "Razorpay · Automatic verification"
+                  : t("manualPayment"),
                 () => go("upi"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
@@ -2961,6 +3034,49 @@ function Till() {
           </>
         );
       case "upi": {
+        if (gateway)
+          return (
+            <>
+              {back("payment")}
+              {heading(gateway.test ? "Razorpay · Test mode" : "Razorpay UPI")}
+              <Text style={styles.amount}>{money(sum.total)}</Text>
+              {splitEnabled &&
+                field(
+                  t("cashReceived") + " · " + t("optional"),
+                  splitCash,
+                  setSplitCash,
+                  { numeric: true, testID: "split-cash" },
+                )}
+              {upiDue > 0
+                ? row(t("upi"), money(upiDue))
+                : message(t("invalidAmount"))}
+              {help(
+                "The receipt is issued after Razorpay confirms payment. Keep this phone online.",
+              )}
+              {button(
+                "Create UPI QR",
+                () =>
+                  void run(async () => {
+                    setQr(null);
+                    setQrError(false);
+                    await repo!.checkout(state.cart.id, {
+                      ...(splitActive
+                        ? {
+                            method: "split" as const,
+                            cashAmount: part,
+                            upiAmount: upiDue,
+                          }
+                        : { method: "upi" as const }),
+                      gatewayId: gateway.id,
+                      status: "awaiting-provider",
+                    });
+                  }),
+                true,
+                !upiDue,
+                "create-upi",
+              )}
+            </>
+          );
         if (!account)
           return (
             <>
@@ -3088,7 +3204,11 @@ function Till() {
                   <>
                     {row(t("cash"), money(lastSale.payment.cashAmount))}
                     {row(t("upi"), money(lastSale.payment.upiAmount))}
-                    {help(t("unverified"))}
+                    {help(
+                      lastSale.payment.status === "verified"
+                        ? "Razorpay · " + lastSale.payment.reference
+                        : t("unverified"),
+                    )}
                   </>
                 )}
                 {lastSale.payment.method === "cash" && (
@@ -4622,6 +4742,100 @@ function Till() {
     { target: "receipts", label: "receipts", glyph: "file-text" },
     { target: "more", label: "more", glyph: "menu" },
   ];
+  if (draft && shop && !locked) {
+    const due =
+      draft.payment.method === "split" ? draft.payment.upiAmount : draft.total;
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          {heading(
+            shop.razorpay?.test ? "Razorpay · Test mode" : "Razorpay UPI",
+          )}
+          <Text style={styles.amount}>{money(due)}</Text>
+          {draft.payment.method === "split" &&
+            row(t("cash"), money(draft.payment.cashAmount))}
+          {qr && qr.expires * 1000 > Date.now() && (
+            <View style={styles.qr}>
+              <Image
+                accessibilityLabel="Razorpay UPI QR"
+                style={{ width: 256, height: 256 }}
+                resizeMode="contain"
+                source={{ uri: qr.image }}
+              />
+            </View>
+          )}
+          {message(
+            qrError
+              ? "Unable to confirm payment. Keep this sale open and check again. Do not collect twice."
+              : qr
+                ? "Waiting for payment confirmation"
+                : "Checking payment with Razorpay…",
+          )}
+          {qrLogin ? (
+            <>
+              {heading(t("serverSignIn"))}
+              {field(t("username"), username, setUsername)}
+              {field(t("password"), password, setPassword, { secret: true })}
+              {error && message(t(error))}
+              {button(
+                t("signIn"),
+                () =>
+                  void run(async () => {
+                    const base = shop.baseUrl!;
+                    const previous = await vault.accountFor(base);
+                    if (previous?.proof) await verifiedToken(previous, base);
+                    const data = await new PosnicApi(base).connect(
+                      username,
+                      password,
+                      undefined,
+                      false,
+                    );
+                    if (
+                      data.shop.id !== draft.shopId ||
+                      data.shop.branchId !== draft.branchId ||
+                      data.shop.staffId !== draft.staffId
+                    )
+                      throw Error("permissionDenied");
+                    const proof = await new PosnicApi(base).registerTill(
+                      data.shop,
+                      data.token,
+                    );
+                    const identity = {
+                      server: base,
+                      username,
+                      password: "",
+                      token: data.token,
+                    };
+                    await vault.rememberConnection({
+                      ...identity,
+                      proof,
+                      travel: rememberVisit(
+                        previous?.travel,
+                        data.shop,
+                        visitFor(data.shop, identity, proof),
+                      ),
+                    });
+                    setPassword("");
+                    setQrLogin(false);
+                  }),
+                true,
+              )}
+            </>
+          ) : (
+            <>
+              {button("Check payment", () => void pollUpi(), true, checkingQr)}
+              {button(
+                "Cancel unpaid QR",
+                () => void pollUpi(true),
+                false,
+                checkingQr,
+              )}
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />

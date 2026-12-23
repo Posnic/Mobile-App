@@ -132,5 +132,5 @@ export function designedReceipt(
       ? t("receipt")
       : t("offlineReceipt");
   const html = engine.render(data, format, false);
-  return `<!doctype html><html lang="${esc(locale)}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"></head><body>${html}<p style="text-align:center;font-size:11px">${esc(status)}${sale.payment.method === "upi" || sale.payment.method === "split" ? " · " + esc(t("unverified")) : ""}</p></body></html>`;
+  return `<!doctype html><html lang="${esc(locale)}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"></head><body>${html}<p style="text-align:center;font-size:11px">${esc(status)}${sale.payment.method === "upi" || sale.payment.method === "split" ? " · " + esc(sale.payment.status === "verified" ? "Razorpay UPI · " + sale.payment.reference : t("unverified")) : ""}</p></body></html>`;
 }

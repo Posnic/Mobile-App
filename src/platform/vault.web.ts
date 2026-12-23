@@ -3,12 +3,18 @@ import { SessionVault } from "../services/sessionVault";
 const records = new Map<string, string>();
 export const vault = new SessionVault(
   {
-    get: async (key) => records.get(key) ?? null,
+    // The public device identifier must outlive a reload with a pending checkout.
+    get: async (key) =>
+      key === "posnic.device"
+        ? localStorage.getItem(key)
+        : (records.get(key) ?? null),
     set: async (key, value) => {
-      records.set(key, value);
+      if (key === "posnic.device") localStorage.setItem(key, value);
+      else records.set(key, value);
     },
     remove: async (key) => {
-      records.delete(key);
+      if (key === "posnic.device") localStorage.removeItem(key);
+      else records.delete(key);
     },
   },
   (length) => crypto.getRandomValues(new Uint8Array(length)),

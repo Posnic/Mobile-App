@@ -112,6 +112,7 @@ export interface Shop {
   };
   discountLimit?: number;
   paymentMethods?: ("cash" | "card" | "upi")[];
+  razorpay?: { id: string; test: boolean };
   upiAccounts: UpiAccount[];
   defaultUpiAccountId?: string;
   capabilities: {
@@ -126,7 +127,13 @@ export interface Shop {
     terminal: boolean;
   };
 }
+export type GatewayPayment = (
+  { method: "upi" } | { method: "split"; cashAmount: number; upiAmount: number }
+) & { gatewayId: string } & (
+    { status: "awaiting-provider" } | { status: "verified"; reference: string }
+  );
 export type Payment =
+  | GatewayPayment
   | {
       method: "split";
       cashAmount: number;
@@ -203,6 +210,7 @@ export interface DirectPrintJob {
   updatedAt: string;
 }
 export interface SessionData {
+  upiDraft?: Sale | null;
   favourites?: string[];
   catalogue: { count: number; imageCount: number; categories: string[] };
   catalogueUpdatedAt?: string;
