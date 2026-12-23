@@ -70,7 +70,7 @@ export function Inventory({
   const [identifier, setIdentifier] = useState("");
   const [fieldError, setFieldError] = useState("");
   const searchInput = useRef<TextInput>(null);
-  const focusNext = useRef(false);
+  const [focusNext, setFocusNext] = useState(false);
   const quantityInput = useRef<TextInput>(null);
   const detailInput = useRef<TextInput>(null);
   function finishEdit() {
@@ -128,17 +128,19 @@ export function Inventory({
     [shop.permissions.inventoryWrite],
   );
   useEffect(() => {
+    // Keep the request in the same render as navigation. A delayed effect from
+    // the quantity screen must not clear a newer request after saving a draft.
+    if (!focusNext || busy) return;
     if (view !== "find" || !draft || kind !== "items") {
-      focusNext.current = false;
+      setFocusNext(false);
       return;
     }
-    if (!focusNext.current || busy) return;
     const frame = requestAnimationFrame(() => {
-      focusNext.current = false;
       searchInput.current?.focus();
+      setFocusNext(false);
     });
     return () => cancelAnimationFrame(frame);
-  }, [view, busy, kind, draft]);
+  }, [view, busy, kind, draft, focusNext]);
   const alive = useRef(true);
   const lock = useRef(false),
     sequence = useRef(0);
@@ -495,10 +497,10 @@ export function Inventory({
     });
     if (!adjusting) {
       setScanning(false);
-      focusNext.current = true;
+      setFocusNext(true);
+      setView("find");
       if (query || barcodeFilter) await browse("items", target.filter || null);
-    }
-    setView(adjusting ? "review" : "find");
+    } else setView("review");
     setAdjusting(false);
   }
   async function submit() {

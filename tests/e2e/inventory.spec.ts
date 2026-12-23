@@ -594,6 +594,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           expect(body.product).toMatchObject({
             barcode: "00090",
             name: "Rice",
+            supplierId: "s11",
             opening: 1500,
             weighed: true,
             unit: "kg",
@@ -662,7 +663,10 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
               }
             : {
                 options: {
-                  suppliers: [],
+                  suppliers: Array.from({ length: 13 }, (_, i) => ({
+                    id: "s" + i,
+                    name: "Depot " + (i + 1),
+                  })),
                   categories: [{ id: "food", name: "Food" }],
                   units: [{ id: "k", name: "kg" }],
                   taxes: [{ id: "vat", name: "VAT", rate: 10 }],
@@ -712,6 +716,26 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Tax · Select ▾");
   await choose("VAT");
   await choose("Tax exclusive");
+  const supplier = page.getByRole("button", { name: /^Supplier/ });
+  await supplier.click();
+  await choose("More options");
+  await choose("More options");
+  await choose("Depot 13");
+  await supplier.click();
+  const search = page.getByPlaceholder("Search Supplier");
+  await expect(search).toHaveValue("");
+  await search.fill("PoT 1");
+  await search.press("ArrowDown");
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(supplier).toContainText("Depot 13");
+  await supplier.click();
+  await search.fill("pOT 1");
+  await search.press("ArrowUp");
+  await search.press("ArrowUp");
+  await search.press("Enter");
+  await expect(supplier).toContainText("Depot 12");
+  expect(writes).toBe(1);
   await choose("Create Item & Scan Next");
   await expect(scan).toBeFocused();
   expect(writes).toBe(2);
