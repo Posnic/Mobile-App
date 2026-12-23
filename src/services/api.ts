@@ -368,7 +368,7 @@ export class PosnicApi {
     reason: string,
   ) {
     if (
-      receipt.method !== "cash" ||
+      !["cash", "upi", "split"].includes(receipt.method) ||
       !receipt.returnJournal ||
       !receipt.returnIds ||
       !selection.length
@@ -379,6 +379,8 @@ export class PosnicApi {
         review: z.string().regex(/^[0-9a-f]{24}$/),
         journal: z.literal(receipt.returnJournal),
         managerRequired: z.boolean().optional(),
+        digital: minor.optional(),
+        cash: minor.optional(),
         receipt: z.literal(receipt.receipt),
         currency: z.literal(receipt.currency),
         amount: z.number().int().positive().max(receipt.total),
@@ -398,6 +400,7 @@ export class PosnicApi {
           "/mobile/v1/returns/preview",
           {
             journal: receipt.returnJournal,
+            ...(receipt.method !== "cash" ? { destination: "original" } : {}),
             count: receipt.returnIds.length,
             selection,
             reason,
@@ -406,6 +409,10 @@ export class PosnicApi {
         ),
       );
     if (
+      (receipt.method !== "cash" &&
+        (quote.digital === undefined ||
+          quote.cash === undefined ||
+          quote.digital + quote.cash !== quote.amount)) ||
       quote.items.some(
         (i, n) =>
           i.quantity !== selection[n]?.quantity ||
@@ -445,18 +452,31 @@ export class PosnicApi {
         ),
       );
   }
-  async returnConfirm(review: string, amount: number, managerPin?: string) {
+  async returnConfirm(
+    review: string,
+    amount: number,
+    managerPin?: string,
+    original = false,
+  ) {
     if (managerPin) this.requireManagerConnection();
     return z
       .object({
         returnId: z.string().min(1),
+        digital: minor.optional(),
+        cash: minor.optional(),
+        status: z.enum(["pending", "processed", "review"]).optional(),
+        reference: z.string().optional(),
         review: z.literal(review),
         amount: z.literal(amount),
       })
       .parse(
         await this.request(
           "/mobile/v1/returns/confirm",
-          { review, managerPin },
+          {
+            review,
+            managerPin,
+            ...(original ? { destination: "original" } : {}),
+          },
           await credentials.get(this.base),
         ),
       );
@@ -496,7 +516,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?split=1&q=" +
+        "/mobile/v1/receipts?split=1&digital=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -688,11 +708,23 @@ const receiptPage = z.object({
         id: z.string(),
         receipt: z.string(),
         billNumber: z.string().optional(),
+        verifiedUpi: z
+          .string()
+          .regex(/^pay_[a-zA-Z0-9]+$/)
+          .optional(),
         returnJournal: z
           .string()
           .regex(/^[a-f0-9]{64}$/)
           .optional(),
         returnIds: z.array(z.string()).optional(),
+        pendingRefund: z
+          .object({
+            review: z.string().regex(/^[a-f0-9]{24}$/),
+            amount: minor,
+            cash: minor,
+            digital: minor,
+          })
+          .optional(),
         received: minor.optional(),
         change: minor.optional(),
         createdAt: z.string(),

@@ -44,8 +44,9 @@ export function CashReturnPanel({
   const [pin, setPin] = useState("");
   const [done, setDone] = useState("");
   const [uncertain, setUncertain] = useState(false);
-  if (receipt.method !== "cash" || !receipt.returnJournal || !receipt.returnIds)
-    return null;
+  const [pending, setPending] = useState(receipt.pendingRefund);
+  const digital = receipt.method !== "cash";
+  if (!receipt.returnJournal || !receipt.returnIds) return null;
   const labels =
     locale === "ta"
       ? {
@@ -74,9 +75,80 @@ export function CashReturnPanel({
           saved: "Cash refund recorded",
           retry: "Retry this same refund",
         };
+  if (digital)
+    Object.assign(labels, {
+      start: "Return to original payment",
+      preview: "Review refund",
+      confirm: "Confirm refund",
+      check: "Check the same refund again. Do not return money twice.",
+      saved: "Refund processed",
+      retry: "Check refund",
+    });
   const lines = receipt.lines.filter(
     (l) => l.returnKey && Number.isInteger(l.quantity),
   );
+  function accept(
+    outcome: Awaited<ReturnType<PosnicApi["returnConfirm"]>>,
+    review: { review: string; amount: number; digital?: number; cash?: number },
+  ) {
+    if (digital) {
+      if (
+        review.digital !== outcome.digital ||
+        review.cash !== outcome.cash ||
+        !outcome.status
+      )
+        throw Error("invalidServer");
+      if (outcome.status !== "processed") {
+        setPending({
+          review: review.review,
+          amount: review.amount,
+          digital: outcome.digital!,
+          cash: outcome.cash!,
+        });
+        setUncertain(outcome.status === "review");
+        return;
+      }
+      setPending(undefined);
+      setDone(
+        "Refund processed · " +
+          outcome.returnId +
+          (outcome.digital
+            ? " · UPI " + money(outcome.digital) + " · " + outcome.reference
+            : "") +
+          (outcome.cash ? " · Return " + money(outcome.cash) + " in cash" : ""),
+      );
+    } else setDone(outcome.returnId);
+  }
+  if (pending)
+    return (
+      <>
+        {help(
+          uncertain
+            ? "Razorpay could not process the refund. Review at the till."
+            : "UPI refund pending · " + money(pending.digital),
+        )}
+        {help("Do not pay the UPI portion in cash or submit a new refund.")}
+        {button(
+          "Check refund",
+          () =>
+            void run(async () =>
+              accept(
+                await new PosnicApi(base).returnConfirm(
+                  pending.review,
+                  pending.amount,
+                  undefined,
+                  true,
+                ),
+                pending,
+              ),
+            ),
+          true,
+          false,
+          "refund-status",
+        )}
+      </>
+    );
+  if (done && digital) return <>{help(done)}</>;
   if (done)
     return (
       <>{help(labels.saved + " · " + money(quote!.amount) + " · " + done)}</>
@@ -118,6 +190,13 @@ export function CashReturnPanel({
             )}
           </View>
         ))}
+        {digital &&
+          help(
+            "UPI · " +
+              money(quote.digital ?? 0) +
+              " · Cash · " +
+              money(quote.cash ?? 0),
+          )}
         {quote.managerRequired &&
           field(
             locale === "ta" ? "மேலாளர் PIN" : "Manager PIN",
@@ -138,8 +217,9 @@ export function CashReturnPanel({
                   quote.review,
                   quote.amount,
                   quote.managerRequired ? pin : undefined,
+                  digital,
                 );
-                setDone(outcome.returnId);
+                accept(outcome, quote);
               } catch (error) {
                 setUncertain(
                   !(
