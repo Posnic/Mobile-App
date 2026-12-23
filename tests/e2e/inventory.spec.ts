@@ -449,7 +449,7 @@ test("availability review hides selected duplicate and restores with server conf
   await login(page);
   await page.getByRole("button", { name: "Find stock", exact: true }).click();
   await page
-    .getByRole("button", { name: "Review product availability", exact: true })
+    .getByRole("button", { name: "Review item availability", exact: true })
     .click();
   await expect(
     page.getByText("Different selling prices — check carefully"),

@@ -168,7 +168,7 @@ for (const retry of [false, true])
       .getByRole("textbox", { name: "Opening stock (optional)", exact: true })
       .fill("12");
     await page
-      .getByRole("button", { name: "Review new product", exact: true })
+      .getByRole("button", { name: "Review new item", exact: true })
       .click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(
@@ -178,7 +178,7 @@ for (const retry of [false, true])
       }),
     ).toHaveValue("12");
     await page
-      .getByRole("button", { name: "Review new product", exact: true })
+      .getByRole("button", { name: "Review new item", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Save & add to sale", exact: true })
@@ -316,7 +316,7 @@ test("offline barcode and expired draft access recover without losing stock or p
   await button("Reconnect to shop").click();
   await expect(field("Name")).toHaveValue("Test milk updated");
   await expect(field("Opening stock (optional)")).toHaveValue("12");
-  await button("Review new product").click();
+  await button("Review new item").click();
   await button("Save").click();
   await expect(
     page.getByRole("tab", { name: "Items", exact: true }),

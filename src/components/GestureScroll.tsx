@@ -1,5 +1,13 @@
-import React, { useMemo, useRef } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
+  Keyboard,
+  TextInput,
   PanResponder,
   Platform,
   ScrollView,
@@ -10,6 +18,7 @@ import { horizontalGesture } from "../domain/gestures";
 
 type Props = ScrollViewProps & {
   scrollRef: React.RefObject<ScrollView | null>;
+  revealFields?: boolean;
   width: number;
   rtl: boolean;
   canGoBack: boolean;
@@ -20,6 +29,7 @@ type Props = ScrollViewProps & {
 
 export function GestureScroll({
   scrollRef,
+  revealFields = false,
   width,
   rtl,
   canGoBack,
@@ -28,6 +38,46 @@ export function GestureScroll({
   onNavigate,
   ...props
 }: Props) {
+  const follow = Platform.OS === "android" && revealFields;
+  const viewport = useRef<View>(null);
+  const offset = useRef(0);
+  const [inset, setInset] = useState(0);
+  const reveal = useCallback(() => {
+    if (!follow) return;
+    const input = TextInput.State.currentlyFocusedInput();
+    const scroll = scrollRef.current;
+    const keyboard = Keyboard.metrics();
+    if (!input || !scroll || !keyboard) return;
+    viewport.current?.measureInWindow((_x, top, _w, height) => {
+      if (!height || !Keyboard.isVisible() || scroll !== scrollRef.current)
+        return;
+      // Edge-to-edge Android may overlay the form instead of resizing its window.
+      const bottom = Math.min(top + height, keyboard.screenY);
+      setInset(Math.max(0, Math.ceil(top + height - bottom)));
+      input.measureInWindow((_left, y, _width, h) => {
+        if (
+          !h ||
+          input !== TextInput.State.currentlyFocusedInput() ||
+          !Keyboard.isVisible() ||
+          scroll !== scrollRef.current
+        )
+          return;
+        const overlap = y + h + 20 - bottom;
+        if (overlap > 0)
+          scroll.scrollTo({ y: offset.current + overlap, animated: true });
+      });
+    });
+  }, [follow, scrollRef]);
+  useEffect(() => {
+    if (!follow) return;
+    const shown = Keyboard.addListener("keyboardDidShow", reveal);
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setInset(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+      setInset(0);
+    };
+  }, [follow, reveal]);
   const singleTouch = useRef(true);
   const origin = useRef({ x: 0, y: 0 });
   const latest = useRef({
@@ -95,10 +145,38 @@ export function GestureScroll({
     [],
   );
   return (
-    <View style={{ flex: 1 }} {...responder.panHandlers}>
+    <View
+      ref={viewport}
+      collapsable={!follow}
+      style={{ flex: 1 }}
+      {...responder.panHandlers}
+    >
       <ScrollView
         {...props}
         ref={scrollRef}
+        onFocus={follow ? () => requestAnimationFrame(reveal) : props.onFocus}
+        onScroll={
+          follow
+            ? (e) => {
+                offset.current = e.nativeEvent.contentOffset.y;
+                props.onScroll?.(e);
+              }
+            : props.onScroll
+        }
+        scrollEventThrottle={follow ? 16 : props.scrollEventThrottle}
+        onContentSizeChange={
+          follow
+            ? (w, h) => {
+                props.onContentSizeChange?.(w, h);
+                if (inset) reveal();
+              }
+            : props.onContentSizeChange
+        }
+        contentContainerStyle={
+          follow && inset
+            ? [props.contentContainerStyle, { paddingBottom: inset + 32 }]
+            : props.contentContainerStyle
+        }
         alwaysBounceVertical
         scrollsToTop
         keyboardShouldPersistTaps="handled"
