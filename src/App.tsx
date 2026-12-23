@@ -3022,7 +3022,7 @@ function Till() {
                   { numeric: true, testID: "adjust-price" },
                 )}
                 {field(
-                  t("description"),
+                  t("priceChangeReason"),
                   priceEdit.reason,
                   (v) => {
                     setManagerPin("");
@@ -5379,6 +5379,8 @@ function Till() {
             scrollRef={scrollRef}
             revealFields={
               screen === "inventory" ||
+              (screen === "cart" && !!priceEdit) ||
+              screen === "serverReceipts" ||
               screen === "item" ||
               shop?.permissions.sell === false
             }
