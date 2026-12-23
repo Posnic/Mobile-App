@@ -3397,6 +3397,9 @@ function Till() {
                     {heading(t("saved"))}
                   </View>
                 )}
+                {lastSale.payment.method === "upi" &&
+                  lastSale.payment.status === "verified" &&
+                  help("Verified by Razorpay · " + lastSale.payment.reference)}
                 {lastSale.payment.method === "split" && (
                   <>
                     {row(t("cash"), money(lastSale.payment.cashAmount))}
@@ -4005,6 +4008,8 @@ function Till() {
                     ),
                   )}
                 {help(t(serverReceipt.method))}
+                {serverReceipt.verifiedUpi &&
+                  help("Verified by Razorpay · " + serverReceipt.verifiedUpi)}
                 {serverReceipt.method === "split" &&
                   serverReceipt.cashAmount != null &&
                   serverReceipt.upiAmount != null && (
@@ -4025,7 +4030,7 @@ function Till() {
                           locale,
                         ),
                       )}
-                      {help(t("unverified"))}
+                      {!serverReceipt.verifiedUpi && help(t("unverified"))}
                     </>
                   )}
                 {serverReceipt.method === "cash" &&
