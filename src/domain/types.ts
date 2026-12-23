@@ -39,7 +39,13 @@ export interface Item {
   unit?: string;
 }
 export interface Line {
-  adjustment?: { original: number; reason: string };
+  adjustment?: {
+    original: number;
+    reason: string;
+    approval?: string;
+    expires?: string;
+    approvedQuantity?: number;
+  };
   cataloguePriced?: boolean;
   id: string;
   snapshotVersion?: string;
@@ -105,6 +111,7 @@ export interface Shop {
     customerLookup?: boolean;
     itemWrite: boolean;
     priceOverride: boolean;
+    managerPrice?: boolean;
     manualUpi: boolean;
     splitUpi?: boolean;
     voidLine?: boolean;
