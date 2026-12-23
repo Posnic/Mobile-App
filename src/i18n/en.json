@@ -332,6 +332,8 @@
   "itemEditName": "Item name",
   "itemEditSupplier": "Change supplier",
   "itemSupplierSearch": "Search suppliers",
+  "maxDiscount": "Maximum discount",
+  "noActiveCategories": "No active categories. Add one at the till, then refresh.",
   "itemEditSaved": "Item details saved. Stock is unchanged.",
   "itemEditConflict": "Item or supplier changed. Refresh Find stock and check the details before editing again.",
   "itemEditFailed": "Could not confirm the edit. Refresh Find stock to check the saved details.",

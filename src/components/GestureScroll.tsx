@@ -38,7 +38,7 @@ export function GestureScroll({
   onNavigate,
   ...props
 }: Props) {
-  const follow = Platform.OS === "android" && revealFields;
+  const follow = Platform.OS !== "web" && revealFields;
   const viewport = useRef<View>(null);
   const offset = useRef(0);
   const [inset, setInset] = useState(0);
@@ -62,7 +62,8 @@ export function GestureScroll({
           scroll !== scrollRef.current
         )
           return;
-        const overlap = y + h + 20 - bottom;
+        // Leave room for the action below the field when the keyboard opens.
+        const overlap = Math.min(y - top, y + h + 84 - bottom);
         if (overlap > 0)
           scroll.scrollTo({ y: offset.current + overlap, animated: true });
       });

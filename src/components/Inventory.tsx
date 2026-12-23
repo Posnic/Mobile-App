@@ -33,6 +33,7 @@ import { isUnreachable } from "../services/connectionFailure";
 import { isLocalServer } from "../services/serverAddress";
 type Props = {
   connectionError: string;
+  onChanged: () => void;
   reconnect: () => void;
   repo: Repository;
   shop: Shop;
@@ -54,6 +55,7 @@ export function Inventory({
   back,
   colors,
   connectionError,
+  onChanged,
   reconnect,
 }: Props) {
   const store = useMemo(
@@ -469,6 +471,7 @@ export function Inventory({
           ),
         });
       }
+      onChanged();
       setSelected(draft ? refreshLine(selected) : fresh);
       finishEdit();
       setMessage(t("itemEditSaved"));
@@ -881,6 +884,7 @@ export function Inventory({
         <>
           {shop.permissions.quickStock && canWrite && (
             <QuickStock
+              onChanged={onChanged}
               onActive={setQuickActive}
               key={shop.branchId + ":" + shop.staffId}
               api={api}
@@ -1416,9 +1420,10 @@ export function Inventory({
                     colors={colors}
                   />
                 ) : (
-                  <Text style={s.muted}>
-                    {t("categories")}: {t("noItems")}
-                  </Text>
+                  <>
+                    <Text style={s.muted}>{t("noActiveCategories")}</Text>
+                    {!busy && button(t("refresh"), loadCategories)}
+                  </>
                 ))}
               {(detail === "supplier" || detail === "legacy") &&
                 shop.permissions.supplierRead && (

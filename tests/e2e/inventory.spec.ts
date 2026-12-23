@@ -575,8 +575,20 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
         shop: {
           ...shop,
           permissions: { ...shop.permissions, quickStock: true },
+          snapshotVersion: String(1 + writes),
         },
-        items: [product],
+        items:
+          writes === 2
+            ? [
+                product,
+                {
+                  ...product,
+                  id: "c".repeat(24),
+                  name: "Rice",
+                  barcode: "00090",
+                },
+              ]
+            : [product],
       };
     else if (url.pathname.includes("inventory/catalogue"))
       json = {
@@ -739,6 +751,8 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Create Item & Scan Next");
   await expect(scan).toBeFocused();
   expect(writes).toBe(2);
+  await page.getByRole("tab", { name: "Sell", exact: true }).click();
+  await expect(page.getByTestId("item-" + "c".repeat(24))).toBeVisible();
 });
 
 for (const entry of ["Count stock", "Find stock"])

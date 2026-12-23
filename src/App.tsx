@@ -802,6 +802,16 @@ function Till() {
     },
     [worker, repo, locked, confirmSignOut, choosingConnection],
   );
+  // Inventory writes bypass the sale catalogue. Coalesce a scanning batch
+  // and wait for any older snapshot to finish before fetching the new one.
+  const [inventoryChanged, setInventoryChanged] = useState(false);
+  useEffect(() => {
+    if (!inventoryChanged || screen !== "sell" || syncing || locked || !worker)
+      return;
+    setInventoryChanged(false);
+    void syncNow(true);
+  }, [inventoryChanged, screen, syncing, locked, worker, syncNow]);
+
   const refreshList = useCallback(async () => {
     if (actionLock.current || locked || syncLock.current) return;
     setRefreshingList(true);
@@ -2326,6 +2336,7 @@ function Till() {
     )
       return (
         <Inventory
+          onChanged={() => setInventoryChanged(true)}
           connectionError={connectionError}
           reconnect={() => {
             setInternetRequested(isLocalServer(shop.baseUrl!));
@@ -2998,7 +3009,9 @@ function Till() {
                   money(line.adjustment?.original ?? line.price),
                 )}
                 {row(t("quantity"), String(line.quantity))}
-                {!!shop.discountLimit && help("−" + shop.discountLimit + "%")}
+                {!!shop.discountLimit &&
+                  shop.discountLimit < 100 &&
+                  row(t("maxDiscount"), shop.discountLimit + "%")}
                 {field(
                   t("price"),
                   priceEdit.value,

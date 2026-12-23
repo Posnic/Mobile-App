@@ -17,11 +17,13 @@ type Page = Awaited<ReturnType<InventoryApi["quickLookup"]>>;
 type Row = NonNullable<Page["rows"]>[number];
 export function QuickStock({
   api,
+  onChanged,
   onActive,
   colors,
   t,
 }: {
   api: InventoryApi;
+  onChanged: () => void;
   onActive: (active: boolean) => void;
   colors: {
     ink: string;
@@ -218,6 +220,7 @@ export function QuickStock({
           closing / 1000,
       );
       reset();
+      onChanged();
     });
   }
   const action = reason ? "#b33c35" : colors.accent;
