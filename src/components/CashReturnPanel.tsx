@@ -10,7 +10,7 @@ interface Props {
   search?: (q: string) => Promise<Item[]>;
   receipt: ServerReceipt;
   base: string;
-  locale: string;
+  t: (key: string) => string;
   run: (fn: () => Promise<void>) => Promise<void>;
   money: (n: number) => string;
   help: (text: string) => Render;
@@ -33,7 +33,7 @@ export function CashReturnPanel({
   search,
   snapshotVersion,
   base,
-  locale,
+  t,
   run,
   money,
   help,
@@ -48,8 +48,9 @@ export function CashReturnPanel({
   function balance(price: number, cash: number) {
     const due = price - cash;
     return due === 0
-      ? "Even exchange"
-      : (due > 0 ? "Collect cash · " : "Return cash · ") + money(Math.abs(due));
+      ? t("exchangeEven")
+      : (due > 0 ? t("exchangeCollect") + " · " : t("exchangePay") + " · ") +
+          money(Math.abs(due));
   }
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<
@@ -64,43 +65,18 @@ export function CashReturnPanel({
   const [pending, setPending] = useState(receipt.pendingRefund);
   const digital = receipt.method !== "cash";
   if (!receipt.returnJournal || !receipt.returnIds) return null;
-  const labels =
-    locale === "ta"
-      ? {
-          start: "பணத்தைத் திருப்பிக் கொடுக்க",
-          reason: "காரணம்",
-          preview: "தொகையைச் சரிபார்",
-          confirm: "பணத்தைத் திருப்பிக் கொடுப்பதைப் பதிவு செய்",
-          cancel: "ரத்து",
-          damaged: "சேதம் · இருப்பில் சேர்க்க வேண்டாம்",
-          restock: "மீண்டும் இருப்பில் சேர்",
-          check:
-            "பணம் கொடுக்கும் முன் கடையில் திருப்பிய ரசீதைச் சரிபார்க்கவும்.",
-          saved: "பதிவானது",
-          retry: "அதே பதிவை மீண்டும் முயற்சி செய்",
-        }
-      : {
-          start: "Return items for cash",
-          reason: "Reason for return",
-          preview: "Review cash refund",
-          confirm: "Record cash refund",
-          cancel: "Cancel",
-          damaged: "Damaged · keep out of stock",
-          restock: "Return to stock",
-          check:
-            "Confirmation uncertain. Check refund history at the till before handing over cash.",
-          saved: "Cash refund recorded",
-          retry: "Retry this same refund",
-        };
-  if (digital)
-    Object.assign(labels, {
-      start: "Return to original payment",
-      preview: "Review refund",
-      confirm: "Confirm refund",
-      check: "Check the same refund again. Do not return money twice.",
-      saved: "Refund processed",
-      retry: "Check refund",
-    });
+  const labels = {
+    start: t(digital ? "returnOriginal" : "cashReturnStart"),
+    reason: t("refundReason"),
+    preview: t(digital ? "refundReview" : "reviewCash"),
+    confirm: t(digital ? "refundConfirm" : "confirmCash"),
+    cancel: t("cancel"),
+    damaged: t("keepDamaged"),
+    restock: t("returnStock"),
+    check: t(digital ? "refundSafety" : "refundCheckWarning"),
+    saved: t(digital ? "refundSaved" : "cashSaved"),
+    retry: t(digital ? "refundCheck" : "refundRetry"),
+  };
   const lines = receipt.lines.filter(
     (l) => l.returnKey && Number.isInteger(l.quantity),
   );
@@ -129,12 +105,14 @@ export function CashReturnPanel({
         setExchangeSaved(true);
         setDone(
           [
-            "Exchange recorded",
+            t("exchangeSaved"),
             balance(outcome.replacement.total, outcome.cash!),
             outcome.returnId,
             outcome.replacement.receipt,
             outcome.digital
-              ? "UPI refund · " +
+              ? "UPI · " +
+                t("refundSaved") +
+                " · " +
                 money(outcome.digital) +
                 " · " +
                 outcome.reference
@@ -167,12 +145,16 @@ export function CashReturnPanel({
       }
       setPending(undefined);
       setDone(
-        "Refund processed · " +
+        t("refundSaved") +
+          " · " +
           outcome.returnId +
           (outcome.digital
             ? " · UPI " + money(outcome.digital) + " · " + outcome.reference
             : "") +
-          (outcome.cash ? " · Return " + money(outcome.cash) + " in cash" : ""),
+          (outcome.cash
+            ? " · " +
+              t("returnCashAmount").replace("{amount}", money(outcome.cash))
+            : ""),
       );
     } else setDone(outcome.returnId);
   }
@@ -181,15 +163,14 @@ export function CashReturnPanel({
       <>
         {help(
           pending.replacement
-            ? "Check the exchange before handing over cash or goods."
+            ? t("exchangeWait")
             : uncertain
-              ? "Razorpay could not process the refund. Review at the till."
-              : "UPI refund pending · " + money(pending.digital),
+              ? t("refundFailed")
+              : t("refundWait") + " · " + money(pending.digital),
         )}
-        {digital &&
-          help("Do not pay the UPI portion in cash or submit a new refund.")}
+        {digital && help(t("refundSafety"))}
         {button(
-          pending.replacement ? "Check exchange" : "Check refund",
+          pending.replacement ? t("exchangeCheck") : t("refundCheck"),
           () =>
             void run(async () =>
               accept(
@@ -229,7 +210,7 @@ export function CashReturnPanel({
         {button(labels.start, () => setOpen(true), false, false, "return-open")}
         {search &&
           button(
-            "Exchange items",
+            t("exchangeStart"),
             () => {
               setOpen(true);
               setExchanging(true);
@@ -271,41 +252,36 @@ export function CashReturnPanel({
           help(
             "UPI · " +
               money(quote.digital ?? 0) +
-              " · Cash · " +
+              " · " +
+              t("cash") +
+              " · " +
               money(quote.cash ?? 0),
           )}
         {quote.replacement && (
           <>
-            {help("Return · " + money(quote.amount))}
-            {help("Replacement · " + money(quote.replacement.total))}
+            {help(t("returnAmount") + " · " + money(quote.amount))}
+            {help(t("replacement") + " · " + money(quote.replacement.total))}
             {quote.replacement.items.map((i, n) => (
               <View key={n}>{help(i.name + " × " + i.quantity)}</View>
             ))}
             {help(balance(quote.replacement.total, quote.cash ?? quote.amount))}
-            {digital &&
-              help(
-                "The UPI portion goes back to the original payment. Take cash for the replacement.",
-              )}
+            {digital && help(t("exchangeDigital"))}
           </>
         )}
         {quote.managerRequired &&
           field(
-            locale === "ta" ? "மேலாளர் PIN" : "Manager PIN",
+            t("managerApprovalPin"),
             pin,
             (v) => setPin(normalizeDigits(v).replace(/\D/g, "").slice(0, 8)),
             { secret: true, numeric: true, testID: "refund-pin" },
           )}
         {uncertain &&
-          help(
-            quote.replacement
-              ? "Check the exchange before handing over cash or goods."
-              : labels.check,
-          )}
+          help(quote.replacement ? t("exchangeWait") : labels.check)}
         {button(
           quote.replacement
             ? uncertain
-              ? "Check exchange"
-              : "Confirm exchange"
+              ? t("exchangeCheck")
+              : t("exchangeConfirm")
             : (uncertain ? labels.retry : labels.confirm) +
                 " · " +
                 money(quote.amount),
@@ -385,7 +361,7 @@ export function CashReturnPanel({
       {exchanging && search && (
         <>
           {field(
-            "Find replacement",
+            t("replacementFind"),
             query,
             (v) => {
               setQuery(v);
@@ -395,7 +371,7 @@ export function CashReturnPanel({
             { testID: "exchange-query" },
           )}
           {button(
-            "Search products",
+            t("replacementSearch"),
             () =>
               void run(async () => {
                 const found = await search(query.trim());
@@ -415,11 +391,7 @@ export function CashReturnPanel({
             false,
             "exchange-search",
           )}
-          {searched &&
-            !results.length &&
-            help(
-              "No matching standard products. Try another name or use the till for custom options and weighed items.",
-            )}
+          {searched && !results.length && help(t("replacementNone"))}
           {results.map((i) => (
             <View key={i.id}>
               {button(
@@ -466,14 +438,14 @@ export function CashReturnPanel({
             </View>
           ))}
           {!!basket.length &&
-            help("Replacement · " + money(totals(basket).total))}
+            help(t("replacement") + " · " + money(totals(basket).total))}
         </>
       )}
       {field(labels.reason, reason, (value) => setReason(value.slice(0, 160)), {
         testID: "return-reason",
       })}
       {button(
-        exchanging ? "Review exchange" : labels.preview,
+        exchanging ? t("exchangePreview") : labels.preview,
         () =>
           void run(async () => {
             Keyboard.dismiss();
