@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { View, Text, TextInput, Pressable } from "react-native";
+import { View, Text, TextInput, Pressable, Keyboard } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
@@ -277,6 +277,7 @@ export function QuickStock({
             {button("Search", () => lookup(scan))}
             {button(t("scan"), () =>
               run(async () => {
+                if (!camera) Keyboard.dismiss();
                 if (permission?.granted || (await ask()).granted)
                   setCamera(!camera);
                 else setMessage(t("cameraPermission"));
