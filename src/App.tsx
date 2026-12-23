@@ -2855,19 +2855,19 @@ function Till() {
               <View key={g.id} style={{ gap: 8 }}>
                 {heading(g.name)}
                 {help(
-                  g.min === g.max
-                    ? locale === "ta"
-                      ? g.min + " தேர்வு செய்யவும்"
-                      : "Choose " + g.min
-                    : g.min === 0
-                      ? t("optional") +
+                  g.min === 0
+                    ? t("optional") +
                         " · " +
-                        (locale === "ta" ? "அதிகபட்சம் " : "Up to ") +
-                        Math.min(g.max, g.choices.length)
-                      : (locale === "ta" ? "" : "Choose ") +
-                        g.min +
-                        "–" +
-                        Math.min(g.max, g.choices.length),
+                        t("pickMax").replace(
+                          "{n}",
+                          String(Math.min(g.max, g.choices.length)),
+                        )
+                    : t("pickOptions").replace(
+                        "{n}",
+                        g.min === g.max
+                          ? String(g.min)
+                          : g.min + "–" + Math.min(g.max, g.choices.length),
+                      ),
                 )}
                 {g.choices.map((o, i) => {
                   const selected = picks[n] ?? [];
@@ -3001,13 +3001,10 @@ function Till() {
                     t("total"),
                     money(lineAmounts({ ...line, price: target }).total),
                   )}
-                {manager &&
-                  help(
-                    "Approve this quantity and price for the next five minutes.",
-                  )}
+                {manager && help(t("priceApprovalScope"))}
                 {manager &&
                   field(
-                    "Manager PIN",
+                    t("managerApprovalPin"),
                     managerPin,
                     (v) => setManagerPin(v.replace(/\D/g, "").slice(0, 8)),
                     { secret: true, numeric: true, testID: "price-pin" },
@@ -3142,9 +3139,7 @@ function Till() {
               actionRow(
                 "maximize",
                 splitEnabled ? t("upi") + " / " + t("split") : t("upi"),
-                gateway
-                  ? "Razorpay · Automatic verification"
-                  : t("manualPayment"),
+                gateway ? "Razorpay · " + t("autoVerify") : t("manualPayment"),
                 () => go("upi"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
@@ -3235,7 +3230,9 @@ function Till() {
           return (
             <>
               {back("payment")}
-              {heading(gateway.test ? "Razorpay · Test mode" : "Razorpay UPI")}
+              {heading(
+                gateway.test ? "Razorpay · " + t("testMode") : "Razorpay UPI",
+              )}
               <Text style={styles.amount}>{money(sum.total)}</Text>
               {splitEnabled &&
                 field(
@@ -3247,11 +3244,9 @@ function Till() {
               {upiDue > 0
                 ? row(t("upi"), money(upiDue))
                 : message(t("invalidAmount"))}
-              {help(
-                "The receipt is issued after Razorpay confirms payment. Keep this phone online.",
-              )}
+              {help(t("qrOnline"))}
               {button(
-                "Create UPI QR",
+                t("upiCreate"),
                 () =>
                   void run(async () => {
                     setQr(null);
@@ -3399,7 +3394,9 @@ function Till() {
                 )}
                 {lastSale.payment.method === "upi" &&
                   lastSale.payment.status === "verified" &&
-                  help("Verified by Razorpay · " + lastSale.payment.reference)}
+                  help(
+                    t("providerVerified") + " · " + lastSale.payment.reference,
+                  )}
                 {lastSale.payment.method === "split" && (
                   <>
                     {row(t("cash"), money(lastSale.payment.cashAmount))}
@@ -4009,7 +4006,9 @@ function Till() {
                   )}
                 {help(t(serverReceipt.method))}
                 {serverReceipt.verifiedUpi &&
-                  help("Verified by Razorpay · " + serverReceipt.verifiedUpi)}
+                  help(
+                    t("providerVerified") + " · " + serverReceipt.verifiedUpi,
+                  )}
                 {serverReceipt.method === "split" &&
                   serverReceipt.cashAmount != null &&
                   serverReceipt.upiAmount != null && (
@@ -4057,7 +4056,8 @@ function Till() {
                   )}
                 {serverReceipt.exchangeReturn &&
                   help(
-                    "Exchange · " +
+                    t("exchangeTitle") +
+                      " · " +
                       serverReceipt.exchangeFor +
                       " · " +
                       serverReceipt.exchangeReturn,
@@ -4082,7 +4082,7 @@ function Till() {
                         : undefined
                     }
                     base={shop.baseUrl}
-                    locale={locale}
+                    t={t}
                     run={run}
                     money={(n) =>
                       formatMoney(n, serverReceipt.currency, locale)
@@ -4967,7 +4967,9 @@ function Till() {
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <ScrollView contentContainerStyle={styles.content}>
           {heading(
-            shop.razorpay?.test ? "Razorpay · Test mode" : "Razorpay UPI",
+            shop.razorpay?.test
+              ? "Razorpay · " + t("testMode")
+              : "Razorpay UPI",
           )}
           <Text style={styles.amount}>{money(due)}</Text>
           {draft.payment.method === "split" &&
@@ -4983,11 +4985,7 @@ function Till() {
             </View>
           )}
           {message(
-            qrError
-              ? "Unable to confirm payment. Keep this sale open and check again. Do not collect twice."
-              : qr
-                ? "Waiting for payment confirmation"
-                : "Checking payment with Razorpay…",
+            qrError ? t("qrUnknown") : qr ? t("qrWaiting") : t("qrChecking"),
           )}
           {qrLogin ? (
             <>
@@ -5041,9 +5039,9 @@ function Till() {
             </>
           ) : (
             <>
-              {button("Check payment", () => void pollUpi(), true, checkingQr)}
+              {button(t("qrCheck"), () => void pollUpi(), true, checkingQr)}
               {button(
-                "Cancel unpaid QR",
+                t("qrCancel"),
                 () => void pollUpi(true),
                 false,
                 checkingQr,
