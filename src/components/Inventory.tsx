@@ -68,6 +68,8 @@ export function Inventory({
   const [detail, setDetail] = useState<DetailField>("legacy");
   const [identifier, setIdentifier] = useState("");
   const [fieldError, setFieldError] = useState("");
+  const searchInput = useRef<TextInput>(null);
+  const focusNext = useRef(false);
   const quantityInput = useRef<TextInput>(null);
   const detailInput = useRef<TextInput>(null);
   function finishEdit() {
@@ -124,6 +126,18 @@ export function Inventory({
     () => setCanWrite(shop.permissions.inventoryWrite === true),
     [shop.permissions.inventoryWrite],
   );
+  useEffect(() => {
+    if (view !== "find" || !draft || kind !== "items") {
+      focusNext.current = false;
+      return;
+    }
+    if (!focusNext.current || busy) return;
+    const frame = requestAnimationFrame(() => {
+      focusNext.current = false;
+      searchInput.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, busy, kind, draft]);
   const alive = useRef(true);
   const lock = useRef(false),
     sequence = useRef(0);
@@ -478,6 +492,11 @@ export function Inventory({
         { item: selected, quantity: value },
       ],
     });
+    if (!adjusting) {
+      setScanning(false);
+      focusNext.current = true;
+      if (query || barcodeFilter) await browse("items", target.filter || null);
+    }
     setView(adjusting ? "review" : "find");
     setAdjusting(false);
   }
@@ -970,9 +989,11 @@ export function Inventory({
           <View style={[s.row, { flexWrap: "nowrap" }]}>
             <View style={{ flex: 1 }}>
               <TextInput
+                ref={searchInput}
                 accessibilityLabel={t("search")}
                 value={query}
                 onChangeText={(value) => {
+                  setScanning(false);
                   setBarcodeFilter("");
                   setQuery(value);
                 }}
@@ -994,6 +1015,10 @@ export function Inventory({
             {iconButton(t("search"), "search", () => load())}
             {kind === "items" &&
               iconButton(t("scan"), "maximize", async () => {
+                if (scanning) {
+                  setScanning(false);
+                  return;
+                }
                 const p = permission?.granted
                   ? permission
                   : await requestPermission();
