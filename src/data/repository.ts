@@ -583,7 +583,20 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
-  async addItem(item: Item, requestedQuantity?: number) {
+  async variants(item: Item) {
+    await this.tail;
+    const ids = item.variant?.ids ?? [item.id];
+    const items = await Promise.all(
+      ids.map((id) => this.store.get<Item>("item:" + id)),
+    );
+    return items.filter(
+      (i): i is Item =>
+        !!i?.active &&
+        !i.requiresConfiguration &&
+        i.variant?.group === item.variant?.group,
+    );
+  }
+  async addItem(item: Item, requestedQuantity?: number, picks?: number[][]) {
     return this.serial(async () => {
       const shop = await this.authorized("sell");
       const current = await this.store.get<Item>("item:" + item.id);
@@ -605,12 +618,40 @@ export class Repository {
       if (current.quantityScale === 1000 && requestedQuantity === undefined)
         throw Error("invalidQuantity");
       const quantity = requestedQuantity ?? 1;
-      totals([{ ...item, quantity }]);
+      if (JSON.stringify(current.groups) !== JSON.stringify(item.groups))
+        throw Error("catalogueChanged");
+      let price = current.price;
+      const names: string[] = [];
+      if (current.groups) {
+        if (!picks || picks.length !== current.groups.length)
+          throw Error("itemUnavailable");
+        current.groups.forEach((g, n) => {
+          const selected = picks[n]!;
+          if (
+            !Array.isArray(selected) ||
+            selected.length < g.min ||
+            selected.length > g.max ||
+            new Set(selected).size !== selected.length
+          )
+            throw Error("itemUnavailable");
+          for (const i of selected) {
+            const option = g.choices[i];
+            if (!Number.isInteger(i) || !option) throw Error("itemUnavailable");
+            names.push(option.name);
+            price += option.delta;
+          }
+        });
+      } else if (picks) throw Error("itemUnavailable");
+      if (price < 0 || !Number.isSafeInteger(price))
+        throw Error("invalidAmount");
+      totals([{ ...item, price, quantity }]);
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
       const existing = cart.lines.find(
         (line) =>
           line.itemId === item.id &&
-          line.price === item.price &&
+          line.price === price &&
+          !line.adjustment &&
+          JSON.stringify(line.picks) === JSON.stringify(picks) &&
           line.snapshotVersion === shop.snapshotVersion,
       );
       if (existing) {
@@ -622,12 +663,13 @@ export class Repository {
           offlineUntil: shop.offlineUntil,
           id: this.uuid(),
           itemId: item.id,
-          name: item.name,
+          name: item.name + (names.length ? " · " + names.join(", ") : ""),
+          ...(picks ? { picks } : {}),
           quantity,
           ...(item.quantityScale
             ? { quantityScale: item.quantityScale, unit: item.unit }
             : {}),
-          price: item.price,
+          price,
           ...(current.catalogueDiscount ? { cataloguePriced: true } : {}),
           taxBps: item.taxBps,
           taxInclusive: item.taxInclusive,
@@ -719,6 +761,7 @@ export class Repository {
           !item ||
           !item.active ||
           item.requiresConfiguration ||
+          item.groups ||
           [
             "name",
             "price",
@@ -856,6 +899,7 @@ export class Repository {
         !source?.active ||
         source.price !== original ||
         source.catalogueDiscount ||
+        source.groups ||
         source.requiresConfiguration
       )
         throw Error("catalogueChanged");

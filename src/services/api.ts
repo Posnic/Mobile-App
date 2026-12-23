@@ -321,7 +321,7 @@ export class PosnicApi {
   }
   private async readCatalogue(token: string | null) {
     const raw = await this.request(
-      "/mobile/v1/bootstrap?catalogue=paged&quantity=fixed3",
+      "/mobile/v1/bootstrap?catalogue=paged&quantity=fixed3&options=1",
       undefined,
       token,
     );
@@ -559,6 +559,28 @@ const item = z.object({
   taxBps: z.number().int().min(0).max(10000),
   taxInclusive: z.boolean(),
   active: z.boolean(),
+  variant: z
+    .object({
+      group: z.string(),
+      axis: z.string(),
+      value: z.string(),
+      parent: z.string(),
+      ids: z.array(z.string()),
+    })
+    .optional(),
+  groups: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        min: z.number().int().nonnegative(),
+        max: z.number().int().positive(),
+        choices: z.array(
+          z.object({ name: z.string(), delta: z.number().int() }),
+        ),
+      }),
+    )
+    .optional(),
   requiresConfiguration: z.boolean().optional(),
   catalogueDiscount: z.object({}).optional(),
   quantityScale: z.literal(1000).optional(),
