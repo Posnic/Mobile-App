@@ -22,6 +22,9 @@ for (const [countryCode, currency, active, shown, provider] of [
       !!provider,
     async ({ page }) => {
       let confirmed = false;
+      let unavailable = false;
+      let attempts = 0;
+      let lifetime = 900;
       let refunds = 0;
       let identity = "";
       const gatewayId = "a".repeat(64);
@@ -130,6 +133,12 @@ for (const [countryCode, currency, active, shown, provider] of [
           const { sale } = route.request().postDataJSON();
           if (identity) expect(sale.id).toBe(identity);
           identity = sale.id;
+          attempts++;
+          if (unavailable)
+            return route.fulfill({
+              status: 503,
+              json: { error: "Unavailable" },
+            });
           expect(sale.payment.status).toBe("awaiting-provider");
           return route.fulfill({
             json: confirmed
@@ -147,7 +156,7 @@ for (const [countryCode, currency, active, shown, provider] of [
               : {
                   status: "waiting",
                   image: "https://rzp.io/i/sample",
-                  expires: Math.floor(Date.now() / 1000) + 900,
+                  expires: Math.floor(Date.now() / 1000) + lifetime,
                 },
           });
         }
@@ -197,6 +206,22 @@ for (const [countryCode, currency, active, shown, provider] of [
         await expect(
           page.getByText("Waiting for payment confirmation"),
         ).toBeVisible();
+        const code = page.getByLabel("Razorpay UPI QR");
+        await expect(code).toBeVisible();
+        unavailable = true;
+        await page.getByRole("button", { name: "Check payment" }).click();
+        await expect(page.getByText(/Do not collect twice/)).toBeVisible();
+        await expect(code).toHaveCount(0);
+        const failedAt = attempts;
+        await page.waitForTimeout(4600);
+        expect(attempts).toBe(failedAt);
+        await page.screenshot({ path: "test-results/upi-recovery.png" });
+        unavailable = false;
+        lifetime = 2;
+        await page.getByRole("button", { name: "Check payment" }).click();
+        await expect(code).toBeVisible();
+        lifetime = 900;
+        await expect(code).toHaveCount(0);
         await page.reload();
         await page
           .getByRole("textbox", { name: "Username", exact: true })
