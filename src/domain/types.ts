@@ -78,6 +78,7 @@ export interface Shop {
   name: string;
   branchName: string;
   currency: string;
+  countryCode?: string;
   staffId: string;
   staffName: string;
   mode: "training" | "live";

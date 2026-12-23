@@ -1,0 +1,97 @@
+import { test, expect } from "@playwright/test";
+import { trainingShop } from "../../src/data/training";
+const server = "http://192.168.50.4:5555/api";
+for (const [countryCode, currency, active, shown] of [
+  ["IN", "INR", true, true],
+  ["IN", "INR", false, false],
+  ["IN", "USD", true, false],
+  ["SG", "INR", true, false],
+  ["AE", "AED", true, false],
+  [undefined, "INR", true, false],
+] as const) {
+  test(
+    "checkout payment rows " +
+      (countryCode ?? "legacy") +
+      " " +
+      currency +
+      " active=" +
+      active,
+    async ({ page }) => {
+      const shop = {
+        ...trainingShop,
+        id: "qa",
+        name: "QA store",
+        branchName: "QA branch",
+        currency,
+        countryCode,
+        mode: "live",
+        paymentMethods: ["cash", "card", "upi"],
+        permissions: {
+          ...trainingShop.permissions,
+          manualUpi: true,
+          splitUpi: true,
+        },
+        capabilities: { ...trainingShop.capabilities, saleSync: true },
+        upiAccounts: [
+          {
+            id: "test",
+            name: "QA",
+            vpa: "qa@example",
+            active,
+            verification: "manual",
+          },
+        ],
+      };
+      await page.route(server + "/**", (route) => {
+        const url = route.request().url();
+        return route.fulfill({
+          json: url.includes("runtime-info")
+            ? {
+                edition: "community",
+                apiSchema: 1,
+                features: { mobilePosV1: true },
+              }
+            : url.includes("bootstrap")
+              ? { shop, items: [] }
+              : { token: "test-session-token" },
+        });
+      });
+      await page.goto("/");
+      await page
+        .getByRole("button", {
+          name: "Connect a local or Community shop",
+          exact: true,
+        })
+        .click();
+      await page.getByTestId("manual-server").click();
+      await page.getByTestId("server-input").fill("192.168.50.4:5555");
+      await page.getByTestId("choose-server-next").click();
+      await page
+        .getByRole("textbox", { name: "Username", exact: true })
+        .fill("cashier");
+      await page
+        .getByRole("textbox", { name: "Password", exact: true })
+        .fill("test-password");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page
+        .getByRole("tab", { name: "Quick amount", exact: true })
+        .click({ timeout: 6000 });
+      await page.getByRole("button", { name: "5", exact: true }).click();
+      await page.getByRole("button", { name: "Add item", exact: true }).click();
+      await page.getByTestId("take-payment").click();
+      await expect(page.getByRole("button", { name: /^Cash/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Card/ })).toBeVisible();
+      await expect(page.getByText(/UPI/i)).toHaveCount(shown ? 1 : 0);
+      await page.screenshot({
+        path:
+          "test-results/payment-" +
+          (countryCode ?? "legacy") +
+          "-" +
+          currency +
+          "-" +
+          active +
+          ".png",
+      });
+    },
+  );
+}

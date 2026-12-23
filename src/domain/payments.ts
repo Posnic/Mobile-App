@@ -27,12 +27,28 @@ export function upiUri(
       .join("&")
   );
 }
+export function mobileUpiAccounts(shop: Shop): UpiAccount[] {
+  if (
+    shop.mode !== "live" ||
+    shop.countryCode !== "IN" ||
+    shop.currency !== "INR" ||
+    !shop.permissions.sell ||
+    !shop.permissions.manualUpi ||
+    !shop.paymentMethods?.includes("upi")
+  )
+    return [];
+  return shop.upiAccounts.filter(
+    (a) => a.active && a.verification === "manual",
+  );
+}
+
 export function selectedAccount(shop: Shop, id?: string): UpiAccount | null {
+  const eligible = mobileUpiAccounts(shop);
   return (
-    shop.upiAccounts.find(
+    eligible.find(
       (a) => a.active && a.id === (id || shop.defaultUpiAccountId),
     ) ??
-    shop.upiAccounts.find((a) => a.active) ??
+    eligible[0] ??
     null
   );
 }

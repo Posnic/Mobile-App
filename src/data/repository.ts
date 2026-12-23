@@ -1,3 +1,4 @@
+import { mobileUpiAccounts } from "../domain/payments";
 import {
   catalogueCollector,
   type CatalogueQuery,
@@ -1054,7 +1055,7 @@ export class Repository {
           throw new Error("unavailable");
       } else {
         const accountId = payment.account.id;
-        const account = shop.upiAccounts.find(
+        const account = mobileUpiAccounts(shop).find(
           (a) => a.id === accountId && a.active,
         );
         if (

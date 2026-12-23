@@ -59,7 +59,7 @@ import {
   quickCode,
   totals,
 } from "./domain/money";
-import { selectedAccount, upiUri } from "./domain/payments";
+import { mobileUpiAccounts, selectedAccount, upiUri } from "./domain/payments";
 import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
@@ -2854,7 +2854,7 @@ function Till() {
               <Text style={styles.amount}>{money(sum.total)}</Text>
               <Text style={styles.small}>{itemSummary(state.cart.lines)}</Text>
             </View>
-            {(shop.paymentMethods ?? ["cash", "upi"]).includes("cash") &&
+            {(shop.paymentMethods ?? ["cash"]).includes("cash") &&
               actionRow(
                 "dollar-sign",
                 t("cash") + " · " + money(sum.total),
@@ -2870,19 +2870,13 @@ function Till() {
                 () => go("card"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
-            {(shop.paymentMethods ?? ["cash", "upi"]).includes("upi") &&
+            {account &&
               actionRow(
                 "maximize",
                 splitEnabled ? t("upi") + " / " + t("split") : t("upi"),
-                !shop.upiAccounts.some((a) => a.active)
-                  ? t("noUpi")
-                  : !shop.permissions.manualUpi
-                    ? t("upiUnavailable")
-                    : t("manualPayment"),
+                t("manualPayment"),
                 () => go("upi"),
-                !state.cart.lines.length ||
-                  !shop.permissions.manualUpi ||
-                  !shop.upiAccounts.some((a) => a.active),
+                !state.cart.lines.length || sum.total <= 0,
               )}
             <View style={styles.message}>
               <Text style={styles.fieldLabel}>{t("paymentDevices")}</Text>
@@ -2967,119 +2961,113 @@ function Till() {
           </>
         );
       case "upi": {
+        if (!account)
+          return (
+            <>
+              {back("payment")}
+              {message(t("permissionDenied"))}
+            </>
+          );
         let uri = "";
-        if (account) {
-          try {
-            uri = upiUri(account, upiDue, currency, state.cart.id);
-          } catch {}
-        }
+        try {
+          uri = upiUri(account, upiDue, currency, state.cart.id);
+        } catch {}
         return (
           <>
             {back("payment")}
             <Text style={styles.amount}>{money(sum.total)}</Text>
-            {!account ? (
-              message(t("noUpi"))
-            ) : (
+
+            {heading(t("account"))}
+            {mobileUpiAccounts(shop).map((a) => (
+              <Pressable
+                key={a.id}
+                accessibilityRole="radio"
+                aria-checked={account.id === a.id}
+                accessibilityState={{ checked: account.id === a.id }}
+                style={styles.menu}
+                onPress={() => {
+                  setAccountId(a.id);
+                  setChecked(false);
+                  setReference("");
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.body}>
+                    {a.name}
+                    {a.id === shop.defaultUpiAccountId
+                      ? " · " + t("default")
+                      : ""}
+                  </Text>
+                  <Text style={[styles.small, { writingDirection: "ltr" }]}>
+                    {a.vpa}
+                  </Text>
+                </View>
+                {account.id === a.id ? icon("check") : null}
+              </Pressable>
+            ))}
+            {splitEnabled && account.verification === "manual" && (
               <>
-                {heading(t("account"))}
-                {shop.upiAccounts
-                  .filter((a) => a.active)
-                  .map((a) => (
-                    <Pressable
-                      key={a.id}
-                      accessibilityRole="radio"
-                      aria-checked={account.id === a.id}
-                      accessibilityState={{ checked: account.id === a.id }}
-                      style={styles.menu}
-                      onPress={() => {
-                        setAccountId(a.id);
-                        setChecked(false);
-                        setReference("");
-                      }}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.body}>
-                          {a.name}
-                          {a.id === shop.defaultUpiAccountId
-                            ? " · " + t("default")
-                            : ""}
-                        </Text>
-                        <Text
-                          style={[styles.small, { writingDirection: "ltr" }]}
-                        >
-                          {a.vpa}
-                        </Text>
-                      </View>
-                      {account.id === a.id ? icon("check") : null}
-                    </Pressable>
-                  ))}
-                {splitEnabled && account.verification === "manual" && (
-                  <>
-                    {field(
-                      t("split") +
-                        " · " +
-                        t("cashReceived") +
-                        " (" +
-                        t("optional") +
-                        ")",
-                      splitCash,
-                      (v) => {
-                        setSplitCash(v);
-                        setChecked(false);
-                        setReference("");
-                      },
-                      { numeric: true, testID: "split-cash" },
-                    )}
-                    {splitActive &&
-                      (upiDue > 0
-                        ? row(t("upi"), money(upiDue))
-                        : message(t("invalidAmount")))}
-                  </>
+                {field(
+                  t("split") +
+                    " · " +
+                    t("cashReceived") +
+                    " (" +
+                    t("optional") +
+                    ")",
+                  splitCash,
+                  (v) => {
+                    setSplitCash(v);
+                    setChecked(false);
+                    setReference("");
+                  },
+                  { numeric: true, testID: "split-cash" },
                 )}
-                {account.verification === "provider" ? (
-                  message(t("providerRequired"))
-                ) : uri ? (
-                  <>
-                    <View style={styles.qr}>
-                      <QRCode value={uri} size={210} />
-                    </View>
-                    {help(t("manualPayment"))}
-                    {field(
-                      splitActive
-                        ? t("reference")
-                        : t("reference") + " · " + t("optional"),
-                      reference,
-                      (v) => {
-                        setReference(v);
-                        setChecked(false);
-                      },
-                    )}
-                    <View style={styles.row}>
-                      <Text style={[styles.body, { flex: 1 }]}>
-                        {t("confirmPayment")}
-                      </Text>
-                      <Switch
-                        accessibilityLabel={t("confirmPayment")}
-                        value={checked}
-                        onValueChange={setChecked}
-                      />
-                    </View>
-                    {button(
-                      t("recordPayment"),
-                      () => void finish("upi"),
-                      true,
-                      !checked ||
-                        !shop.permissions.manualUpi ||
-                        (splitActive &&
-                          (!reference.trim() ||
-                            reference.length > 100 ||
-                            !upiDue)),
-                    )}
-                  </>
-                ) : (
-                  message(t("upiUnavailable"))
+                {splitActive &&
+                  (upiDue > 0
+                    ? row(t("upi"), money(upiDue))
+                    : message(t("invalidAmount")))}
+              </>
+            )}
+            {account.verification === "provider" ? (
+              message(t("providerRequired"))
+            ) : uri ? (
+              <>
+                <View style={styles.qr}>
+                  <QRCode value={uri} size={210} />
+                </View>
+                {help(t("manualPayment"))}
+                {field(
+                  splitActive
+                    ? t("reference")
+                    : t("reference") + " · " + t("optional"),
+                  reference,
+                  (v) => {
+                    setReference(v);
+                    setChecked(false);
+                  },
+                )}
+                <View style={styles.row}>
+                  <Text style={[styles.body, { flex: 1 }]}>
+                    {t("confirmPayment")}
+                  </Text>
+                  <Switch
+                    accessibilityLabel={t("confirmPayment")}
+                    value={checked}
+                    onValueChange={setChecked}
+                  />
+                </View>
+                {button(
+                  t("recordPayment"),
+                  () => void finish("upi"),
+                  true,
+                  !checked ||
+                    !shop.permissions.manualUpi ||
+                    (splitActive &&
+                      (!reference.trim() || reference.length > 100 || !upiDue)),
                 )}
               </>
+            ) : (
+              message(t("upiUnavailable"))
             )}
           </>
         );
