@@ -1114,7 +1114,8 @@ for (const edition of [
       await remove.click();
       await page.getByRole("button", { name: "Clear", exact: true }).click();
       await expect(remove).toHaveCount(0);
-      expect(removed).toBe(1);
+      // The row can disappear before the browser dispatches the DELETE.
+      await expect.poll(() => removed).toBe(1);
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByLabel("Close", { exact: true }).click();
