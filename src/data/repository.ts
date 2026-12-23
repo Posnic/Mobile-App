@@ -1,3 +1,4 @@
+import { mobileUpiAccounts } from "../domain/payments";
 import {
   catalogueCollector,
   type CatalogueQuery,
@@ -94,6 +95,7 @@ export class Repository {
     );
   }
   private async checkTransition(park = false) {
+    if (await this.store.get("upi-draft")) throw Error("connectionPending");
     const sales = await this.store.list<Sale>("sale:");
     const prints = await this.store.list<DirectPrintJob>("print:");
     if (
@@ -268,6 +270,7 @@ export class Repository {
     this.catalogueCache = items;
     return {
       shop,
+      upiDraft: await this.store.get<Sale>("upi-draft"),
       favourites: shop
         ? ((await this.store.get<string[]>(this.favouritesKey(shop))) ?? [])
         : [],
@@ -425,6 +428,7 @@ export class Repository {
     });
   }
   async signOut() {
+    if (await this.store.get("upi-draft")) throw Error("connectionPending");
     return this.serial(async () => {
       if (
         (await this.store.list<DirectPrintJob>("print:")).some(
@@ -475,6 +479,7 @@ export class Repository {
     });
   }
   private async authorized(action: keyof Shop["permissions"]): Promise<Shop> {
+    if (await this.store.get("upi-draft")) throw Error("connectionPending");
     const shop = await this.store.get<Shop>("shop");
     if (!shop || shop.permissions[action] !== true)
       throw new Error("permissionDenied");
@@ -578,7 +583,20 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
-  async addItem(item: Item, requestedQuantity?: number) {
+  async variants(item: Item) {
+    await this.tail;
+    const ids = item.variant?.ids ?? [item.id];
+    const items = await Promise.all(
+      ids.map((id) => this.store.get<Item>("item:" + id)),
+    );
+    return items.filter(
+      (i): i is Item =>
+        !!i?.active &&
+        !i.requiresConfiguration &&
+        i.variant?.group === item.variant?.group,
+    );
+  }
+  async addItem(item: Item, requestedQuantity?: number, picks?: number[][]) {
     return this.serial(async () => {
       const shop = await this.authorized("sell");
       const current = await this.store.get<Item>("item:" + item.id);
@@ -600,12 +618,40 @@ export class Repository {
       if (current.quantityScale === 1000 && requestedQuantity === undefined)
         throw Error("invalidQuantity");
       const quantity = requestedQuantity ?? 1;
-      totals([{ ...item, quantity }]);
+      if (JSON.stringify(current.groups) !== JSON.stringify(item.groups))
+        throw Error("catalogueChanged");
+      let price = current.price;
+      const names: string[] = [];
+      if (current.groups) {
+        if (!picks || picks.length !== current.groups.length)
+          throw Error("itemUnavailable");
+        current.groups.forEach((g, n) => {
+          const selected = picks[n]!;
+          if (
+            !Array.isArray(selected) ||
+            selected.length < g.min ||
+            selected.length > g.max ||
+            new Set(selected).size !== selected.length
+          )
+            throw Error("itemUnavailable");
+          for (const i of selected) {
+            const option = g.choices[i];
+            if (!Number.isInteger(i) || !option) throw Error("itemUnavailable");
+            names.push(option.name);
+            price += option.delta;
+          }
+        });
+      } else if (picks) throw Error("itemUnavailable");
+      if (price < 0 || !Number.isSafeInteger(price))
+        throw Error("invalidAmount");
+      totals([{ ...item, price, quantity }]);
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
       const existing = cart.lines.find(
         (line) =>
           line.itemId === item.id &&
-          line.price === item.price &&
+          line.price === price &&
+          !line.adjustment &&
+          JSON.stringify(line.picks) === JSON.stringify(picks) &&
           line.snapshotVersion === shop.snapshotVersion,
       );
       if (existing) {
@@ -617,12 +663,13 @@ export class Repository {
           offlineUntil: shop.offlineUntil,
           id: this.uuid(),
           itemId: item.id,
-          name: item.name,
+          name: item.name + (names.length ? " · " + names.join(", ") : ""),
+          ...(picks ? { picks } : {}),
           quantity,
           ...(item.quantityScale
             ? { quantityScale: item.quantityScale, unit: item.unit }
             : {}),
-          price: item.price,
+          price,
           ...(current.catalogueDiscount ? { cataloguePriced: true } : {}),
           taxBps: item.taxBps,
           taxInclusive: item.taxInclusive,
@@ -714,6 +761,7 @@ export class Repository {
           !item ||
           !item.active ||
           item.requiresConfiguration ||
+          item.groups ||
           [
             "name",
             "price",
@@ -808,10 +856,13 @@ export class Repository {
     original: number,
     price: number,
     reason: string,
+    manager = false,
   ) {
     const cap = shop.discountLimit;
     if (
-      !shop.permissions.priceOverride ||
+      !(manager
+        ? shop.permissions.managerPrice
+        : shop.permissions.priceOverride) ||
       cap === undefined ||
       !Number.isFinite(cap) ||
       cap < 0 ||
@@ -820,11 +871,16 @@ export class Repository {
       !original ||
       (!reason.trim() && original !== price) ||
       reason.length > 120 ||
-      (cap > 0 && (original - price) * 100 > original * cap)
+      (!manager && cap > 0 && (original - price) * 100 > original * cap)
     )
       throw Error("permissionDenied");
   }
-  async changePrice(lineId: string, price: number, reason: string) {
+  async changePrice(
+    lineId: string,
+    price: number,
+    reason: string,
+    ticket?: { approval: string; expires: string },
+  ) {
     return this.serial(async () => {
       const shop = await this.authorized("sell");
       const cart = await this.store.get<Cart>("cart");
@@ -843,12 +899,30 @@ export class Repository {
         !source?.active ||
         source.price !== original ||
         source.catalogueDiscount ||
+        source.groups ||
         source.requiresConfiguration
       )
         throw Error("catalogueChanged");
-      this.checkPrice(shop, original, price, reason);
+      this.checkPrice(
+        shop,
+        original,
+        price,
+        reason,
+        !!ticket || (original === price && !!shop.permissions.managerPrice),
+      );
       if (original === price) delete line.adjustment;
-      else line.adjustment = { original, reason: reason.trim() };
+      else
+        line.adjustment = {
+          original,
+          reason: reason.trim(),
+          ...(ticket
+            ? {
+                approval: ticket.approval,
+                expires: ticket.expires,
+                approvedQuantity: line.quantity,
+              }
+            : {}),
+        };
       line.price = price;
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
@@ -982,12 +1056,21 @@ export class Repository {
       if (!cart?.lines.length || cart.id !== cartId)
         throw new Error("emptyCart");
       for (const line of cart.lines) {
+        if (
+          line.adjustment?.approval &&
+          (line.adjustment.approvedQuantity !== line.quantity ||
+            !(Date.parse(line.adjustment.expires || "") > this.now()))
+        )
+          throw Error(
+            "Price approval expired or quantity changed. Ask the manager to review the price again.",
+          );
         if (line.adjustment)
           this.checkPrice(
             shop,
             line.adjustment.original,
             line.price,
             line.adjustment.reason,
+            !!line.adjustment.approval,
           );
         if (
           line.itemId &&
@@ -1011,12 +1094,26 @@ export class Repository {
         throw new Error("grantExpired");
       const amount = totals(cart.lines);
       if (amount.total <= 0) throw new Error("invalidAmount");
+      const automatic =
+        (payment.method === "split" || payment.method === "upi") &&
+        payment.status === "awaiting-provider";
+      if (
+        automatic &&
+        (!shop.razorpay ||
+          shop.mode !== "live" ||
+          shop.countryCode !== "IN" ||
+          shop.currency !== "INR" ||
+          !shop.paymentMethods?.includes("upi") ||
+          !("gatewayId" in payment) ||
+          shop.razorpay.id !== payment.gatewayId)
+      )
+        throw Error("upiUnavailable");
       if (payment.method === "split") {
         if (
           !shop.permissions.splitUpi ||
           !shop.paymentMethods?.includes("cash") ||
           !shop.paymentMethods.includes("upi") ||
-          payment.status !== "staff-confirmed"
+          (!automatic && payment.status !== "staff-confirmed")
         )
           throw Error("unavailable");
         if (
@@ -1025,8 +1122,8 @@ export class Repository {
           payment.cashAmount <= 0 ||
           payment.upiAmount <= 0 ||
           payment.cashAmount + payment.upiAmount !== amount.total ||
-          !payment.reference.trim() ||
-          payment.reference.length > 100
+          (payment.status === "staff-confirmed" &&
+            (!payment.reference.trim() || payment.reference.length > 100))
         )
           throw Error("invalidAmount");
       } else if (
@@ -1052,9 +1149,10 @@ export class Repository {
           (payment.reference && payment.reference.length > 100)
         )
           throw new Error("unavailable");
-      } else {
+      } else if (payment.status !== "awaiting-provider") {
+        if (payment.status !== "staff-confirmed") throw Error("upiUnavailable");
         const accountId = payment.account.id;
-        const account = shop.upiAccounts.find(
+        const account = mobileUpiAccounts(shop).find(
           (a) => a.id === accountId && a.active,
         );
         if (
@@ -1133,6 +1231,10 @@ export class Repository {
           ]),
         ),
       };
+      if (automatic) {
+        await this.store.batch([{ key: "upi-draft", value: sale }]);
+        return sale;
+      }
       if (
         !sale.training &&
         shop.permissions.receiptPrint === true &&
@@ -1178,6 +1280,74 @@ export class Repository {
           } satisfies Outbox,
         });
       await this.store.batch(writes);
+      return sale;
+    });
+  }
+  async resolveUpi(
+    draft: Sale,
+    ack: null | {
+      serverId: string;
+      payment: { reference: string; gatewayId: string };
+    },
+  ) {
+    return this.serial(async () => {
+      const saved = await this.store.get<Sale>("upi-draft");
+      const shop = await this.store.get<Shop>("shop");
+      const cart = await this.store.get<Cart>("cart");
+      if (
+        !saved ||
+        saved.id !== draft.id ||
+        cart?.id !== saved.id ||
+        shop?.id !== saved.shopId ||
+        shop.staffId !== saved.staffId ||
+        shop.branchId !== saved.branchId
+      )
+        throw Error("invalidServer");
+      const p = saved.payment;
+      if (
+        (p.method !== "upi" && p.method !== "split") ||
+        p.status !== "awaiting-provider"
+      )
+        throw Error("invalidServer");
+      const changes: Change[] = [{ key: "upi-draft", value: null }];
+      if (!ack) {
+        await this.store.batch([
+          ...changes,
+          { key: "cart", value: { ...cart, id: this.uuid() } },
+        ]);
+        return null;
+      }
+      if (ack.payment.gatewayId !== p.gatewayId) throw Error("invalidServer");
+      const sale: Sale = {
+        ...saved,
+        payment: { ...p, status: "verified", reference: ack.payment.reference },
+        serverId: ack.serverId,
+        sync: "synced",
+      };
+      const sequence =
+        ((await this.store.get<number>("receipt-sequence")) ?? 0) + 1;
+      const settings = await this.store.get<Settings>("settings");
+      if (settings?.autoPrint && shop.permissions.receiptPrint) {
+        if (settings.printer === "till") sale.tillPrint = "pending";
+        if (settings.printer === "bluetooth" && settings.directPrinter)
+          changes.push({
+            key: "print:" + sale.id,
+            value: {
+              id: sale.id,
+              saleId: sale.id,
+              printer: settings.directPrinter,
+              state: "queued",
+              attempts: 0,
+              updatedAt: sale.createdAt,
+            } satisfies DirectPrintJob,
+          });
+      }
+      await this.store.batch([
+        ...changes,
+        { key: "sale:" + sale.id, value: sale },
+        { key: "receipt-sequence", value: sequence },
+        { key: "cart", value: this.newCart() },
+      ]);
       return sale;
     });
   }

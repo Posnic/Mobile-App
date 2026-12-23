@@ -1,4 +1,5 @@
 import {
+  verifiedToken,
   decision,
   nearby,
   rememberVisit,
@@ -59,13 +60,13 @@ import {
   quickCode,
   totals,
 } from "./domain/money";
-import { selectedAccount, upiUri } from "./domain/payments";
+import { mobileUpiAccounts, selectedAccount, upiUri } from "./domain/payments";
 import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
 
 import { CashReturnPanel } from "./components/CashReturnPanel";
-import { PosnicApi, type ServerReceipt } from "./services/api";
+import { ApiError, PosnicApi, type ServerReceipt } from "./services/api";
 
 import { SyncWorker } from "./services/sync";
 import { isLocalServer, parseServerInput } from "./services/serverAddress";
@@ -114,6 +115,7 @@ type Screen =
   | "sell"
   | "quick"
   | "cart"
+  | "options"
   | "quantity"
   | "payment"
   | "card"
@@ -193,6 +195,7 @@ function Till() {
     null,
   );
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [managerPin, setManagerPin] = useState("");
   const [priceEdit, setPriceEdit] = useState<{
     lineId: string;
     value: string;
@@ -337,6 +340,7 @@ function Till() {
   const t = useMemo(() => translator(locale, shopWords), [locale, shopWords]);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
   const shop = state?.shop;
+  useEffect(() => setManagerPin(""), [screen, locked]);
   useEffect(() => {
     if (shop?.capabilities.aiAssist) return;
     if (screen === "aiAssist") setScreen("sell");
@@ -396,6 +400,72 @@ function Till() {
   const upiDue =
     splitActive && (part <= 0 || part >= sum.total) ? 0 : sum.total - part;
   const account = shop ? selectedAccount(shop, accountId) : null;
+  const gateway =
+    shop?.mode === "live" &&
+    shop.countryCode === "IN" &&
+    shop.currency === "INR" &&
+    shop.permissions.sell &&
+    shop.paymentMethods?.includes("upi")
+      ? shop.razorpay
+      : undefined;
+  const [qr, setQr] = useState<{ image: string; expires: number } | null>(null);
+  const [qrLogin, setQrLogin] = useState(false);
+  const [qrError, setQrError] = useState(false);
+  const [checkingQr, setCheckingQr] = useState(false);
+  const draft = state?.upiDraft;
+  const checkingRef = useRef(false);
+  async function pollUpi(cancel = false) {
+    if (
+      !draft ||
+      !shop?.baseUrl ||
+      !repo ||
+      locked ||
+      checkingRef.current ||
+      !state
+    )
+      return;
+    checkingRef.current = true;
+    setCheckingQr(true);
+    try {
+      const response = await new PosnicApi(shop.baseUrl).collectUpi(
+        draft,
+        cancel,
+      );
+      setQrError(false);
+      if ("status" in response) {
+        setQr(response.status === "waiting" ? response : null);
+        if (response.status === "cancelled") {
+          await repo.resolveUpi(draft, null);
+          setScreen("payment");
+          await refresh();
+        }
+      } else {
+        const sale = await repo.resolveUpi(draft, response);
+        setQr(null);
+        await refresh();
+        if (sale) await showReceipt(sale);
+      }
+    } catch (e) {
+      if (
+        e instanceof Error &&
+        (e.message === "serverSignIn" ||
+          (e instanceof ApiError && e.status === 401))
+      )
+        setQrLogin(true);
+      setQrError(true);
+    } finally {
+      checkingRef.current = false;
+      setCheckingQr(false);
+    }
+  }
+  const pollRef = useRef(pollUpi);
+  pollRef.current = pollUpi;
+  useEffect(() => {
+    if (!draft || locked || qrLogin || !shop?.baseUrl) return;
+    void pollRef.current();
+    const timer = setInterval(() => void pollRef.current(), 4000);
+    return () => clearInterval(timer);
+  }, [draft?.id, locked, shop?.baseUrl, qrLogin]);
   useEffect(() => {
     const controller = new AbortController();
     let pending: Record<string, string> = {};
@@ -1115,6 +1185,24 @@ function Till() {
     setError("");
     setScreen("quantity");
   }
+  const [choice, setChoice] = useState<Item | null>(null);
+  const [family, setFamily] = useState<Item[]>([]);
+  const [picks, setPicks] = useState<number[][]>([]);
+  function selectOptionItem(item: Item) {
+    setChoice(item);
+    setPicks((item.groups ?? []).map(() => []));
+  }
+  async function openOptions(item: Item) {
+    const members = await repo!.variants(item);
+    const found = members.find((m) => m.id === item.id);
+    if (!found) throw Error("itemUnavailable");
+    setFamily(members);
+    selectOptionItem(found);
+    scans?.cancel();
+    scannerInput.current?.blur();
+    Keyboard.dismiss();
+    setScreen("options");
+  }
   const [unmatchedBarcode, setUnmatchedBarcode] = useState("");
   async function acceptProductScan(value: string) {
     let item: Item;
@@ -1126,6 +1214,10 @@ function Till() {
         setUnmatchedBarcode(value);
       throw e;
     }
+    if (item.groups) {
+      await openOptions(item);
+      return { name: item.name, prompt: true };
+    }
     if (item.quantityScale === 1000 && !item.requiresConfiguration) {
       enterQuantity(item);
       return { name: item.name, prompt: true };
@@ -1134,6 +1226,10 @@ function Till() {
     return { name: item.name, prompt: false };
   }
   async function addItem(item: Item) {
+    if (item.groups || item.variant) {
+      await run(() => openOptions(item));
+      return;
+    }
     if (item.quantityScale === 1000 && !item.requiresConfiguration) {
       enterQuantity(item);
       return;
@@ -1191,30 +1287,34 @@ function Till() {
             }
           : payment,
       );
-      setLastSale(sale);
-      setReceiptDetails(false);
-      setScreen("done");
-      setQuery("");
-      setAmount("");
-      setNote("");
-      if (state.settings.autoPrint && state.settings.printer === "system") {
-        try {
-          await printSale(sale, shop, state.settings, t);
-        } catch {
-          setNotice("printUnknown");
-        }
-      }
-      if (state.settings.autoPrint && state.settings.printer === "bluetooth") {
-        try {
-          await printDirect(repo, sale, shop.name, state.settings.locale, t);
-        } catch {
-          setNotice("printUnknown");
-        } finally {
-          setDirectJobs(await repo.directPrintJobs());
-        }
-      }
-      void syncNow(true);
+      await showReceipt(sale);
     });
+  }
+  async function showReceipt(sale: Sale) {
+    if (!state || !repo || !shop) return;
+    setLastSale(sale);
+    setReceiptDetails(false);
+    setScreen("done");
+    setQuery("");
+    setAmount("");
+    setNote("");
+    if (state.settings.autoPrint && state.settings.printer === "system") {
+      try {
+        await printSale(sale, shop, state.settings, t);
+      } catch {
+        setNotice("printUnknown");
+      }
+    }
+    if (state.settings.autoPrint && state.settings.printer === "bluetooth") {
+      try {
+        await printDirect(repo, sale, shop.name, state.settings.locale, t);
+      } catch {
+        setNotice("printUnknown");
+      } finally {
+        setDirectJobs(await repo.directPrintJobs());
+      }
+    }
+    void syncNow(true);
   }
   const icon = (glyph: IconName, size = 20) => (
     <Feather name={glyph} size={size} color={palette.ink} />
@@ -1441,12 +1541,14 @@ function Till() {
               {line.adjustment ? money(line.adjustment.original) + " → " : ""}
               {money(line.price)}
             </Text>
-            {shop?.permissions.priceOverride &&
+            {(shop?.permissions.priceOverride ||
+              shop?.permissions.managerPrice) &&
               shop.discountLimit != null &&
               shop.discountLimit >= 0 &&
               line.itemId &&
               line.price > 0 &&
               line.snapshotVersion === shop.snapshotVersion &&
+              !line.picks &&
               !line.cataloguePriced &&
               !line.quantityScale &&
               iconButton("edit-2", t("price") + " · " + line.name, () =>
@@ -2161,6 +2263,7 @@ function Till() {
       !shop.permissions.sell &&
       ([
         "code",
+        "options",
         "quantity",
         "cart",
         "payment",
@@ -2392,7 +2495,12 @@ function Till() {
                             limit: 2,
                           });
                           if (exact.total === 1) {
-                            if (exact.items[0]!.quantityScale === 1000)
+                            if (
+                              exact.items[0]!.groups ||
+                              exact.items[0]!.variant
+                            )
+                              await openOptions(exact.items[0]!);
+                            else if (exact.items[0]!.quantityScale === 1000)
                               enterQuantity(exact.items[0]!);
                             else await repo.addItem(exact.items[0]!);
                             setQuery("");
@@ -2688,7 +2796,9 @@ function Till() {
                   t("add"),
                   () =>
                     void run(async () => {
-                      if (matches[0]!.quantityScale === 1000)
+                      if (matches[0]!.groups || matches[0]!.variant)
+                        await openOptions(matches[0]!);
+                      else if (matches[0]!.quantityScale === 1000)
                         enterQuantity(matches[0]!);
                       else {
                         await repo.addItem(matches[0]!);
@@ -2699,6 +2809,114 @@ function Till() {
                   true,
                   matches.length !== 1,
                 )}
+          </>
+        );
+      }
+      case "options": {
+        if (!choice) return back("sell");
+        const groups = choice.groups ?? [];
+        const due = groups.reduce(
+          (total, g, n) =>
+            total +
+            (picks[n] ?? []).reduce(
+              (sum, i) => sum + (g.choices[i]?.delta ?? 0),
+              0,
+            ),
+          choice.price,
+        );
+        const valid =
+          due >= 0 &&
+          groups.every(
+            (g, n) =>
+              (picks[n]?.length ?? 0) >= g.min &&
+              (picks[n]?.length ?? 0) <= g.max,
+          );
+        return (
+          <>
+            {back("sell")}
+            {heading(choice.variant?.parent || choice.name)}
+            {choice.variant && help(choice.variant.axis)}
+            {choice.variant &&
+              family.map((m) => (
+                <View key={m.id}>
+                  {button(
+                    (m.id === choice.id ? "✓ " : "") +
+                      (m.variant?.value || m.name) +
+                      " · " +
+                      money(m.price),
+                    () => selectOptionItem(m),
+                    m.id === choice.id,
+                    false,
+                    "variant-" + m.id,
+                  )}
+                </View>
+              ))}
+            {groups.map((g, n) => (
+              <View key={g.id} style={{ gap: 8 }}>
+                {heading(g.name)}
+                {help(
+                  g.min === g.max
+                    ? locale === "ta"
+                      ? g.min + " தேர்வு செய்யவும்"
+                      : "Choose " + g.min
+                    : g.min === 0
+                      ? t("optional") +
+                        " · " +
+                        (locale === "ta" ? "அதிகபட்சம் " : "Up to ") +
+                        Math.min(g.max, g.choices.length)
+                      : (locale === "ta" ? "" : "Choose ") +
+                        g.min +
+                        "–" +
+                        Math.min(g.max, g.choices.length),
+                )}
+                {g.choices.map((o, i) => {
+                  const selected = picks[n] ?? [];
+                  const checked = selected.includes(i);
+                  return (
+                    <View key={i}>
+                      {button(
+                        (checked ? "✓ " : "") +
+                          o.name +
+                          (o.delta
+                            ? " · " + (o.delta > 0 ? "+" : "") + money(o.delta)
+                            : ""),
+                        () => {
+                          const values = checked
+                            ? selected.filter((v) => v !== i)
+                            : g.max === 1
+                              ? [i]
+                              : [...selected, i].sort((a, b) => a - b);
+                          setPicks(picks.map((s, k) => (k === n ? values : s)));
+                        },
+                        checked,
+                        !checked && g.max > 1 && selected.length >= g.max,
+                        "option-" + n + "-" + i,
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+            {button(
+              t("add") + " · " + money(due),
+              () =>
+                void run(async () => {
+                  if (choice.quantityScale) {
+                    enterQuantity(choice);
+                    return;
+                  }
+                  await repo.addItem(
+                    choice,
+                    1,
+                    choice.groups ? picks : undefined,
+                  );
+                  setChoice(null);
+                  go("sell");
+                }),
+              true,
+              !valid,
+              "options-add",
+            )}
           </>
         );
       }
@@ -2741,6 +2959,14 @@ function Till() {
       case "cart":
         if (priceEdit) {
           const line = state.cart.lines.find((l) => l.id === priceEdit.lineId);
+          const original = line?.adjustment?.original ?? line?.price ?? 0;
+          const target = safeAmount(priceEdit.value);
+          const manager =
+            shop.permissions.managerPrice &&
+            target !== original &&
+            (!shop.permissions.priceOverride ||
+              ((shop.discountLimit ?? 0) > 0 &&
+                (original - target) * 100 > original * shop.discountLimit!));
           if (line)
             return (
               <>
@@ -2749,38 +2975,80 @@ function Till() {
                   t("price"),
                   money(line.adjustment?.original ?? line.price),
                 )}
+                {row(t("quantity"), String(line.quantity))}
                 {!!shop.discountLimit && help("−" + shop.discountLimit + "%")}
                 {field(
                   t("price"),
                   priceEdit.value,
-                  (value) => setPriceEdit({ ...priceEdit, value }),
+                  (value) => {
+                    setManagerPin("");
+                    setPriceEdit({ ...priceEdit, value });
+                  },
                   { numeric: true, testID: "adjust-price" },
                 )}
                 {field(
                   t("description"),
                   priceEdit.reason,
-                  (v) =>
-                    setPriceEdit({ ...priceEdit, reason: v.slice(0, 120) }),
+                  (v) => {
+                    setManagerPin("");
+                    setPriceEdit({ ...priceEdit, reason: v.slice(0, 120) });
+                  },
                   { testID: "price-reason" },
                 )}
+                {manager &&
+                  target > 0 &&
+                  row(
+                    t("total"),
+                    money(lineAmounts({ ...line, price: target }).total),
+                  )}
+                {manager &&
+                  help(
+                    "Approve this quantity and price for the next five minutes.",
+                  )}
+                {manager &&
+                  field(
+                    "Manager PIN",
+                    managerPin,
+                    (v) => setManagerPin(v.replace(/\D/g, "").slice(0, 8)),
+                    { secret: true, numeric: true, testID: "price-pin" },
+                  )}
                 {button(
                   t("save"),
                   () =>
                     void run(async () => {
+                      setManagerPin("");
+                      const ticket = manager
+                        ? await new PosnicApi(shop.baseUrl!).approvePrice(
+                            state.cart.id,
+                            {
+                              ...line,
+                              price: parseMoney(priceEdit.value),
+                              adjustment: {
+                                original,
+                                reason: priceEdit.reason.trim(),
+                              },
+                            },
+                            managerPin,
+                          )
+                        : undefined;
                       await repo.changePrice(
                         line.id,
                         parseMoney(priceEdit.value),
                         priceEdit.reason,
+                        ticket,
                       );
                       Keyboard.dismiss();
                       setPriceEdit(null);
                     }),
                   true,
-                  !priceEdit.reason.trim() || !priceEdit.value,
+                  !priceEdit.reason.trim() ||
+                    !priceEdit.value ||
+                    (!!manager && managerPin.length < 4),
                   "save-price",
                 )}
                 {button(t("cancel"), () => {
                   Keyboard.dismiss();
+                  setManagerPin("");
                   setPriceEdit(null);
                 })}
               </>
@@ -2854,7 +3122,7 @@ function Till() {
               <Text style={styles.amount}>{money(sum.total)}</Text>
               <Text style={styles.small}>{itemSummary(state.cart.lines)}</Text>
             </View>
-            {(shop.paymentMethods ?? ["cash", "upi"]).includes("cash") &&
+            {(shop.paymentMethods ?? ["cash"]).includes("cash") &&
               actionRow(
                 "dollar-sign",
                 t("cash") + " · " + money(sum.total),
@@ -2870,19 +3138,15 @@ function Till() {
                 () => go("card"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
-            {(shop.paymentMethods ?? ["cash", "upi"]).includes("upi") &&
+            {(account || gateway) &&
               actionRow(
                 "maximize",
                 splitEnabled ? t("upi") + " / " + t("split") : t("upi"),
-                !shop.upiAccounts.some((a) => a.active)
-                  ? t("noUpi")
-                  : !shop.permissions.manualUpi
-                    ? t("upiUnavailable")
-                    : t("manualPayment"),
+                gateway
+                  ? "Razorpay · Automatic verification"
+                  : t("manualPayment"),
                 () => go("upi"),
-                !state.cart.lines.length ||
-                  !shop.permissions.manualUpi ||
-                  !shop.upiAccounts.some((a) => a.active),
+                !state.cart.lines.length || sum.total <= 0,
               )}
             <View style={styles.message}>
               <Text style={styles.fieldLabel}>{t("paymentDevices")}</Text>
@@ -2967,119 +3231,156 @@ function Till() {
           </>
         );
       case "upi": {
+        if (gateway)
+          return (
+            <>
+              {back("payment")}
+              {heading(gateway.test ? "Razorpay · Test mode" : "Razorpay UPI")}
+              <Text style={styles.amount}>{money(sum.total)}</Text>
+              {splitEnabled &&
+                field(
+                  t("cashReceived") + " · " + t("optional"),
+                  splitCash,
+                  setSplitCash,
+                  { numeric: true, testID: "split-cash" },
+                )}
+              {upiDue > 0
+                ? row(t("upi"), money(upiDue))
+                : message(t("invalidAmount"))}
+              {help(
+                "The receipt is issued after Razorpay confirms payment. Keep this phone online.",
+              )}
+              {button(
+                "Create UPI QR",
+                () =>
+                  void run(async () => {
+                    setQr(null);
+                    setQrError(false);
+                    await repo!.checkout(state.cart.id, {
+                      ...(splitActive
+                        ? {
+                            method: "split" as const,
+                            cashAmount: part,
+                            upiAmount: upiDue,
+                          }
+                        : { method: "upi" as const }),
+                      gatewayId: gateway.id,
+                      status: "awaiting-provider",
+                    });
+                  }),
+                true,
+                !upiDue,
+                "create-upi",
+              )}
+            </>
+          );
+        if (!account)
+          return (
+            <>
+              {back("payment")}
+              {message(t("permissionDenied"))}
+            </>
+          );
         let uri = "";
-        if (account) {
-          try {
-            uri = upiUri(account, upiDue, currency, state.cart.id);
-          } catch {}
-        }
+        try {
+          uri = upiUri(account, upiDue, currency, state.cart.id);
+        } catch {}
         return (
           <>
             {back("payment")}
             <Text style={styles.amount}>{money(sum.total)}</Text>
-            {!account ? (
-              message(t("noUpi"))
-            ) : (
+
+            {heading(t("account"))}
+            {mobileUpiAccounts(shop).map((a) => (
+              <Pressable
+                key={a.id}
+                accessibilityRole="radio"
+                aria-checked={account.id === a.id}
+                accessibilityState={{ checked: account.id === a.id }}
+                style={styles.menu}
+                onPress={() => {
+                  setAccountId(a.id);
+                  setChecked(false);
+                  setReference("");
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.body}>
+                    {a.name}
+                    {a.id === shop.defaultUpiAccountId
+                      ? " · " + t("default")
+                      : ""}
+                  </Text>
+                  <Text style={[styles.small, { writingDirection: "ltr" }]}>
+                    {a.vpa}
+                  </Text>
+                </View>
+                {account.id === a.id ? icon("check") : null}
+              </Pressable>
+            ))}
+            {splitEnabled && account.verification === "manual" && (
               <>
-                {heading(t("account"))}
-                {shop.upiAccounts
-                  .filter((a) => a.active)
-                  .map((a) => (
-                    <Pressable
-                      key={a.id}
-                      accessibilityRole="radio"
-                      aria-checked={account.id === a.id}
-                      accessibilityState={{ checked: account.id === a.id }}
-                      style={styles.menu}
-                      onPress={() => {
-                        setAccountId(a.id);
-                        setChecked(false);
-                        setReference("");
-                      }}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.body}>
-                          {a.name}
-                          {a.id === shop.defaultUpiAccountId
-                            ? " · " + t("default")
-                            : ""}
-                        </Text>
-                        <Text
-                          style={[styles.small, { writingDirection: "ltr" }]}
-                        >
-                          {a.vpa}
-                        </Text>
-                      </View>
-                      {account.id === a.id ? icon("check") : null}
-                    </Pressable>
-                  ))}
-                {splitEnabled && account.verification === "manual" && (
-                  <>
-                    {field(
-                      t("split") +
-                        " · " +
-                        t("cashReceived") +
-                        " (" +
-                        t("optional") +
-                        ")",
-                      splitCash,
-                      (v) => {
-                        setSplitCash(v);
-                        setChecked(false);
-                        setReference("");
-                      },
-                      { numeric: true, testID: "split-cash" },
-                    )}
-                    {splitActive &&
-                      (upiDue > 0
-                        ? row(t("upi"), money(upiDue))
-                        : message(t("invalidAmount")))}
-                  </>
+                {field(
+                  t("split") +
+                    " · " +
+                    t("cashReceived") +
+                    " (" +
+                    t("optional") +
+                    ")",
+                  splitCash,
+                  (v) => {
+                    setSplitCash(v);
+                    setChecked(false);
+                    setReference("");
+                  },
+                  { numeric: true, testID: "split-cash" },
                 )}
-                {account.verification === "provider" ? (
-                  message(t("providerRequired"))
-                ) : uri ? (
-                  <>
-                    <View style={styles.qr}>
-                      <QRCode value={uri} size={210} />
-                    </View>
-                    {help(t("manualPayment"))}
-                    {field(
-                      splitActive
-                        ? t("reference")
-                        : t("reference") + " · " + t("optional"),
-                      reference,
-                      (v) => {
-                        setReference(v);
-                        setChecked(false);
-                      },
-                    )}
-                    <View style={styles.row}>
-                      <Text style={[styles.body, { flex: 1 }]}>
-                        {t("confirmPayment")}
-                      </Text>
-                      <Switch
-                        accessibilityLabel={t("confirmPayment")}
-                        value={checked}
-                        onValueChange={setChecked}
-                      />
-                    </View>
-                    {button(
-                      t("recordPayment"),
-                      () => void finish("upi"),
-                      true,
-                      !checked ||
-                        !shop.permissions.manualUpi ||
-                        (splitActive &&
-                          (!reference.trim() ||
-                            reference.length > 100 ||
-                            !upiDue)),
-                    )}
-                  </>
-                ) : (
-                  message(t("upiUnavailable"))
+                {splitActive &&
+                  (upiDue > 0
+                    ? row(t("upi"), money(upiDue))
+                    : message(t("invalidAmount")))}
+              </>
+            )}
+            {account.verification === "provider" ? (
+              message(t("providerRequired"))
+            ) : uri ? (
+              <>
+                <View style={styles.qr}>
+                  <QRCode value={uri} size={210} />
+                </View>
+                {help(t("manualPayment"))}
+                {field(
+                  splitActive
+                    ? t("reference")
+                    : t("reference") + " · " + t("optional"),
+                  reference,
+                  (v) => {
+                    setReference(v);
+                    setChecked(false);
+                  },
+                )}
+                <View style={styles.row}>
+                  <Text style={[styles.body, { flex: 1 }]}>
+                    {t("confirmPayment")}
+                  </Text>
+                  <Switch
+                    accessibilityLabel={t("confirmPayment")}
+                    value={checked}
+                    onValueChange={setChecked}
+                  />
+                </View>
+                {button(
+                  t("recordPayment"),
+                  () => void finish("upi"),
+                  true,
+                  !checked ||
+                    !shop.permissions.manualUpi ||
+                    (splitActive &&
+                      (!reference.trim() || reference.length > 100 || !upiDue)),
                 )}
               </>
+            ) : (
+              message(t("upiUnavailable"))
             )}
           </>
         );
@@ -3096,11 +3397,18 @@ function Till() {
                     {heading(t("saved"))}
                   </View>
                 )}
+                {lastSale.payment.method === "upi" &&
+                  lastSale.payment.status === "verified" &&
+                  help("Verified by Razorpay · " + lastSale.payment.reference)}
                 {lastSale.payment.method === "split" && (
                   <>
                     {row(t("cash"), money(lastSale.payment.cashAmount))}
                     {row(t("upi"), money(lastSale.payment.upiAmount))}
-                    {help(t("unverified"))}
+                    {help(
+                      lastSale.payment.status === "verified"
+                        ? "Razorpay · " + lastSale.payment.reference
+                        : t("unverified"),
+                    )}
                   </>
                 )}
                 {lastSale.payment.method === "cash" && (
@@ -3700,6 +4008,8 @@ function Till() {
                     ),
                   )}
                 {help(t(serverReceipt.method))}
+                {serverReceipt.verifiedUpi &&
+                  help("Verified by Razorpay · " + serverReceipt.verifiedUpi)}
                 {serverReceipt.method === "split" &&
                   serverReceipt.cashAmount != null &&
                   serverReceipt.upiAmount != null && (
@@ -3720,7 +4030,7 @@ function Till() {
                           locale,
                         ),
                       )}
-                      {help(t("unverified"))}
+                      {!serverReceipt.verifiedUpi && help(t("unverified"))}
                     </>
                   )}
                 {serverReceipt.method === "cash" &&
@@ -3745,6 +4055,13 @@ function Till() {
                       )}
                     </>
                   )}
+                {serverReceipt.exchangeReturn &&
+                  help(
+                    "Exchange · " +
+                      serverReceipt.exchangeFor +
+                      " · " +
+                      serverReceipt.exchangeReturn,
+                  )}
                 {shop.baseUrl && (
                   <CashReturnPanel
                     key={JSON.stringify([
@@ -3755,6 +4072,15 @@ function Till() {
                       serverReceipt.returnJournal,
                     ])}
                     receipt={serverReceipt}
+                    snapshotVersion={shop.snapshotVersion}
+                    search={
+                      serverReceipt.canExchange &&
+                      shop.permissions.sell &&
+                      shop.paymentMethods?.includes("cash")
+                        ? async (search) =>
+                            (await repo!.catalogue({ search, limit: 24 })).items
+                        : undefined
+                    }
                     base={shop.baseUrl}
                     locale={locale}
                     run={run}
@@ -4634,6 +4960,100 @@ function Till() {
     { target: "receipts", label: "receipts", glyph: "file-text" },
     { target: "more", label: "more", glyph: "menu" },
   ];
+  if (draft && shop && !locked) {
+    const due =
+      draft.payment.method === "split" ? draft.payment.upiAmount : draft.total;
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          {heading(
+            shop.razorpay?.test ? "Razorpay · Test mode" : "Razorpay UPI",
+          )}
+          <Text style={styles.amount}>{money(due)}</Text>
+          {draft.payment.method === "split" &&
+            row(t("cash"), money(draft.payment.cashAmount))}
+          {qr && qr.expires * 1000 > Date.now() && (
+            <View style={styles.qr}>
+              <Image
+                accessibilityLabel="Razorpay UPI QR"
+                style={{ width: 256, height: 256 }}
+                resizeMode="contain"
+                source={{ uri: qr.image }}
+              />
+            </View>
+          )}
+          {message(
+            qrError
+              ? "Unable to confirm payment. Keep this sale open and check again. Do not collect twice."
+              : qr
+                ? "Waiting for payment confirmation"
+                : "Checking payment with Razorpay…",
+          )}
+          {qrLogin ? (
+            <>
+              {heading(t("serverSignIn"))}
+              {field(t("username"), username, setUsername)}
+              {field(t("password"), password, setPassword, { secret: true })}
+              {error && message(t(error))}
+              {button(
+                t("signIn"),
+                () =>
+                  void run(async () => {
+                    const base = shop.baseUrl!;
+                    const previous = await vault.accountFor(base);
+                    if (previous?.proof) await verifiedToken(previous, base);
+                    const data = await new PosnicApi(base).connect(
+                      username,
+                      password,
+                      undefined,
+                      false,
+                    );
+                    if (
+                      data.shop.id !== draft.shopId ||
+                      data.shop.branchId !== draft.branchId ||
+                      data.shop.staffId !== draft.staffId
+                    )
+                      throw Error("permissionDenied");
+                    const proof = await new PosnicApi(base).registerTill(
+                      data.shop,
+                      data.token,
+                    );
+                    const identity = {
+                      server: base,
+                      username,
+                      password: "",
+                      token: data.token,
+                    };
+                    await vault.rememberConnection({
+                      ...identity,
+                      proof,
+                      travel: rememberVisit(
+                        previous?.travel,
+                        data.shop,
+                        visitFor(data.shop, identity, proof),
+                      ),
+                    });
+                    setPassword("");
+                    setQrLogin(false);
+                  }),
+                true,
+              )}
+            </>
+          ) : (
+            <>
+              {button("Check payment", () => void pollUpi(), true, checkingQr)}
+              {button(
+                "Cancel unpaid QR",
+                () => void pollUpi(true),
+                false,
+                checkingQr,
+              )}
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />

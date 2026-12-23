@@ -54,7 +54,11 @@ export function receiptText(
         ]
       : []),
     ...(sale.payment.method === "upi" || sale.payment.method === "split"
-      ? [t("unverified")]
+      ? [
+          sale.payment.status === "verified"
+            ? "Razorpay UPI · " + sale.payment.reference
+            : t("unverified"),
+        ]
       : []),
     "",
   ].join("\n");

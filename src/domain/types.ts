@@ -33,13 +33,34 @@ export interface Item {
   taxBps: number;
   taxInclusive: boolean;
   active: boolean;
+  variant?: {
+    group: string;
+    axis: string;
+    value: string;
+    parent: string;
+    ids: string[];
+  };
+  groups?: {
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    choices: { name: string; delta: number }[];
+  }[];
   requiresConfiguration?: boolean;
   catalogueDiscount?: object;
   quantityScale?: 1000;
   unit?: string;
 }
 export interface Line {
-  adjustment?: { original: number; reason: string };
+  picks?: number[][];
+  adjustment?: {
+    original: number;
+    reason: string;
+    approval?: string;
+    expires?: string;
+    approvedQuantity?: number;
+  };
   cataloguePriced?: boolean;
   id: string;
   snapshotVersion?: string;
@@ -78,6 +99,7 @@ export interface Shop {
   name: string;
   branchName: string;
   currency: string;
+  countryCode?: string;
   staffId: string;
   staffName: string;
   mode: "training" | "live";
@@ -104,6 +126,7 @@ export interface Shop {
     customerLookup?: boolean;
     itemWrite: boolean;
     priceOverride: boolean;
+    managerPrice?: boolean;
     manualUpi: boolean;
     splitUpi?: boolean;
     voidLine?: boolean;
@@ -111,6 +134,7 @@ export interface Shop {
   };
   discountLimit?: number;
   paymentMethods?: ("cash" | "card" | "upi")[];
+  razorpay?: { id: string; test: boolean };
   upiAccounts: UpiAccount[];
   defaultUpiAccountId?: string;
   capabilities: {
@@ -125,7 +149,13 @@ export interface Shop {
     terminal: boolean;
   };
 }
+export type GatewayPayment = (
+  { method: "upi" } | { method: "split"; cashAmount: number; upiAmount: number }
+) & { gatewayId: string } & (
+    { status: "awaiting-provider" } | { status: "verified"; reference: string }
+  );
 export type Payment =
+  | GatewayPayment
   | {
       method: "split";
       cashAmount: number;
@@ -202,6 +232,7 @@ export interface DirectPrintJob {
   updatedAt: string;
 }
 export interface SessionData {
+  upiDraft?: Sale | null;
   favourites?: string[];
   catalogue: { count: number; imageCount: number; categories: string[] };
   catalogueUpdatedAt?: string;

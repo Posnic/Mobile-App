@@ -171,6 +171,39 @@ export class PosnicApi {
     if (persist) await credentials.set(result.token);
     return { shop, items: data.items, token: result.token };
   }
+  async collectUpi(sale: Sale, cancel = false) {
+    const { receiptWording: _words, tillPrint: _print, ...payload } = sale;
+    const result = z
+      .union([
+        z.object({ status: z.enum(["creating", "checking", "cancelled"]) }),
+        z.object({
+          status: z.literal("waiting"),
+          image: z
+            .string()
+            .regex(/^https:\/\/(?:[a-z0-9-]+\.)*(?:razorpay\.com|rzp\.io)\//i),
+          expires: z.number().int(),
+        }),
+        z.object({
+          saleId: z.literal(sale.id),
+          shopId: z.literal(sale.shopId),
+          branchId: z.literal(sale.branchId),
+          serverId: z.string().min(1),
+          payment: z.object({
+            status: z.literal("verified"),
+            gatewayId: z.string(),
+            reference: z.string().regex(/^pay_[a-zA-Z0-9]+$/),
+          }),
+        }),
+      ])
+      .parse(
+        await this.request(
+          "/mobile/v1/upi",
+          { idempotencyKey: sale.id, sale: payload, cancel },
+          await credentials.get(this.base),
+        ),
+      );
+    return result;
+  }
   async upload(sale: Sale) {
     const {
       tillPrint: _print,
@@ -288,7 +321,7 @@ export class PosnicApi {
   }
   private async readCatalogue(token: string | null) {
     const raw = await this.request(
-      "/mobile/v1/bootstrap?catalogue=paged&quantity=fixed3",
+      "/mobile/v1/bootstrap?catalogue=paged&quantity=fixed3&options=1",
       undefined,
       token,
     );
@@ -333,9 +366,10 @@ export class PosnicApi {
     receipt: ServerReceipt,
     selection: { key: string; quantity: number; damaged: boolean }[],
     reason: string,
+    replacement?: Replacement,
   ) {
     if (
-      receipt.method !== "cash" ||
+      !["cash", "upi", "split"].includes(receipt.method) ||
       !receipt.returnJournal ||
       !receipt.returnIds ||
       !selection.length
@@ -345,6 +379,10 @@ export class PosnicApi {
       .object({
         review: z.string().regex(/^[0-9a-f]{24}$/),
         journal: z.literal(receipt.returnJournal),
+        managerRequired: z.boolean().optional(),
+        replacement: exchangeDetails.optional(),
+        digital: minor.optional(),
+        cash: minor.optional(),
         receipt: z.literal(receipt.receipt),
         currency: z.literal(receipt.currency),
         amount: z.number().int().positive().max(receipt.total),
@@ -364,14 +402,26 @@ export class PosnicApi {
           "/mobile/v1/returns/preview",
           {
             journal: receipt.returnJournal,
+            ...(receipt.method !== "cash" ? { destination: "original" } : {}),
             count: receipt.returnIds.length,
             selection,
             reason,
+            replacement,
           },
           await credentials.get(this.base),
         ),
       );
     if (
+      quote.replacement?.total !== replacement?.total ||
+      (replacement &&
+        (quote.replacement?.items.length !== replacement.lines.length ||
+          quote.replacement.items.some(
+            (l, n) => l.quantity !== replacement.lines[n]?.quantity,
+          ))) ||
+      (receipt.method !== "cash" &&
+        (quote.digital === undefined ||
+          quote.cash === undefined ||
+          quote.digital + quote.cash !== quote.amount)) ||
       quote.items.some(
         (i, n) =>
           i.quantity !== selection[n]?.quantity ||
@@ -381,17 +431,64 @@ export class PosnicApi {
       throw Error("invalidServer");
     return quote;
   }
-  async returnConfirm(review: string, amount: number) {
+  private requireManagerConnection() {
+    const url = new URL(this.base);
+    if (
+      url.protocol !== "https:" &&
+      !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+    )
+      throw new ApiError(
+        "Use a secure shop connection for manager approval.",
+        403,
+      );
+  }
+  async approvePrice(
+    cartId: string,
+    line: import("../domain/types").Line,
+    managerPin: string,
+  ) {
+    this.requireManagerConnection();
+    return z
+      .object({
+        approval: z.string().regex(/^[a-f0-9]{24}$/),
+        expires: z.string().datetime(),
+      })
+      .parse(
+        await this.request(
+          "/mobile/v1/approvals/price",
+          { cartId, line, managerPin },
+          await credentials.get(this.base),
+        ),
+      );
+  }
+  async returnConfirm(
+    review: string,
+    amount: number,
+    managerPin?: string,
+    original = false,
+    exchange?: string,
+  ) {
+    if (managerPin) this.requireManagerConnection();
     return z
       .object({
         returnId: z.string().min(1),
+        replacement: exchangeDetails.optional(),
+        digital: minor.optional(),
+        cash: minor.optional(),
+        status: z.enum(["pending", "processed", "review"]).optional(),
+        reference: z.string().optional(),
         review: z.literal(review),
         amount: z.literal(amount),
       })
       .parse(
         await this.request(
           "/mobile/v1/returns/confirm",
-          { review },
+          {
+            review,
+            managerPin,
+            exchange,
+            ...(original ? { destination: "original" } : {}),
+          },
           await credentials.get(this.base),
         ),
       );
@@ -431,7 +528,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?split=1&q=" +
+        "/mobile/v1/receipts?split=1&digital=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -478,6 +575,19 @@ export class PosnicApi {
   }
 }
 const minor = z.number().int().min(0).max(99999999999);
+const exchangeDetails = z.object({
+  receipt: z.string().regex(/^EX-[a-f0-9]{24}$/),
+  total: minor.positive(),
+  items: z
+    .array(z.object({ name: z.string(), quantity: z.number().positive() }))
+    .min(1),
+});
+export type Replacement = {
+  snapshotVersion: string;
+  lines: import("../domain/types").Line[];
+  total: number;
+  tax: number;
+};
 const item = z.object({
   stockLocations: z.array(z.string().min(1).max(120)).max(12).optional(),
   id: z.string().min(1),
@@ -494,6 +604,28 @@ const item = z.object({
   taxBps: z.number().int().min(0).max(10000),
   taxInclusive: z.boolean(),
   active: z.boolean(),
+  variant: z
+    .object({
+      group: z.string(),
+      axis: z.string(),
+      value: z.string(),
+      parent: z.string(),
+      ids: z.array(z.string()),
+    })
+    .optional(),
+  groups: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        min: z.number().int().nonnegative(),
+        max: z.number().int().positive(),
+        choices: z.array(
+          z.object({ name: z.string(), delta: z.number().int() }),
+        ),
+      }),
+    )
+    .optional(),
   requiresConfiguration: z.boolean().optional(),
   catalogueDiscount: z.object({}).optional(),
   quantityScale: z.literal(1000).optional(),
@@ -553,13 +685,18 @@ export const bootstrap = z.object({
       customerLookup: z.boolean().optional(),
       itemWrite: z.boolean(),
       priceOverride: z.boolean(),
+      managerPrice: z.boolean().optional(),
       manualUpi: z.boolean(),
       splitUpi: z.boolean().optional(),
       voidLine: z.boolean().default(false),
       receiptPrint: z.boolean().default(false),
     }),
+    countryCode: z.string().optional(),
     discountLimit: z.number().optional(),
     paymentMethods: z.array(z.enum(["cash", "card", "upi"])).optional(),
+    razorpay: z
+      .object({ id: z.string().regex(/^[a-f0-9]{64}$/), test: z.boolean() })
+      .optional(),
     upiAccounts: z.array(
       z.object({
         id: z.string(),
@@ -596,11 +733,27 @@ const receiptPage = z.object({
         id: z.string(),
         receipt: z.string(),
         billNumber: z.string().optional(),
+        verifiedUpi: z
+          .string()
+          .regex(/^pay_[a-zA-Z0-9]+$/)
+          .optional(),
         returnJournal: z
           .string()
           .regex(/^[a-f0-9]{64}$/)
           .optional(),
         returnIds: z.array(z.string()).optional(),
+        canExchange: z.boolean().optional(),
+        exchangeFor: z.string().optional(),
+        exchangeReturn: z.string().optional(),
+        pendingRefund: z
+          .object({
+            review: z.string().regex(/^[a-f0-9]{24}$/),
+            amount: minor,
+            replacement: exchangeDetails.optional(),
+            cash: minor,
+            digital: minor,
+          })
+          .optional(),
         received: minor.optional(),
         change: minor.optional(),
         createdAt: z.string(),

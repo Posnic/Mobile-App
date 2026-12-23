@@ -1,0 +1,252 @@
+import { test, expect } from "@playwright/test";
+import { trainingShop } from "../../src/data/training";
+const server = "http://192.168.50.4:5555/api";
+for (const [countryCode, currency, active, shown, provider] of [
+  ["IN", "INR", true, true],
+  ["IN", "INR", false, true, true],
+  ["US", "INR", false, false, true],
+  ["IN", "INR", false, false],
+  ["IN", "USD", true, false],
+  ["SG", "INR", true, false],
+  ["AE", "AED", true, false],
+  [undefined, "INR", true, false],
+] as const) {
+  test(
+    "checkout payment rows " +
+      (countryCode ?? "legacy") +
+      " " +
+      currency +
+      " active=" +
+      active +
+      " provider=" +
+      !!provider,
+    async ({ page }) => {
+      let confirmed = false;
+      let refunds = 0;
+      let identity = "";
+      const gatewayId = "a".repeat(64);
+      const shop = {
+        ...(provider ? { razorpay: { id: gatewayId, test: true } } : {}),
+        ...trainingShop,
+        id: "qa",
+        name: "QA store",
+        branchName: "QA branch",
+        currency,
+        countryCode,
+        mode: "live",
+        paymentMethods: ["cash", "card", "upi"],
+        permissions: {
+          ...trainingShop.permissions,
+          manualUpi: true,
+          splitUpi: true,
+        },
+        capabilities: { ...trainingShop.capabilities, saleSync: true },
+        upiAccounts: [
+          {
+            id: "test",
+            name: "QA",
+            vpa: "qa@example",
+            active,
+            verification: "manual",
+          },
+        ],
+      };
+      await page.route(server + "/**", (route) => {
+        const url = route.request().url();
+        const receipt = "M-VERIFY-01",
+          review = "a".repeat(24),
+          journal = "d".repeat(64),
+          amount = 500,
+          cash = 100,
+          digital = 400;
+        if (url.includes("/mobile/v1/receipts?"))
+          return route.fulfill({
+            json: {
+              shopId: shop.id,
+              branchId: shop.branchId,
+              staffId: shop.staffId,
+              next: null,
+              receipts: [
+                {
+                  id: identity,
+                  receipt,
+                  verifiedUpi: "pay_Sandbox1",
+                  returnJournal: journal,
+                  returnIds: [],
+                  createdAt: new Date().toISOString(),
+                  total: amount,
+                  tax: 0,
+                  currency: "INR",
+                  customer: "",
+                  method: "split",
+                  cashAmount: cash,
+                  upiAmount: digital,
+                  lines: [
+                    {
+                      name: "Tea",
+                      quantity: 1,
+                      price: amount,
+                      returnKey: "tea",
+                    },
+                  ],
+                },
+              ],
+            },
+          });
+        if (url.endsWith("/returns/preview")) {
+          expect(route.request().postDataJSON().destination).toBe("original");
+          return route.fulfill({
+            json: {
+              review,
+              journal,
+              receipt,
+              currency: "INR",
+              amount,
+              digital,
+              cash,
+              reason: "Wrong size",
+              items: [{ name: "Tea", quantity: 1, damaged: false }],
+            },
+          });
+        }
+        if (url.endsWith("/returns/confirm")) {
+          expect(route.request().postDataJSON()).toEqual({
+            review,
+            destination: "original",
+          });
+          return route.fulfill({
+            json: {
+              review,
+              amount,
+              digital,
+              cash,
+              returnId: "R1",
+              status: refunds++ ? "processed" : "pending",
+              reference: "rfnd_QA1",
+            },
+          });
+        }
+        if (url.endsWith("/mobile/v1/upi")) {
+          const { sale } = route.request().postDataJSON();
+          if (identity) expect(sale.id).toBe(identity);
+          identity = sale.id;
+          expect(sale.payment.status).toBe("awaiting-provider");
+          return route.fulfill({
+            json: confirmed
+              ? {
+                  saleId: sale.id,
+                  shopId: sale.shopId,
+                  branchId: sale.branchId,
+                  serverId: "server",
+                  payment: {
+                    status: "verified",
+                    gatewayId,
+                    reference: "pay_Sandbox1",
+                  },
+                }
+              : {
+                  status: "waiting",
+                  image: "https://rzp.io/i/sample",
+                  expires: Math.floor(Date.now() / 1000) + 900,
+                },
+          });
+        }
+        return route.fulfill({
+          json: url.includes("runtime-info")
+            ? {
+                edition: "community",
+                apiSchema: 1,
+                features: { mobilePosV1: true },
+              }
+            : url.includes("bootstrap")
+              ? { shop, items: [] }
+              : { token: "test-session-token" },
+        });
+      });
+      await page.goto("/");
+      await page
+        .getByRole("button", {
+          name: "Connect a local or Community shop",
+          exact: true,
+        })
+        .click();
+      await page.getByTestId("manual-server").click();
+      await page.getByTestId("server-input").fill("192.168.50.4:5555");
+      await page.getByTestId("choose-server-next").click();
+      await page
+        .getByRole("textbox", { name: "Username", exact: true })
+        .fill("cashier");
+      await page
+        .getByRole("textbox", { name: "Password", exact: true })
+        .fill("test-password");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page
+        .getByRole("tab", { name: "Quick amount", exact: true })
+        .click({ timeout: 6000 });
+      await page.getByRole("button", { name: "5", exact: true }).click();
+      await page.getByRole("button", { name: "Add item", exact: true }).click();
+      await page.getByTestId("take-payment").click();
+      await expect(page.getByRole("button", { name: /^Cash/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Card/ })).toBeVisible();
+      await expect(page.getByText(/UPI/i)).toHaveCount(shown ? 1 : 0);
+      if (provider && shown) {
+        await page.route("https://rzp.io/**", (r) => r.abort());
+        await page.getByText(/Automatic verification/).click();
+        await page.getByTestId("split-cash").fill("1");
+        await page.getByTestId("create-upi").click();
+        await expect(
+          page.getByText("Waiting for payment confirmation"),
+        ).toBeVisible();
+        await page.reload();
+        await page
+          .getByRole("textbox", { name: "Username", exact: true })
+          .fill("cashier");
+        await page
+          .getByRole("textbox", { name: "Password", exact: true })
+          .fill("test");
+        await page
+          .getByRole("button", { name: "Sign in", exact: true })
+          .click();
+        await expect(
+          page.getByText("Waiting for payment confirmation"),
+        ).toBeVisible();
+        confirmed = true;
+        await page.getByRole("button", { name: "Check payment" }).click();
+        await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();
+        await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+        await page.getByText("Find an older receipt", { exact: true }).click();
+        await page.getByRole("textbox").fill("M-VERIFY-01");
+        await page
+          .getByRole("button", { name: "Find an older receipt", exact: true })
+          .click();
+        await page
+          .getByRole("button", { name: "M-VERIFY-01", exact: true })
+          .click();
+        await expect(page.getByText(/Verified by Razorpay/)).toBeVisible();
+        await expect(page.getByText(/not verified by the bank/)).toHaveCount(0);
+        await page.getByTestId("return-open").click();
+        await page.getByTestId("return-qty-0").fill("1");
+        await page.getByTestId("return-reason").fill("Wrong size");
+        await page.getByTestId("return-preview").click();
+        await page.getByTestId("return-confirm").click();
+        await expect(page.getByText(/UPI refund pending/)).toBeVisible();
+        await page.screenshot({ path: "test-results/upi-refund-wait.png" });
+        await page.getByTestId("refund-status").click();
+        await expect(
+          page.getByText(/Refund processed.*rfnd_QA1.*in cash/),
+        ).toBeVisible();
+        await page.screenshot({ path: "test-results/upi-refund-done.png" });
+      }
+      await page.screenshot({
+        path:
+          "test-results/payment-" +
+          (countryCode ?? "legacy") +
+          "-" +
+          currency +
+          "-" +
+          active +
+          ".png",
+      });
+    },
+  );
+}
