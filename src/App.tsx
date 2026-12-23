@@ -667,6 +667,8 @@ function Till() {
     scannerInput.current?.clear();
     setScanResult("");
     if (next === "scanner") scannerHandled.current = false;
+    if (next === "serverReceipts" && screen === "receipts")
+      setServerReceipt(null);
     if (next === "cash") setCash("");
     if (next === "upi") setSplitCash("");
     if (next === "upi" || next === "card") {
@@ -830,27 +832,28 @@ function Till() {
         ? "devices"
         : screen === "done" && receiptDetails
           ? "receipts"
-          : ["cash", "card", "upi"].includes(screen)
-            ? "payment"
-            : ["payment", "customer", "quantity"].includes(screen)
-              ? "cart"
-              : [
-                    "language",
-                    "printer",
-                    "devices",
-                    "connection",
+          : screen === "serverReceipts"
+            ? "receipts"
+            : ["cash", "card", "upi"].includes(screen)
+              ? "payment"
+              : ["payment", "customer", "quantity"].includes(screen)
+                ? "cart"
+                : [
+                      "language",
+                      "printer",
+                      "devices",
+                      "connection",
 
-                    "offlineData",
-                    "serverReceipts",
+                      "offlineData",
 
-                    "printAttention",
+                      "printAttention",
 
-                    "item",
-                    "leaveTraining",
-                    "pin",
-                  ].includes(screen) && shop
-                ? "more"
-                : "sell";
+                      "item",
+                      "leaveTraining",
+                      "pin",
+                    ].includes(screen) && shop
+                  ? "more"
+                  : "sell";
   const navigateBack = () => {
     if (busy || actionLock.current) return true;
     if (!shop && localSetup && screen !== "scanner" && screen !== "language") {
@@ -3577,6 +3580,45 @@ function Till() {
                     shop.permissions.receiptPrint !== true,
                     "refresh-print-status",
                   )}
+                {receiptDetails &&
+                  !lastSale.training &&
+                  lastSale.sync === "synced" &&
+                  shop.mode === "live" &&
+                  shop.baseUrl &&
+                  (lastSale.payment.method === "cash" ||
+                    lastSale.payment.status === "verified") &&
+                  button(
+                    t("returnAmount") + " / " + t("exchangeTitle"),
+                    () =>
+                      void run(async () => {
+                        const page = await new PosnicApi(
+                          shop.baseUrl!,
+                        ).receipts(shop, lastSale.receipt);
+                        // Receipt numbers can recur on another phone. Never
+                        // act on a fuzzy match or the first search result.
+                        const match = page.receipts.find(
+                          (r) =>
+                            r.id === lastSale.id &&
+                            r.receipt === lastSale.receipt &&
+                            r.currency === lastSale.currency &&
+                            r.total === lastSale.total &&
+                            r.method === lastSale.payment.method,
+                        );
+                        if (!match) throw new Error("receiptNotFound");
+                        if (!match.returnJournal && !match.pendingRefund)
+                          throw new Error("unavailable");
+                        setServerQuery(lastSale.receipt);
+                        setSearchedQuery(lastSale.receipt);
+                        setServerReceipts([match]);
+                        setServerCursor(null);
+                        setServerSearched(true);
+                        setServerReceipt(match);
+                        go("serverReceipts");
+                      }),
+                    false,
+                    busy,
+                    "receipt-returns",
+                  )}
                 {receiptDetails && receiptOrder.current.length > 1 && (
                   <View style={styles.row}>
                     <View style={{ flex: 1 }}>
@@ -3930,43 +3972,49 @@ function Till() {
         return (
           <>
             {back("receipts")}
-            {heading(t("olderReceipts"))}
-            {help(t("ownReceipts"))}
-            {field(
-              t("receipts") + " · " + t("customer"),
-              serverQuery,
-              (value) => {
-                setServerQuery(value);
-                setServerSearched(false);
-                setServerReceipt(null);
-                setServerReceipts([]);
-                setServerCursor(null);
-              },
+            {!serverReceipt && (
+              <>
+                {heading(t("olderReceipts"))}
+                {help(t("ownReceipts"))}
+                {field(
+                  t("receipts") + " · " + t("customer"),
+                  serverQuery,
+                  (value) => {
+                    setServerQuery(value);
+                    setServerSearched(false);
+                    setServerReceipt(null);
+                    setServerReceipts([]);
+                    setServerCursor(null);
+                  },
+                )}
+                {button(
+                  t("olderReceipts"),
+                  () =>
+                    void run(async () => {
+                      Keyboard.dismiss();
+                      setServerReceipt(null);
+                      setServerReceipts([]);
+                      setServerCursor(null);
+                      setServerSearched(false);
+                      const page = await new PosnicApi(shop.baseUrl!).receipts(
+                        shop,
+                        serverQuery,
+                      );
+                      setServerReceipts(page.receipts);
+                      setServerCursor(page.next);
+                      setSearchedQuery(serverQuery);
+                      setServerSearched(true);
+                    }),
+                  true,
+                  busy || shop.mode === "training" || !shop.baseUrl,
+                )}
+                {serverSearched &&
+                  !serverReceipts.length &&
+                  help(
+                    t(searchedQuery.trim() ? "receiptNotFound" : "noReceipts"),
+                  )}
+              </>
             )}
-            {button(
-              t("olderReceipts"),
-              () =>
-                void run(async () => {
-                  Keyboard.dismiss();
-                  setServerReceipt(null);
-                  setServerReceipts([]);
-                  setServerCursor(null);
-                  setServerSearched(false);
-                  const page = await new PosnicApi(shop.baseUrl!).receipts(
-                    shop,
-                    serverQuery,
-                  );
-                  setServerReceipts(page.receipts);
-                  setServerCursor(page.next);
-                  setSearchedQuery(serverQuery);
-                  setServerSearched(true);
-                }),
-              true,
-              busy || shop.mode === "training" || !shop.baseUrl,
-            )}
-            {serverSearched &&
-              !serverReceipts.length &&
-              help(t(searchedQuery.trim() ? "receiptNotFound" : "noReceipts"))}
             {serverReceipt ? (
               <>
                 {heading(serverReceipt.receipt)}
