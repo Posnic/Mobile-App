@@ -26,7 +26,9 @@ for (const [countryCode, currency, active, shown, provider] of [
       let attempts = 0;
       let lifetime = 900;
       let refunds = 0;
-      let identity = "";
+      let identity = "",
+        localReceipt = "",
+        wrongSale = true;
       const gatewayId = "a".repeat(64);
       const shop = {
         ...(provider ? { razorpay: { id: gatewayId, test: true } } : {}),
@@ -71,8 +73,8 @@ for (const [countryCode, currency, active, shown, provider] of [
               next: null,
               receipts: [
                 {
-                  id: identity,
-                  receipt,
+                  id: wrongSale ? "another-device" : identity,
+                  receipt: url.includes("M-VERIFY-01") ? receipt : localReceipt,
                   verifiedUpi: "pay_Sandbox1",
                   returnJournal: journal,
                   returnIds: [],
@@ -133,6 +135,7 @@ for (const [countryCode, currency, active, shown, provider] of [
           const { sale } = route.request().postDataJSON();
           if (identity) expect(sale.id).toBe(identity);
           identity = sale.id;
+          localReceipt = sale.receipt;
           attempts++;
           if (unavailable)
             return route.fulfill({
@@ -238,6 +241,17 @@ for (const [countryCode, currency, active, shown, provider] of [
         confirmed = true;
         await page.getByRole("button", { name: "Check payment" }).click();
         await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();
+        await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+        await page
+          .getByRole("button", { name: localReceipt, exact: true })
+          .click();
+        await page.getByTestId("receipt-returns").click();
+        await expect(page.getByText(/No matching receipt/)).toBeVisible();
+        await expect(page.getByTestId("return-open")).toHaveCount(0);
+        wrongSale = false;
+        await page.getByTestId("receipt-returns").click();
+        await expect(page.getByTestId("return-open")).toBeVisible();
+        await page.screenshot({ path: "test-results/receipt-direct.png" });
         await page.getByRole("tab", { name: "Receipts", exact: true }).click();
         await page.getByText("Find an older receipt", { exact: true }).click();
         await page.getByRole("textbox").fill("M-VERIFY-01");
