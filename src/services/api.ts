@@ -171,6 +171,39 @@ export class PosnicApi {
     if (persist) await credentials.set(result.token);
     return { shop, items: data.items, token: result.token };
   }
+  async collectUpi(sale: Sale, cancel = false) {
+    const { receiptWording: _words, tillPrint: _print, ...payload } = sale;
+    const result = z
+      .union([
+        z.object({ status: z.enum(["creating", "checking", "cancelled"]) }),
+        z.object({
+          status: z.literal("waiting"),
+          image: z
+            .string()
+            .regex(/^https:\/\/(?:[a-z0-9-]+\.)*(?:razorpay\.com|rzp\.io)\//i),
+          expires: z.number().int(),
+        }),
+        z.object({
+          saleId: z.literal(sale.id),
+          shopId: z.literal(sale.shopId),
+          branchId: z.literal(sale.branchId),
+          serverId: z.string().min(1),
+          payment: z.object({
+            status: z.literal("verified"),
+            gatewayId: z.string(),
+            reference: z.string().regex(/^pay_[a-zA-Z0-9]+$/),
+          }),
+        }),
+      ])
+      .parse(
+        await this.request(
+          "/mobile/v1/upi",
+          { idempotencyKey: sale.id, sale: payload, cancel },
+          await credentials.get(this.base),
+        ),
+      );
+    return result;
+  }
   async upload(sale: Sale) {
     const {
       tillPrint: _print,
@@ -561,6 +594,9 @@ export const bootstrap = z.object({
     countryCode: z.string().optional(),
     discountLimit: z.number().optional(),
     paymentMethods: z.array(z.enum(["cash", "card", "upi"])).optional(),
+    razorpay: z
+      .object({ id: z.string().regex(/^[a-f0-9]{64}$/), test: z.boolean() })
+      .optional(),
     upiAccounts: z.array(
       z.object({
         id: z.string(),

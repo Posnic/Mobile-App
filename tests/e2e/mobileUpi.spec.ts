@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { trainingShop } from "../../src/data/training";
 const server = "http://192.168.50.4:5555/api";
-for (const [countryCode, currency, active, shown] of [
+for (const [countryCode, currency, active, shown, provider] of [
   ["IN", "INR", true, true],
+  ["IN", "INR", false, true, true],
+  ["US", "INR", false, false, true],
   ["IN", "INR", false, false],
   ["IN", "USD", true, false],
   ["SG", "INR", true, false],
@@ -15,9 +17,15 @@ for (const [countryCode, currency, active, shown] of [
       " " +
       currency +
       " active=" +
-      active,
+      active +
+      " provider=" +
+      !!provider,
     async ({ page }) => {
+      let confirmed = false;
+      let identity = "";
+      const gatewayId = "a".repeat(64);
       const shop = {
+        ...(provider ? { razorpay: { id: gatewayId, test: true } } : {}),
         ...trainingShop,
         id: "qa",
         name: "QA store",
@@ -44,6 +52,31 @@ for (const [countryCode, currency, active, shown] of [
       };
       await page.route(server + "/**", (route) => {
         const url = route.request().url();
+        if (url.endsWith("/mobile/v1/upi")) {
+          const { sale } = route.request().postDataJSON();
+          if (identity) expect(sale.id).toBe(identity);
+          identity = sale.id;
+          expect(sale.payment.status).toBe("awaiting-provider");
+          return route.fulfill({
+            json: confirmed
+              ? {
+                  saleId: sale.id,
+                  shopId: sale.shopId,
+                  branchId: sale.branchId,
+                  serverId: "server",
+                  payment: {
+                    status: "verified",
+                    gatewayId,
+                    reference: "pay_Sandbox1",
+                  },
+                }
+              : {
+                  status: "waiting",
+                  image: "https://rzp.io/i/sample",
+                  expires: Math.floor(Date.now() / 1000) + 900,
+                },
+          });
+        }
         return route.fulfill({
           json: url.includes("runtime-info")
             ? {
@@ -82,6 +115,31 @@ for (const [countryCode, currency, active, shown] of [
       await expect(page.getByRole("button", { name: /^Cash/ })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Card/ })).toBeVisible();
       await expect(page.getByText(/UPI/i)).toHaveCount(shown ? 1 : 0);
+      if (provider && shown) {
+        await page.route("https://rzp.io/**", (r) => r.abort());
+        await page.getByText(/Automatic verification/).click();
+        await page.getByTestId("split-cash").fill("1");
+        await page.getByTestId("create-upi").click();
+        await expect(
+          page.getByText("Waiting for payment confirmation"),
+        ).toBeVisible();
+        await page.reload();
+        await page
+          .getByRole("textbox", { name: "Username", exact: true })
+          .fill("cashier");
+        await page
+          .getByRole("textbox", { name: "Password", exact: true })
+          .fill("test");
+        await page
+          .getByRole("button", { name: "Sign in", exact: true })
+          .click();
+        await expect(
+          page.getByText("Waiting for payment confirmation"),
+        ).toBeVisible();
+        confirmed = true;
+        await page.getByRole("button", { name: "Check payment" }).click();
+        await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();
+      }
       await page.screenshot({
         path:
           "test-results/payment-" +
