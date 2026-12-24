@@ -1,0 +1,45 @@
+name: iPhone device QA
+on:
+  push:
+    branches: [codex/mobile-audit-ios-1223]
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build device-only QA package for App Live
+        run: |
+          set -eo pipefail
+          node -e 'const j=require("./app.json");j.expo.ios.buildNumber="104644";require("fs").writeFileSync("app.json",JSON.stringify(j,null,2))'
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          xcodebuild -workspace ios/PosnicPOS.xcworkspace -scheme PosnicPOS -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build -quiet
+          mkdir Payload
+          ditto "$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/PosnicPOS.app" Payload/PosnicPOS.app
+          app=Payload/PosnicPOS.app
+          test -s "$app/main.jsbundle"
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 104644
+          lipo "$app/PosnicPOS" -verify_arch arm64
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep "$app"
+          ditto -c -k --keepParent Payload Posnic-QA-104644.ipa
+          shasum -a 256 Posnic-QA-104644.ipa > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-device-qa
+          retention-days: 1
+          path: |
+            Posnic-QA-104644.ipa
+            SHA256SUMS
