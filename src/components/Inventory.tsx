@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
+  Modal,
   Platform,
   ActivityIndicator,
   Image,
@@ -132,6 +133,7 @@ export function Inventory({
   const [filter, setFilter] = useState<InventoryFilter | undefined>();
   const [rows, setRows] = useState<(InventoryItem | InventoryReference)[]>([]),
     [next, setNext] = useState<string | null>(null);
+  const [discardId, setDiscardId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<InventoryDraft[]>([]),
     [draft, setDraft] = useState<InventoryDraft | null>(null);
   const [operations, setOperations] = useState<InventoryOperation[]>([]),
@@ -1719,12 +1721,47 @@ export function Inventory({
                 "arrow-right",
                 true,
               )}
-              {button(t("inventoryDiscard"), async () => {
-                await store.discard(draft);
-                setDraft(null);
-                setDrafts(await store.drafts());
-                setView("home");
+              {button(t("inventoryDiscard"), () => {
+                Keyboard.dismiss();
+                setDiscardId(draft.id);
               })}
+              <Modal
+                transparent
+                visible={discardId === draft.id}
+                onRequestClose={() => setDiscardId(null)}
+              >
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    padding: 24,
+                    backgroundColor: "rgba(0,0,0,0.45)",
+                  }}
+                >
+                  <View accessibilityViewIsModal style={s.card}>
+                    <Text accessibilityRole="header" style={s.strong}>
+                      {t("inventoryDiscard")}?
+                    </Text>
+                    <Text style={s.text}>
+                      {t("inventory" + draft.mode)} · {draft.lines.length}
+                    </Text>
+                    {button(
+                      t("cancel"),
+                      () => setDiscardId(null),
+                      true,
+                      "x",
+                      true,
+                    )}
+                    {button(t("inventoryDiscard"), async () => {
+                      setDiscardId(null);
+                      await store.discard(draft);
+                      setDraft(null);
+                      setView("home");
+                      setDrafts(await store.drafts());
+                    })}
+                  </View>
+                </View>
+              </Modal>
             </>
           ) : (
             <>
