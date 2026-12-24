@@ -5227,6 +5227,55 @@ function Till() {
       </SafeAreaView>
     );
   }
+  // A background sync can change status between touch-down and release.
+  // Keep the status chip visible and put transient details below payment actions.
+  const keepCheckoutStable =
+    ["cart", "payment", "cash", "card", "upi", "serverReceipts"].includes(
+      screen,
+    ) &&
+    (!connectionError || isUnreachable(connectionError));
+  const connectionBanner = shop?.mode === "live" &&
+    (connectionError ||
+      (!!state?.outbox.length &&
+        screen !== "item" &&
+        screen !== "inventory")) && (
+      <View style={styles.message} accessibilityLiveRegion="polite">
+        <Text style={styles.small}>
+          {verifiedArrival
+            ? t("currentBranch") +
+              " · " +
+              shop.branchName +
+              " · " +
+              t("offlineWorking")
+            : connectionError
+              ? describeConnection(
+                  t,
+                  connectionError === "grantExpired" && screen === "item"
+                    ? "itemAccessExpired"
+                    : connectionError,
+                  shop.baseUrl,
+                )
+              : ""}
+          {isUnreachable(connectionError) &&
+          shop.baseUrl &&
+          isLocalServer(shop.baseUrl)
+            ? " · " + t("localAddressHelp")
+            : ""}
+          {screen === "inventory" && isUnreachable(connectionError)
+            ? " · " + t("inventoryOnlineConfirm")
+            : ""}
+          {screen !== "item" &&
+            screen !== "inventory" &&
+            !!state?.outbox.length && (
+              <>
+                {connectionError ? " · " : ""}
+                {state.outbox.filter((e) => e.state === "pending").length}{" "}
+                {t("waitingToSend")} · {t("keepSelling")}
+              </>
+            )}
+        </Text>
+      </View>
+    );
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />
@@ -5351,7 +5400,13 @@ function Till() {
                 accessibilityRole="button"
                 accessibilityLabel={t("connection")}
                 onPress={() => go("connection")}
-                style={styles.status}
+                style={[
+                  styles.status,
+                  keepCheckoutStable && {
+                    width: 112,
+                    justifyContent: "center",
+                  },
+                ]}
               >
                 <View
                   style={[
@@ -5385,52 +5440,7 @@ function Till() {
               </Pressable>
             )}
           </View>
-          {shop?.mode === "live" &&
-            (connectionError ||
-              (!!state?.outbox.length &&
-                screen !== "item" &&
-                screen !== "inventory")) && (
-              <View style={styles.message} accessibilityLiveRegion="polite">
-                <Text style={styles.small}>
-                  {verifiedArrival
-                    ? t("currentBranch") +
-                      " · " +
-                      shop.branchName +
-                      " · " +
-                      t("offlineWorking")
-                    : connectionError
-                      ? describeConnection(
-                          t,
-                          connectionError === "grantExpired" &&
-                            screen === "item"
-                            ? "itemAccessExpired"
-                            : connectionError,
-                          shop.baseUrl,
-                        )
-                      : ""}
-                  {isUnreachable(connectionError) &&
-                  shop.baseUrl &&
-                  isLocalServer(shop.baseUrl)
-                    ? " · " + t("localAddressHelp")
-                    : ""}
-                  {screen === "inventory" && isUnreachable(connectionError)
-                    ? " · " + t("inventoryOnlineConfirm")
-                    : ""}
-                  {screen !== "item" &&
-                    screen !== "inventory" &&
-                    !!state?.outbox.length && (
-                      <>
-                        {connectionError ? " · " : ""}
-                        {
-                          state.outbox.filter((e) => e.state === "pending")
-                            .length
-                        }{" "}
-                        {t("waitingToSend")} · {t("keepSelling")}
-                      </>
-                    )}
-                </Text>
-              </View>
-            )}
+          {!keepCheckoutStable && connectionBanner}
           {error && state && !locked && (
             <View accessibilityRole="alert" style={styles.error}>
               <Text style={[styles.body, { color: palette.danger, flex: 1 }]}>
@@ -5508,6 +5518,7 @@ function Till() {
             }
           >
             {content()}
+            {keepCheckoutStable && connectionBanner}
           </GestureScroll>
           {screen === "quick" &&
             shop?.permissions.sell &&

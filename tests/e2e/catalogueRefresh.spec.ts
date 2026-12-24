@@ -131,3 +131,47 @@ test("checkout during catalogue refresh uploads once without waiting for the nex
   await expect(page.getByText("Saved to shop", { exact: true })).toBeVisible();
   expect(uploads).toHaveLength(1);
 });
+
+for (const width of [320, 360, 390]) {
+  test(`cash confirmation stays put through network loss and recovery at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await page.clock.install();
+    let connected = true;
+    await signInToTestTill(page, async () =>
+      connected ? trainingItems : null,
+    );
+    await page.getByTestId("item-coffee").click();
+    await page.getByTestId("view-cart").click();
+    await page.getByTestId("take-payment").click();
+    await page.getByRole("button", { name: /^Cash / }).click();
+    const cash = page.getByTestId("cash-received");
+    await cash.fill("200");
+    const done = page.getByTestId("finish-cash");
+    await expect(done).toBeEnabled();
+    const wifi = page.getByTestId("route-wifi");
+    const initialWifi = await wifi.boundingBox();
+    const start = await done.boundingBox();
+    expect(start).toBeTruthy();
+    for (const online of [false, true]) {
+      connected = online;
+      await page.clock.fastForward(30000);
+      await expect(
+        page.getByText(online ? "Ready" : "Working offline", { exact: true }),
+      ).toBeVisible();
+      await expect(cash).toHaveValue("200");
+      const brand = await page
+        .getByLabel("Posnic", { exact: true })
+        .boundingBox();
+      const button = await wifi.boundingBox();
+      expect(brand!.x + brand!.width).toBeLessThan(button!.x);
+      expect(button!.x).toBeCloseTo(initialWifi!.x, 0);
+      await page.screenshot({
+        path: test.info().outputPath(online ? "recovered.png" : "offline.png"),
+      });
+      expect((await done.boundingBox())!.y).toBeCloseTo(start!.y, 0);
+    }
+    await expect(page.getByTestId("receipt-number")).toHaveCount(0);
+  });
+}
