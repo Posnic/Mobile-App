@@ -295,9 +295,18 @@ for (const [countryCode, currency, active, shown, provider] of [
         await page
           .getByRole("button", { name: "Find an older receipt", exact: true })
           .click();
+        await expect(
+          page.getByText("Returns recorded · 1", { exact: true }),
+        ).toBeVisible();
         await page
           .getByRole("button", { name: "M-VERIFY-01", exact: true })
           .click();
+        await expect(
+          page.getByText("Available to return · 1", { exact: true }),
+        ).toBeVisible();
+        await page.screenshot({
+          path: test.info().outputPath("partial-return-remaining.png"),
+        });
         await page
           .getByRole("button", { name: "Back", exact: true })
           .first()

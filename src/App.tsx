@@ -4121,6 +4121,16 @@ function Till() {
                         locale,
                       ),
                     )}
+                    {!!serverReceipt.returnIds?.length &&
+                      line.returnableQuantity !== undefined &&
+                      Number.isSafeInteger(line.quantity) &&
+                      line.returnableQuantity <= line.quantity &&
+                      help(
+                        t("returnableUnits") +
+                          " · " +
+                          line.returnableQuantity +
+                          (line.unit ? " " + line.unit : ""),
+                      )}
                   </View>
                 ))}
                 {row(
@@ -4252,11 +4262,24 @@ function Till() {
                     style={styles.menu}
                     accessibilityRole="button"
                     accessibilityLabel={receipt.receipt}
+                    accessibilityHint={
+                      receipt.returnIds?.length
+                        ? t("recordedReturns") +
+                          " · " +
+                          receipt.returnIds.length
+                        : undefined
+                    }
                     onPress={() => setServerReceipt(receipt)}
                   >
                     <View style={{ flex: 1 }}>
                       <Text style={styles.body}>{receipt.receipt}</Text>
                       {!!receipt.billNumber && help(receipt.billNumber)}
+                      {!!receipt.returnIds?.length &&
+                        help(
+                          t("recordedReturns") +
+                            " · " +
+                            receipt.returnIds.length,
+                        )}
                       <Text style={styles.small}>
                         {detailLabel(
                           new Date(receipt.createdAt).toLocaleString(locale),
