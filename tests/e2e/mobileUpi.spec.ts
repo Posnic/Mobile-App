@@ -77,21 +77,24 @@ for (const [countryCode, currency, active, shown, provider] of [
                   receipt: url.includes("M-VERIFY-01") ? receipt : localReceipt,
                   verifiedUpi: "pay_Sandbox1",
                   returnJournal: journal,
-                  returnIds: [],
+                  returnIds: url.includes("M-VERIFY-01") ? ["R0"] : [],
                   createdAt: new Date().toISOString(),
-                  total: amount,
+                  total: url.includes("M-VERIFY-01") ? amount * 2 : amount,
                   tax: 0,
                   currency: "INR",
                   customer: "",
                   method: "split",
-                  cashAmount: cash,
+                  cashAmount: url.includes("M-VERIFY-01")
+                    ? cash + amount
+                    : cash,
                   upiAmount: digital,
                   lines: [
                     {
                       name: "Tea",
-                      quantity: 1,
+                      quantity: url.includes("M-VERIFY-01") ? 2 : 1,
                       price: amount,
                       returnKey: "tea",
+                      returnableQuantity: 1,
                     },
                   ],
                 },
@@ -263,9 +266,14 @@ for (const [countryCode, currency, active, shown, provider] of [
           .click();
         await expect(page.getByText(/Verified by Razorpay/)).toBeVisible();
         await expect(page.getByText(/not verified by the bank/)).toHaveCount(0);
+        await expect(
+          page.getByText("Return · R0", { exact: true }),
+        ).toBeVisible();
         await page.getByTestId("return-open").click();
-        await page.getByTestId("return-qty-0").fill("1");
+        await page.getByTestId("return-qty-0").fill("2");
         await page.getByTestId("return-reason").fill("Wrong size");
+        await expect(page.getByTestId("return-preview")).toBeDisabled();
+        await page.getByTestId("return-qty-0").fill("1");
         await page.getByTestId("return-preview").click();
         await page.getByTestId("return-confirm").click();
         await expect(page.getByText(/UPI refund pending/)).toBeVisible();
@@ -275,6 +283,19 @@ for (const [countryCode, currency, active, shown, provider] of [
           page.getByText(/Refund processed.*rfnd_QA1.*in cash/),
         ).toBeVisible();
         await page.screenshot({ path: "test-results/upi-refund-done.png" });
+        await page
+          .getByRole("button", { name: "Back", exact: true })
+          .last()
+          .click();
+        await expect(
+          page.getByRole("button", {
+            name: "Find an older receipt",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "M-VERIFY-01", exact: true }),
+        ).toHaveCount(0);
       }
       await page.screenshot({
         path:

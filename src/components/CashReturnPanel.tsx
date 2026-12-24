@@ -9,6 +9,7 @@ interface Props {
   snapshotVersion: string;
   search?: (q: string) => Promise<Item[]>;
   receipt: ServerReceipt;
+  invalidateResults: () => void;
   base: string;
   t: (key: string) => string;
   run: (fn: () => Promise<void>) => Promise<void>;
@@ -30,6 +31,7 @@ interface Props {
 }
 export function CashReturnPanel({
   receipt,
+  invalidateResults,
   search,
   snapshotVersion,
   base,
@@ -77,9 +79,16 @@ export function CashReturnPanel({
     saved: t(digital ? "refundSaved" : "cashSaved"),
     retry: t(digital ? "refundCheck" : "refundRetry"),
   };
-  const lines = receipt.lines.filter(
-    (l) => l.returnKey && Number.isInteger(l.quantity),
-  );
+  // Preserve original receipt quantities for display. Only the scoped till
+  // balance can tell us what is still eligible after a previous return.
+  const prior = receipt.returnIds.length > 0;
+  const lines = receipt.lines.flatMap((line) => {
+    if (!line.returnKey || !Number.isSafeInteger(line.quantity)) return [];
+    const quantity = line.returnableQuantity ?? (prior ? 0 : line.quantity);
+    return quantity > 0 && quantity <= line.quantity
+      ? [{ ...line, quantity }]
+      : [];
+  });
   function accept(
     outcome: Awaited<ReturnType<PosnicApi["returnConfirm"]>>,
     review: {
@@ -90,6 +99,9 @@ export function CashReturnPanel({
       cash?: number;
     },
   ) {
+    // A confirm may have posted even when the provider is still settling.
+    // Keep the outcome visible but never reopen the stale search result.
+    invalidateResults();
     if (review.replacement || outcome.replacement) {
       if (
         !review.replacement ||
@@ -196,8 +208,22 @@ export function CashReturnPanel({
       <>{help(labels.saved + " · " + money(quote!.amount) + " · " + done)}</>
     );
   const linked = receipt.returnIds.length
-    ? help(receipt.returnIds.join(" · "))
+    ? help(
+        receipt.returnIds
+          .map((id) => t("returnAmount") + " · " + id)
+          .join("\n"),
+      )
     : null;
+  if (
+    prior &&
+    receipt.lines.some((l) => l.returnKey && l.returnableQuantity === undefined)
+  )
+    return (
+      <>
+        {linked}
+        {help(t("serverUpgrade"))}
+      </>
+    );
   if (
     !lines.length ||
     new Set(lines.map((l) => l.returnKey)).size !== lines.length
@@ -298,6 +324,7 @@ export function CashReturnPanel({
                 );
                 accept(outcome, quote);
               } catch (error) {
+                invalidateResults();
                 setUncertain(
                   !(
                     error instanceof ApiError &&

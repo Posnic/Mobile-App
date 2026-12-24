@@ -4167,6 +4167,11 @@ function Till() {
                       serverReceipt.returnJournal,
                     ])}
                     receipt={serverReceipt}
+                    invalidateResults={() => {
+                      setServerReceipts([]);
+                      setServerCursor(null);
+                      setServerSearched(false);
+                    }}
                     snapshotVersion={shop.snapshotVersion}
                     search={
                       serverReceipt.canExchange &&

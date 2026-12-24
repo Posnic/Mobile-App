@@ -774,6 +774,7 @@ const receiptPage = z.object({
               amount: minor.optional(),
               originalPrice: minor.optional(),
               returnKey: z.string().optional(),
+              returnableQuantity: z.number().int().nonnegative().optional(),
             }),
           )
           .max(500),
