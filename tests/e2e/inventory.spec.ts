@@ -624,6 +624,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
       unsafeRequests.push(request.method());
   });
   let writes = 0;
+  const lookups: string[] = [];
   await page.route("http://192.168.50.4:5555/api/**", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -719,6 +720,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           });
           return;
         }
+        if (q) lookups.push(q);
         if (q) expect(q).toBe("00123");
         json = {
           scope,
@@ -756,6 +758,64 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await login(page);
   await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
   const scan = page.getByLabel("Barcode", { exact: true });
+  // Exercise the controls with a blank stream, without opening a real camera.
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d")!;
+      const stream = canvas.captureStream(15);
+      const paint = () => {
+        if (!stream.active) return;
+        ctx.fillStyle = document.body.dataset.showBarcode ? "white" : "#d6e1ea";
+        ctx.fillRect(0, 0, 640, 360);
+        if (document.body.dataset.showBarcode) {
+          // Code 128 for 00123. Alternate bar and space widths, including stop.
+          let x = 80;
+          ctx.fillStyle = "black";
+          [..."2112322122221122321141312211321113412331112"].forEach((w, i) => {
+            const width = Number(w) * 6;
+            if (i % 2 === 0) ctx.fillRect(x, 60, width, 240);
+            x += width;
+          });
+        }
+        requestAnimationFrame(paint);
+      };
+      paint();
+      return stream;
+    };
+  });
+  const external: string[] = [];
+  // Only the shop API is fulfilled locally. No camera decoder is mocked.
+  page.on("request", (req) => {
+    if (
+      /^https?:/.test(req.url()) &&
+      !/^(localhost|127\.0\.0\.1|192\.168\.50\.4)$/.test(
+        new URL(req.url()).hostname,
+      )
+    )
+      external.push(new URL(req.url()).hostname);
+  });
+  const open = page.getByRole("button", { name: "Scan item barcode" });
+  await page.context().setOffline(true);
+  await open.click();
+  const close = page.getByRole("button", { name: "Close", exact: true });
+  await expect(close).toBeVisible();
+  await page.waitForFunction(
+    () => (document.querySelector("video")?.currentTime ?? 0) > 0,
+  );
+  await expect(page.locator("video")).toBeInViewport({ ratio: 0.8 });
+  await expect(page.locator("video")).toHaveCSS("height", "220px");
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({
+      path: process.env.QS_EVIDENCE + "/quick-stock-camera.png",
+    });
+  await close.click();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(open).toBeVisible();
+  await expect(scan).toBeFocused();
+  await page.context().setOffline(false);
   for (const invalid of [
     "upi://pay?pa=reject-qa@invalid",
     "  https://reject-qa.invalid",
@@ -768,10 +828,22 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
     await expect(scan).toBeFocused();
     expect(unsafeRequests).toEqual([]);
   }
-  await scan.fill("00123");
-  await scan.press("Enter");
+  await page.context().setOffline(true);
+  await open.click();
+  await page.waitForFunction(
+    () => (document.querySelector("video")?.currentTime ?? 0) > 1,
+  );
+  expect(lookups).toEqual([]);
+  await page.evaluate(() => {
+    document.body.dataset.showBarcode = "1";
+  });
   const qty = page.getByPlaceholder("Quantity", { exact: true });
-  await expect(qty).toBeFocused();
+  await expect(qty).toBeFocused({ timeout: 15000 });
+  await expect(page.locator("video")).toHaveCount(0);
+  expect(lookups).toEqual(["00123"]);
+  expect(external).toEqual([]);
+  await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+  await page.context().setOffline(false);
   await qty.fill("2");
   await expect(
     page.getByRole("button", { name: "+", exact: true }),
@@ -786,6 +858,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await qty.press("Enter");
   await expect(scan).toBeFocused();
   expect(writes).toBe(1);
+  expect(lookups).toEqual(["00123"]);
   await scan.fill("00090");
   await scan.press("Enter");
   await page.getByPlaceholder("Item name", { exact: true }).fill("Rice");
@@ -1048,6 +1121,7 @@ for (const entry of ["Count stock", "Find stock"])
       };
       let current = {
         ...product,
+        unit: entry === "Find stock" ? "" : product.unit,
         quantity: 0,
         editIdentifiers: true,
         editCategory: true,
@@ -1156,7 +1230,12 @@ for (const entry of ["Count stock", "Find stock"])
       await page.setViewportSize({ width: 390, height: 750 });
       await btn(entry).click();
       await page.getByRole("button").filter({ hasText: product.name }).click();
-      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      await expect(
+        page.getByText(
+          entry === "Find stock" ? "On hand: 0" : "On hand: 0 piece",
+          { exact: true },
+        ),
+      ).toBeVisible();
       for (const label of [
         "Edit item name",
         "Edit item code",
@@ -1218,7 +1297,12 @@ for (const entry of ["Count stock", "Find stock"])
       await btn("Depot 12").click();
       await btn("Save").click();
       await expect(page.getByText(/Item details saved/)).toBeVisible();
-      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      await expect(
+        page.getByText(
+          entry === "Find stock" ? "On hand: 0" : "On hand: 0 piece",
+          { exact: true },
+        ),
+      ).toBeVisible();
       if (count) {
         await expect(field("Quantity")).toHaveValue("4");
         await expect(field("Quantity")).toBeFocused();
@@ -1238,7 +1322,12 @@ for (const entry of ["Count stock", "Find stock"])
       await searchCategory.press("Enter");
       await btn("Save").click();
       await expect(page.getByText(/Pantry 12/)).toBeVisible();
-      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      await expect(
+        page.getByText(
+          entry === "Find stock" ? "On hand: 0" : "On hand: 0 piece",
+          { exact: true },
+        ),
+      ).toBeVisible();
       if (count) {
         await expect(field("Quantity")).toHaveValue("4");
         await expect(field("Quantity")).toBeFocused();
@@ -1250,6 +1339,10 @@ for (const entry of ["Count stock", "Find stock"])
       });
       if (!count) {
         await btn("Increase quantity").click();
+        await expect(
+          page.getByText("Counted quantity", { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText("()", { exact: true })).toHaveCount(0);
         await expect(field("Quantity")).toHaveValue("1");
         await btn("Decrease quantity").click();
         await expect(field("Quantity")).toHaveValue("0");

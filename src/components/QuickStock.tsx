@@ -284,6 +284,7 @@ export function QuickStock({
               autoFocus
               style={style}
               ref={scanner}
+              onFocus={() => setCamera(false)}
               accessibilityLabel="Barcode"
               autoCorrect={false}
               autoCapitalize="none"
@@ -299,17 +300,34 @@ export function QuickStock({
               onSubmitEditing={(e) => lookup(e.nativeEvent.text)}
             />
             {button("Search", () => lookup(scan))}
-            {button(t("scan"), () =>
+            {button(camera ? t("close") : t("scan"), () =>
               run(async () => {
-                if (!camera) Keyboard.dismiss();
+                if (camera) {
+                  setCamera(false);
+                  requestAnimationFrame(() => scanner.current?.focus());
+                  return;
+                }
+                Keyboard.dismiss();
                 if (permission?.granted || (await ask()).granted)
-                  setCamera(!camera);
+                  setCamera(true);
                 else setMessage(t("cameraPermission"));
               }),
             )}
             {camera && (
               <CameraView
-                style={{ height: 220 }}
+                style={{ minHeight: 220, maxHeight: 220 }}
+                barcodeScannerSettings={{
+                  barcodeTypes: [
+                    "ean13",
+                    "ean8",
+                    "code128",
+                    "code39",
+                    "qr",
+                    "upc_a",
+                    "upc_e",
+                    "itf14",
+                  ],
+                }}
                 onMountError={() => {
                   setCamera(false);
                   setMessage(t("cameraPermission"));

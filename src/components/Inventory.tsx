@@ -1161,7 +1161,7 @@ export function Inventory({
             )}
           {scanning && (
             <CameraView
-              style={{ height: 240 }}
+              style={{ minHeight: 240, maxHeight: 240 }}
               barcodeScannerSettings={{
                 barcodeTypes: [
                   "ean13",
@@ -1581,8 +1581,10 @@ export function Inventory({
                     adjusting || draft?.mode === "count"
                       ? "inventoryCounted"
                       : "quantity",
-                  )}{" "}
-                  <Text style={s.muted}>({selected.unit})</Text>
+                  )}
+                  {!!selected.unit.trim() && (
+                    <Text style={s.muted}> ({selected.unit.trim()})</Text>
+                  )}
                 </Text>
                 <View
                   ref={quantityCard}

@@ -6063,6 +6063,11 @@ function makeStyles(p: {
       alignSelf: "center",
       marginTop: 16,
     },
-    camera: { height: 340, borderRadius: 18, overflow: "hidden" },
+    camera: {
+      minHeight: 340,
+      maxHeight: 340,
+      borderRadius: 18,
+      overflow: "hidden",
+    },
   });
 }
