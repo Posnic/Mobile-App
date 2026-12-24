@@ -66,7 +66,11 @@ export function CashReturnPanel({
   const [uncertain, setUncertain] = useState(false);
   const [pending, setPending] = useState(receipt.pendingRefund);
   const digital = receipt.method !== "cash";
-  if (!receipt.returnJournal || !receipt.returnIds) return null;
+  if (!receipt.returnJournal || !receipt.returnIds)
+    return !receipt.pendingRefund &&
+      (receipt.method === "cash" || receipt.verifiedUpi)
+      ? help(t("refundAtTill"))
+      : null;
   const labels = {
     start: t(digital ? "returnOriginal" : "cashReturnStart"),
     reason: t("refundReason"),

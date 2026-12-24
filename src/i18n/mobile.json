@@ -530,7 +530,8 @@
     "itemEditCode": "பொருளின் குறியீட்டைத் திருத்து",
     "itemEditBarcode": "பார்கோடைத் திருத்து",
     "itemCodeTaken": "ஏற்கனவே பயன்பாட்டில் உள்ளது. வேறு மதிப்பை உள்ளிடவும்.",
-    "itemCodeUpgrade": "பொருளின் குறியீடுகள் மற்றும் பார்கோடுகளைத் திருத்த கடை சர்வரைப் புதுப்பிக்கவும்."
+    "itemCodeUpgrade": "பொருளின் குறியீடுகள் மற்றும் பார்கோடுகளைத் திருத்த கடை சர்வரைப் புதுப்பிக்கவும்.",
+    "refundAtTill": "இந்த ரசீதுக்கான பணத்தை இந்தத் தொலைபேசியில் திருப்பித் தர முடியாது. பில்லிங் கவுண்டரில் சரிபார்க்க மேலாளரிடம் கேளுங்கள்."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1061,7 +1062,8 @@
     "itemEditCode": "आइटम कोड बदलें",
     "itemEditBarcode": "बारकोड बदलें",
     "itemCodeTaken": "यह पहले से उपयोग में है। कोई दूसरा मान दर्ज करें।",
-    "itemCodeUpgrade": "आइटम कोड और बारकोड बदलने के लिए शॉप सर्वर अपडेट करें।"
+    "itemCodeUpgrade": "आइटम कोड और बारकोड बदलने के लिए शॉप सर्वर अपडेट करें।",
+    "refundAtTill": "इस फ़ोन से इस रसीद का रिफ़ंड नहीं हो सकता। मैनेजर से काउंटर पर जाँच करने को कहें।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1592,7 +1594,8 @@
     "itemEditCode": "ഇനത്തിന്റെ കോഡ് തിരുത്തുക",
     "itemEditBarcode": "ബാർകോഡ് തിരുത്തുക",
     "itemCodeTaken": "ഇത് ഇതിനകം ഉപയോഗത്തിലാണ്. മറ്റൊരു മൂല്യം നൽകുക.",
-    "itemCodeUpgrade": "ഇനത്തിന്റെ കോഡുകളും ബാർകോഡുകളും തിരുത്താൻ ഷോപ്പ് സെർവർ അപ്ഡേറ്റ് ചെയ്യുക."
+    "itemCodeUpgrade": "ഇനത്തിന്റെ കോഡുകളും ബാർകോഡുകളും തിരുത്താൻ ഷോപ്പ് സെർവർ അപ്ഡേറ്റ് ചെയ്യുക.",
+    "refundAtTill": "ഈ ഫോണിൽ ഈ രസീതിന്റെ തുക തിരികെ നൽകാനാവില്ല. കൗണ്ടറിൽ പരിശോധിക്കാൻ മാനേജരോട് ആവശ്യപ്പെടുക."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2123,7 +2126,8 @@
     "itemEditCode": "ವಸ್ತುವಿನ ಕೋಡ್ ತಿದ್ದುಪಡಿ ಮಾಡಿ",
     "itemEditBarcode": "ಬಾರ್‌ಕೋಡ್ ತಿದ್ದುಪಡಿ ಮಾಡಿ",
     "itemCodeTaken": "ಈಗಾಗಲೇ ಬಳಕೆಯಲ್ಲಿದೆ. ಬೇರೆ ಮೌಲ್ಯವನ್ನು ನಮೂದಿಸಿ.",
-    "itemCodeUpgrade": "ವಸ್ತುವಿನ ಕೋಡ್‌ಗಳು ಮತ್ತು ಬಾರ್‌ಕೋಡ್‌ಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಲು ಶಾಪ್ ಸರ್ವರ್ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ."
+    "itemCodeUpgrade": "ವಸ್ತುವಿನ ಕೋಡ್‌ಗಳು ಮತ್ತು ಬಾರ್‌ಕೋಡ್‌ಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಲು ಶಾಪ್ ಸರ್ವರ್ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.",
+    "refundAtTill": "ಈ ಫೋನ್‌ನಲ್ಲಿ ಈ ರಸೀದಿಗೆ ಹಣ ಹಿಂದಿರುಗಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಕೌಂಟರ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಲು ವ್ಯವಸ್ಥಾಪಕರನ್ನು ಕೇಳಿ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2654,7 +2658,8 @@
     "itemEditCode": "వస్తువు కోడ్‌ను సవరించండి",
     "itemEditBarcode": "బార్‌కోడ్‌ను సవరించండి",
     "itemCodeTaken": "ఇది ఇప్పటికే వాడుకలో ఉంది. వేరే విలువను నమోదు చేయండి.",
-    "itemCodeUpgrade": "వస్తువు కోడ్‌లు మరియు బార్‌కోడ్‌లను సవరించడానికి షాప్ సర్వర్‌ను అప్‌డేట్ చేయండి."
+    "itemCodeUpgrade": "వస్తువు కోడ్‌లు మరియు బార్‌కోడ్‌లను సవరించడానికి షాప్ సర్వర్‌ను అప్‌డేట్ చేయండి.",
+    "refundAtTill": "ఈ ఫోన్‌లో ఈ రసీదుకు డబ్బు తిరిగి ఇవ్వలేరు. కౌంటర్‌లో తనిఖీ చేయమని మేనేజర్‌ను అడగండి."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3185,7 +3190,8 @@
     "itemEditCode": "අයිතම කේතය සංස්කරණය කරන්න",
     "itemEditBarcode": "බාර්කෝඩය සංස්කරණය කරන්න",
     "itemCodeTaken": "දැනටමත් භාවිතයේ පවතී. වෙනත් අගයක් ඇතුළත් කරන්න.",
-    "itemCodeUpgrade": "අයිතම කේත සහ බාර්කෝඩ් සංස්කරණය කිරීමට වෙළඳසැල් සේවාදායකය යාවත්කාලීන කරන්න."
+    "itemCodeUpgrade": "අයිතම කේත සහ බාර්කෝඩ් සංස්කරණය කිරීමට වෙළඳසැල් සේවාදායකය යාවත්කාලීන කරන්න.",
+    "refundAtTill": "මෙම දුරකථනයෙන් මෙම රිසිට්පත සඳහා මුදල් ආපසු ගෙවිය නොහැක. කවුන්ටරයේදී පරීක්ෂා කරන ලෙස කළමනාකරුගෙන් ඉල්ලන්න."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3716,7 +3722,8 @@
     "itemEditCode": "सामानको कोड सम्पादन गर्नुहोस्",
     "itemEditBarcode": "बारकोड सम्पादन गर्नुहोस्",
     "itemCodeTaken": "पहिले नै प्रयोगमा छ। अर्को मान प्रविष्ट गर्नुहोस्।",
-    "itemCodeUpgrade": "सामानको कोड र बारकोड सम्पादन गर्न पसल सर्भर अपडेट गर्नुहोस्।"
+    "itemCodeUpgrade": "सामानको कोड र बारकोड सम्पादन गर्न पसल सर्भर अपडेट गर्नुहोस्।",
+    "refundAtTill": "यो फोनबाट यस रसिदको रकम फिर्ता गर्न सकिँदैन। काउन्टरमा जाँच गर्न प्रबन्धकलाई भन्नुहोस्।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4248,7 +4255,8 @@
     "itemEditCode": "تعديل رمز الصنف",
     "itemEditBarcode": "تعديل الباركود",
     "itemCodeTaken": "قيد الاستخدام بالفعل. أدخل قيمة مختلفة.",
-    "itemCodeUpgrade": "قم بتحديث خادم المتجر لتعديل رموز الأصناف والباركود."
+    "itemCodeUpgrade": "قم بتحديث خادم المتجر لتعديل رموز الأصناف والباركود.",
+    "refundAtTill": "لا يمكن ردّ مبلغ هذا الإيصال من هذا الهاتف. اطلب من المدير مراجعته عند نقطة البيع."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4779,7 +4787,8 @@
     "itemEditCode": "Modifier le code de l'article",
     "itemEditBarcode": "Modifier le code-barres",
     "itemCodeTaken": "Déjà utilisé. Saisissez une autre valeur.",
-    "itemCodeUpgrade": "Mettez à jour le serveur du magasin pour modifier les codes d'articles et les codes-barres."
+    "itemCodeUpgrade": "Mettez à jour le serveur du magasin pour modifier les codes d'articles et les codes-barres.",
+    "refundAtTill": "Ce téléphone ne permet pas de rembourser ce ticket. Demandez à un responsable de le vérifier en caisse."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5310,7 +5319,8 @@
     "itemEditCode": "Editar código del artículo",
     "itemEditBarcode": "Editar código de barras",
     "itemCodeTaken": "Ya está en uso. Ingrese un valor diferente.",
-    "itemCodeUpgrade": "Actualice el servidor de la tienda para editar códigos de artículos y códigos de barras."
+    "itemCodeUpgrade": "Actualice el servidor de la tienda para editar códigos de artículos y códigos de barras.",
+    "refundAtTill": "No se puede reembolsar este recibo desde este teléfono. Pide al encargado que lo revise en caja."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5841,7 +5851,8 @@
     "itemEditCode": "Editar código do item",
     "itemEditBarcode": "Editar código de barras",
     "itemCodeTaken": "Já está em uso. Insira um valor diferente.",
-    "itemCodeUpgrade": "Atualize o servidor da loja para editar códigos de itens e códigos de barras."
+    "itemCodeUpgrade": "Atualize o servidor da loja para editar códigos de itens e códigos de barras.",
+    "refundAtTill": "Não é possível reembolsar este recibo neste telefone. Peça ao gerente para o verificar na caixa."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6372,7 +6383,8 @@
     "itemEditCode": "Edit kode barang",
     "itemEditBarcode": "Edit barcode",
     "itemCodeTaken": "Sudah digunakan. Masukkan nilai lain.",
-    "itemCodeUpgrade": "Perbarui server toko untuk mengedit kode barang dan barcode."
+    "itemCodeUpgrade": "Perbarui server toko untuk mengedit kode barang dan barcode.",
+    "refundAtTill": "Pengembalian dana untuk struk ini tidak tersedia di ponsel ini. Minta manajer memeriksanya di kasir."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6903,7 +6915,8 @@
     "itemEditCode": "แก้ไขรหัสสินค้า",
     "itemEditBarcode": "แก้ไขบาร์โค้ด",
     "itemCodeTaken": "ถูกใช้งานแล้ว โปรดกรอกค่าอื่น",
-    "itemCodeUpgrade": "อัปเดตเซิร์ฟเวอร์ร้านค้าเพื่อแก้ไขรหัสสินค้าและบาร์โค้ด"
+    "itemCodeUpgrade": "อัปเดตเซิร์ฟเวอร์ร้านค้าเพื่อแก้ไขรหัสสินค้าและบาร์โค้ด",
+    "refundAtTill": "ไม่สามารถคืนเงินตามใบเสร็จนี้บนโทรศัพท์เครื่องนี้ได้ โปรดให้ผู้จัดการตรวจสอบที่จุดขาย"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7434,7 +7447,8 @@
     "itemEditCode": "Artikelcode bearbeiten",
     "itemEditBarcode": "Barcode bearbeiten",
     "itemCodeTaken": "Bereits vergeben. Geben Sie einen anderen Wert ein.",
-    "itemCodeUpgrade": "Aktualisieren Sie den Shop-Server, um Artikelcodes und Barcodes zu bearbeiten."
+    "itemCodeUpgrade": "Aktualisieren Sie den Shop-Server, um Artikelcodes und Barcodes zu bearbeiten.",
+    "refundAtTill": "Dieser Beleg kann auf diesem Telefon nicht erstattet werden. Bitte die Filialleitung um Prüfung an der Kasse."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -7965,7 +7979,8 @@
     "itemEditCode": "Hariri msimbo wa bidhaa",
     "itemEditBarcode": "Hariri msimbopau",
     "itemCodeTaken": "Inatumika tayari. Weka thamani tofauti.",
-    "itemCodeUpgrade": "Sasisha seva ya duka ili kuhariri misimbo ya bidhaa na misimbopau."
+    "itemCodeUpgrade": "Sasisha seva ya duka ili kuhariri misimbo ya bidhaa na misimbopau.",
+    "refundAtTill": "Huwezi kurejesha pesa za risiti hii kwa simu hii. Mwombe meneja aikague kwenye kaunta."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8496,7 +8511,8 @@
     "itemEditCode": "Artikelcode bewerken",
     "itemEditBarcode": "Streepjescode bewerken",
     "itemCodeTaken": "Al in gebruik. Voer een andere waarde in.",
-    "itemCodeUpgrade": "Werk de winkelserver bij om artikelcodes en streepjescodes te bewerken."
+    "itemCodeUpgrade": "Werk de winkelserver bij om artikelcodes en streepjescodes te bewerken.",
+    "refundAtTill": "Terugbetalen voor deze bon kan niet op deze telefoon. Vraag de manager om de bon bij de kassa te controleren."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9027,6 +9043,7 @@
     "itemEditCode": "Modifica codice articolo",
     "itemEditBarcode": "Modifica codice a barre",
     "itemCodeTaken": "Già in uso. Inserisci un valore diverso.",
-    "itemCodeUpgrade": "Aggiorna il server del negozio per modificare codici articolo e codici a barre."
+    "itemCodeUpgrade": "Aggiorna il server del negozio per modificare codici articolo e codici a barre.",
+    "refundAtTill": "Non puoi rimborsare questo scontrino da questo telefono. Chiedi al responsabile di verificarlo in cassa."
   }
 }

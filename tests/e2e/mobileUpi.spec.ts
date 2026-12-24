@@ -28,7 +28,8 @@ for (const [countryCode, currency, active, shown, provider] of [
       let refunds = 0;
       let identity = "",
         localReceipt = "",
-        wrongSale = true;
+        wrongSale = true,
+        tillOnly = false;
       const gatewayId = "a".repeat(64);
       const shop = {
         ...(provider ? { razorpay: { id: gatewayId, test: true } } : {}),
@@ -76,7 +77,7 @@ for (const [countryCode, currency, active, shown, provider] of [
                   id: wrongSale ? "another-device" : identity,
                   receipt: url.includes("M-VERIFY-01") ? receipt : localReceipt,
                   verifiedUpi: "pay_Sandbox1",
-                  returnJournal: journal,
+                  returnJournal: tillOnly ? undefined : journal,
                   returnIds: url.includes("M-VERIFY-01") ? ["R0"] : [],
                   createdAt: new Date().toISOString(),
                   total: url.includes("M-VERIFY-01") ? amount * 2 : amount,
@@ -252,6 +253,17 @@ for (const [countryCode, currency, active, shown, provider] of [
         await expect(page.getByText(/No matching receipt/)).toBeVisible();
         await expect(page.getByTestId("return-open")).toHaveCount(0);
         wrongSale = false;
+        tillOnly = true;
+        await page.getByTestId("receipt-returns").click();
+        await expect(
+          page.getByText(/Ask a manager to review it at the till/),
+        ).toBeVisible();
+        await expect(page.getByTestId("return-open")).toHaveCount(0);
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/refund-at-till.png",
+          });
+        tillOnly = false;
         await page.getByTestId("receipt-returns").click();
         await expect(page.getByTestId("return-open")).toBeVisible();
         await page.screenshot({ path: "test-results/receipt-direct.png" });

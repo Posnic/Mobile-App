@@ -3634,7 +3634,7 @@ function Till() {
                         );
                         if (!match) throw new Error("receiptNotFound");
                         if (!match.returnJournal && !match.pendingRefund)
-                          throw new Error("unavailable");
+                          throw new Error("refundAtTill");
                         setServerQuery(lastSale.receipt);
                         setSearchedQuery(lastSale.receipt);
                         setServerReceipts([match]);
