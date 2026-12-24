@@ -2975,21 +2975,27 @@ export function AssistChat({
   };
   // Recheck visible reports before rendering the follow-up. Replace the
   // entire reply so report controls and feedback disappear with the figures.
-  const refreshOpenReports = async (deniedHealthBranch?: string) => {
+  const refreshOpenReports = async (denied?: {
+    kind: "health" | "catalog";
+    branch: string;
+  }) => {
+    // Catalog exports are checked by the catalog endpoint. The history
+    // report_access list only covers reports with exchange grants.
+    const targets =
+      denied?.kind === "catalog" ? catalogReviews : checkedReports;
     const live = new Set(
-      entries.filter((row) => checkedReports.has(row.reply.intent ?? "")),
+      entries.filter((row) => targets.has(row.reply.intent ?? "")),
     );
     const restored = new Set(
       saved.filter(
         (row) =>
-          row.role === "assistant" &&
-          checkedReports.has(row.payload.intent ?? ""),
+          row.role === "assistant" && targets.has(row.payload.intent ?? ""),
       ),
     );
     if (!live.size && !restored.size) return;
     let allowed = new Set<string>();
     let answer = t("permissionDenied");
-    if (!deniedHealthBranch) {
+    if (!denied) {
       try {
         if (conversation) allowed = await api.reportAccess(conversation);
       } catch (error) {
@@ -2997,12 +3003,14 @@ export function AssistChat({
           error instanceof ApiError ? t(error.message) : t("networkError");
       }
     }
-    // A health export denial applies to this outlet. Do not wait for
+    // An export denial applies to this outlet. Do not wait for
     // another request or hide unrelated reports in the same conversation.
     const restricted = (reply: AssistTurn | SavedMessage["payload"]) =>
-      deniedHealthBranch
-        ? reply.intent === "business_health" &&
-          reply.scope?.branch_id === deniedHealthBranch
+      denied
+        ? denied.kind === "catalog"
+          ? reply.catalog_branch === denied.branch
+          : reply.intent === "business_health" &&
+            reply.scope?.branch_id === denied.branch
         : !allowed.has(reply.exchange_id ?? "");
     if (!mounted.current) return;
     if (live.size)
@@ -3373,7 +3381,18 @@ export function AssistChat({
         reply.presentation?.rows.length &&
         (reply.intent !== "incomplete_catalog" ||
           typeof reply.checks_purchase_cost === "boolean")
-        ? () => api.catalogCsv(reply, branchId)
+        ? async () => {
+            try {
+              return await api.catalogCsv(reply, branchId);
+            } catch (error) {
+              if (
+                error instanceof ApiError &&
+                (error.status === 403 || error.status === 401)
+              )
+                await refreshOpenReports({ kind: "catalog", branch: branchId });
+              throw error;
+            }
+          }
         : null;
     if (
       reply.presentation?.layout === "stockPlanning" &&
@@ -3426,7 +3445,7 @@ export function AssistChat({
           return await api.healthCsv(reply, branchId);
         } catch (error) {
           if (error instanceof ApiError && error.status === 403)
-            await refreshOpenReports(branchId);
+            await refreshOpenReports({ kind: "health", branch: branchId });
           throw error;
         }
       };
