@@ -10,7 +10,7 @@
       "bundleIdentifier": "com.posnic.mobile",
       "appleTeamId": "VMG89YGXKR",
       "version": "0.3.0",
-      "buildNumber": "104955",
+      "buildNumber": "104956",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Connect to your shop's Posnic till and printers.",
@@ -27,7 +27,7 @@
         "ACCESS_WIFI_STATE",
         "RECORD_AUDIO"
       ],
-      "versionCode": 62,
+      "versionCode": 63,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2969AD"

@@ -808,6 +808,32 @@ function Till() {
     },
     [worker, repo, locked, confirmSignOut, choosingConnection],
   );
+  // The active sync may have read the outbox before checkout committed.
+  // Coalesce sales saved during that sync and drain once the lock clears.
+  const [saleSyncPending, setSaleSyncPending] = useState(false);
+  useEffect(() => {
+    if (
+      !saleSyncPending ||
+      syncing ||
+      locked ||
+      confirmSignOut ||
+      choosingConnection ||
+      !worker ||
+      syncLock.current
+    )
+      return;
+    setSaleSyncPending(false);
+    void syncNow(true);
+  }, [
+    saleSyncPending,
+    syncing,
+    locked,
+    confirmSignOut,
+    choosingConnection,
+    worker,
+    syncNow,
+  ]);
+
   // Inventory writes bypass the sale catalogue. Coalesce a scanning batch
   // and wait for any older snapshot to finish before fetching the new one.
   const [inventoryChanged, setInventoryChanged] = useState(false);
@@ -1359,7 +1385,8 @@ function Till() {
         setDirectJobs(await repo.directPrintJobs());
       }
     }
-    void syncNow(true);
+    if (syncLock.current) setSaleSyncPending(true);
+    else void syncNow(true);
   }
   const icon = (glyph: IconName, size = 20) => (
     <Feather name={glyph} size={size} color={palette.ink} />

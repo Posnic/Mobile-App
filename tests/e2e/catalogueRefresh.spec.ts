@@ -80,3 +80,54 @@ test("background catalogue updates keep product cards, images and scroll stable 
   await reloadCatalogue();
   await expect(card).toHaveCount(0);
 });
+test("checkout during catalogue refresh uploads once without waiting for the next timer", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let hold = false,
+    blocked = false;
+  const uploads: string[] = [];
+  await signInToTestTill(page, async () => {
+    if (hold) {
+      blocked = true;
+      await gate;
+    }
+    return trainingItems;
+  });
+  await page.route("**/mobile/v1/sales", async (route) => {
+    const { sale } = route.request().postDataJSON();
+    uploads.push(sale.id);
+    await route.fulfill({
+      json: {
+        saleId: sale.id,
+        serverId: "sale1",
+        shopId: sale.shopId,
+        branchId: sale.branchId,
+      },
+    });
+  });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await expect(refresh).toBeEnabled();
+  hold = true;
+  try {
+    await refresh.dispatchEvent("click");
+    await expect.poll(() => blocked).toBe(true);
+    await page.getByTestId("item-coffee").click();
+    await page.getByTestId("view-cart").click();
+    await page.getByTestId("take-payment").click();
+    await page.getByRole("button", { name: /^Cash / }).click();
+    await page.getByTestId("cash-received").fill("200");
+    await page.getByTestId("finish-cash").click();
+    await expect(page.getByTestId("receipt-number")).toBeVisible();
+    expect(uploads).toHaveLength(0);
+  } finally {
+    hold = false;
+    release();
+  }
+  await expect.poll(() => uploads.length).toBe(1);
+  await expect(page.getByText("Saved to shop", { exact: true })).toBeVisible();
+  expect(uploads).toHaveLength(1);
+});
