@@ -1114,6 +1114,7 @@ for (const entry of ["Count stock", "Find stock"])
       if (count) {
         await expect(field("Quantity")).toHaveValue("4");
         await expect(field("Quantity")).toBeFocused();
+        await expect(btn("Save")).toBeInViewport({ ratio: 1 });
       }
       await page.screenshot({
         path: info.outputPath("category-saved.png"),

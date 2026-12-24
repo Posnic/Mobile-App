@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
+  Platform,
   ActivityIndicator,
   Image,
   Pressable,
@@ -75,6 +76,7 @@ export function Inventory({
   const searchInput = useRef<TextInput>(null);
   const [focusNext, setFocusNext] = useState(false);
   const quantityInput = useRef<TextInput>(null);
+  const quantityCard = useRef<View>(null);
   const detailInput = useRef<TextInput>(null);
   const [restoreQuantity, setRestoreQuantity] = useState(false);
   function finishEdit() {
@@ -175,6 +177,16 @@ export function Inventory({
     }
     const frame = requestAnimationFrame(() => {
       quantityInput.current?.focus();
+      // On web the success notice can push Save below the scroll area.
+      // Native keyboards are handled by GestureScroll.
+      const card = quantityCard.current;
+      if (
+        Platform.OS === "web" &&
+        card &&
+        "scrollIntoView" in card &&
+        typeof card.scrollIntoView === "function"
+      )
+        card.scrollIntoView({ block: "nearest" });
       setRestoreQuantity(false);
     });
     return () => cancelAnimationFrame(frame);
@@ -1599,7 +1611,10 @@ export function Inventory({
                   )}{" "}
                   <Text style={s.muted}>({selected.unit})</Text>
                 </Text>
-                <View style={[s.card, { gap: 10, padding: 12 }]}>
+                <View
+                  ref={quantityCard}
+                  style={[s.card, { gap: 10, padding: 12 }]}
+                >
                   <View style={[s.row, { flexWrap: "nowrap" }]}>
                     {iconButton(t("inventoryDecrease"), "minus", () =>
                       stepQuantity(-1),
