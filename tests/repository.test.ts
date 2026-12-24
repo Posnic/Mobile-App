@@ -1110,6 +1110,63 @@ test("branch customer selection is scoped and keeps only the masked phone suffix
   assert.equal(stored.customers.length, 0);
 });
 
+for (const method of ["card", "upi", "split"] as const) {
+  test(
+    method +
+      " preserves the complete reference and rejects overflow before checkout",
+    async () => {
+      const { repo } = setup();
+      const account = {
+        id: "qa",
+        name: "QA",
+        vpa: "synthetic@example",
+        active: true,
+        verification: "manual" as const,
+      };
+      const shop = {
+        ...trainingShop,
+        mode: "live" as const,
+        baseUrl: "https://shop.example/api",
+        permissions: {
+          ...trainingShop.permissions,
+          manualUpi: true,
+          splitUpi: true,
+        },
+        countryCode: "IN",
+        paymentMethods: ["cash" as const, "upi" as const, "card" as const],
+        upiAccounts: [account],
+        capabilities: { ...trainingShop.capabilities, saleSync: true },
+      };
+      await repo.pair(shop, trainingItems);
+      await repo.addItem(trainingItems[0]!);
+      const cart = (await repo.load()).cart;
+
+      const base = {
+        status: "staff-confirmed" as const,
+        reference: "0".repeat(100),
+      };
+      const payment =
+        method === "card"
+          ? { ...base, method }
+          : method === "upi"
+            ? { ...base, method, account }
+            : { ...base, method, account, cashAmount: 1000, upiAmount: 2500 };
+      await assert.rejects(
+        repo.checkout(cart.id, { ...payment, reference: base.reference + "1" }),
+      );
+      const current = await repo.load();
+      assert.equal(current.sales.length, 0);
+      assert.deepEqual(current.cart, cart);
+      const paid = await repo.checkout(cart.id, payment);
+      assert.equal(paid.payment.method, method);
+      assert.equal(
+        "reference" in paid.payment && paid.payment.reference,
+        base.reference,
+      );
+    },
+  );
+}
+
 test("staff-confirmed split requires an exact balance and prints both tenders", async () => {
   const { repo } = setup();
   const account = {

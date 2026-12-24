@@ -1,4 +1,4 @@
-import { mobileUpiAccounts } from "../domain/payments";
+import { mobileUpiAccounts, paymentReferenceLimit } from "../domain/payments";
 import {
   catalogueCollector,
   type CatalogueQuery,
@@ -1123,7 +1123,8 @@ export class Repository {
           payment.upiAmount <= 0 ||
           payment.cashAmount + payment.upiAmount !== amount.total ||
           (payment.status === "staff-confirmed" &&
-            (!payment.reference.trim() || payment.reference.length > 100))
+            (!payment.reference.trim() ||
+              payment.reference.length > paymentReferenceLimit))
         )
           throw Error("invalidAmount");
       } else if (
@@ -1146,11 +1147,16 @@ export class Repository {
         if (
           !shop.paymentMethods?.includes("card") ||
           payment.status !== "staff-confirmed" ||
-          (payment.reference && payment.reference.length > 100)
+          (payment.reference &&
+            payment.reference.length > paymentReferenceLimit)
         )
           throw new Error("unavailable");
       } else if (payment.status !== "awaiting-provider") {
-        if (payment.status !== "staff-confirmed") throw Error("upiUnavailable");
+        if (
+          payment.status !== "staff-confirmed" ||
+          payment.reference.length > paymentReferenceLimit
+        )
+          throw Error("upiUnavailable");
         const accountId = payment.account.id;
         const account = mobileUpiAccounts(shop).find(
           (a) => a.id === accountId && a.active,

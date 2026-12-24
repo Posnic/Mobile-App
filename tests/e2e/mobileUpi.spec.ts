@@ -286,6 +286,49 @@ for (const [countryCode, currency, active, shown, provider] of [
           active +
           ".png",
       });
+      if ((shown && !provider) || countryCode === "SG") {
+        const card = countryCode === "SG";
+        await page
+          .getByRole("button", { name: card ? /^Card/ : /UPI/ })
+          .click();
+        const ref = page.getByRole("textbox", { name: /Payment reference/ });
+        const check = page.getByLabel("I checked the merchant account");
+        const submit = page.getByRole("button", {
+          name: "Record staff-confirmed payment",
+        });
+        await ref.fill("000012");
+        await check.click();
+        await expect(submit).toBeEnabled();
+        await ref.fill("000013");
+        await expect(submit).toBeDisabled();
+        await ref.fill("0".repeat(101));
+        await expect(ref).toHaveValue("0".repeat(101));
+        await expect(
+          page.getByText("101 / 100", { exact: true }),
+        ).toBeVisible();
+        await check.click();
+        await expect(submit).toBeDisabled();
+        await page.screenshot({
+          path: test
+            .info()
+            .outputPath(card ? "card-overflow.png" : "upi-overflow.png"),
+          fullPage: true,
+        });
+        await ref.fill("0".repeat(100));
+        await expect(submit).toBeDisabled();
+        await check.click();
+        await expect(submit).toBeEnabled();
+        if (!card) {
+          await page.getByRole("textbox", { name: /Cash received/i }).fill("1");
+          await expect(ref).toHaveValue("");
+          await expect(submit).toBeDisabled();
+          await ref.fill("1".repeat(101));
+          await expect(
+            page.getByText("101 / 100", { exact: true }),
+          ).toBeVisible();
+          await expect(submit).toBeDisabled();
+        }
+      }
     },
   );
 }

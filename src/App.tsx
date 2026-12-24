@@ -60,7 +60,12 @@ import {
   quickCode,
   totals,
 } from "./domain/money";
-import { mobileUpiAccounts, selectedAccount, upiUri } from "./domain/payments";
+import {
+  mobileUpiAccounts,
+  paymentReferenceLimit,
+  selectedAccount,
+  upiUri,
+} from "./domain/payments";
 import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
@@ -1432,6 +1437,27 @@ function Till() {
         style={[styles.input, focusedField === label && styles.inputFocused]}
       />
     </View>
+  );
+  const referenceTooLong = reference.length > paymentReferenceLimit;
+  const referenceField = (required: boolean) => (
+    <>
+      {field(
+        required ? t("reference") : t("reference") + " · " + t("optional"),
+        reference,
+        (value) => {
+          setReference(value);
+          setChecked(false);
+        },
+      )}
+      {referenceTooLong && (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.fieldLabel, { color: palette.danger }]}
+        >
+          {reference.length + " / " + paymentReferenceLimit}
+        </Text>
+      )}
+    </>
   );
   const heading = (text: string) => (
     <Text accessibilityRole="header" style={styles.heading}>
@@ -3191,11 +3217,7 @@ function Till() {
             {heading(t("card"))}
             <Text style={styles.amount}>{money(sum.total)}</Text>
             {help(t("manualPayment"))}
-            {field(
-              t("reference") + " · " + t("optional"),
-              reference,
-              setReference,
-            )}
+            {referenceField(false)}
             <View style={styles.row}>
               <Text style={[styles.body, { flex: 1 }]}>
                 {t("confirmPayment")}
@@ -3210,7 +3232,9 @@ function Till() {
               t("recordPayment"),
               () => void finish("card"),
               true,
-              !checked || !shop.paymentMethods?.includes("card"),
+              !checked ||
+                referenceTooLong ||
+                !shop.paymentMethods?.includes("card"),
             )}
           </>
         );
@@ -3379,16 +3403,7 @@ function Till() {
                   <QRCode value={uri} size={210} />
                 </View>
                 {help(t("manualPayment"))}
-                {field(
-                  splitActive
-                    ? t("reference")
-                    : t("reference") + " · " + t("optional"),
-                  reference,
-                  (v) => {
-                    setReference(v);
-                    setChecked(false);
-                  },
-                )}
+                {referenceField(splitActive)}
                 <View style={styles.row}>
                   <Text style={[styles.body, { flex: 1 }]}>
                     {t("confirmPayment")}
@@ -3405,8 +3420,8 @@ function Till() {
                   true,
                   !checked ||
                     !shop.permissions.manualUpi ||
-                    (splitActive &&
-                      (!reference.trim() || reference.length > 100 || !upiDue)),
+                    referenceTooLong ||
+                    (splitActive && (!reference.trim() || !upiDue)),
                 )}
               </>
             ) : (
