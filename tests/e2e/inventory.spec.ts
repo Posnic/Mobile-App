@@ -759,33 +759,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
   const scan = page.getByLabel("Barcode", { exact: true });
   // Exercise the controls with a blank stream, without opening a real camera.
-  await page.evaluate(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 640;
-      canvas.height = 360;
-      const ctx = canvas.getContext("2d")!;
-      const stream = canvas.captureStream(15);
-      const paint = () => {
-        if (!stream.active) return;
-        ctx.fillStyle = document.body.dataset.showBarcode ? "white" : "#d6e1ea";
-        ctx.fillRect(0, 0, 640, 360);
-        if (document.body.dataset.showBarcode) {
-          // Code 128 for 00123. Alternate bar and space widths, including stop.
-          let x = 80;
-          ctx.fillStyle = "black";
-          [..."2112322122221122321141312211321113412331112"].forEach((w, i) => {
-            const width = Number(w) * 6;
-            if (i % 2 === 0) ctx.fillRect(x, 60, width, 240);
-            x += width;
-          });
-        }
-        requestAnimationFrame(paint);
-      };
-      paint();
-      return stream;
-    };
-  });
+  await installBarcodeStream(page);
   const external: string[] = [];
   // Only the shop API is fulfilled locally. No camera decoder is mocked.
   page.on("request", (req) => {
@@ -1408,3 +1382,128 @@ for (const entry of ["Count stock", "Find stock"])
       expect(writes.every((url) => url.endsWith("/details"))).toBe(true);
     },
   );
+
+async function installBarcodeStream(page: Page) {
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d")!;
+      const stream = canvas.captureStream(15);
+      const paint = () => {
+        if (!stream.active) return;
+        ctx.fillStyle = document.body.dataset.showBarcode ? "white" : "#d6e1ea";
+        ctx.fillRect(0, 0, 640, 360);
+        if (document.body.dataset.showBarcode) {
+          // Code 128 for 00123. Alternate bar and space widths, including stop.
+          let x = 80;
+          ctx.fillStyle = "black";
+          [..."2112322122221122321141312211321113412331112"].forEach((w, i) => {
+            const width = Number(w) * 6;
+            if (i % 2 === 0) ctx.fillRect(x, 60, width, 240);
+            x += width;
+          });
+        }
+        requestAnimationFrame(paint);
+      };
+      paint();
+      return stream;
+    };
+  });
+}
+
+test("offline count scans an exact alternate barcode after 201 partial matches", async ({
+  page,
+}, info) => {
+  test.setTimeout(65000);
+  const partial = Array.from({ length: 201 }, (_, i) => ({
+    ...product,
+    id: (i + 1).toString(16).padStart(24, "0"),
+    name: "Similar " + i,
+    barcode: "00123-" + i,
+  }));
+  const target = {
+    ...product,
+    barcode: "98765",
+    barcodes: ["98765", "00123"],
+    quantity: 0,
+  };
+  const other = {
+    ...product,
+    id: "c".repeat(24),
+    name: "Other supplier beans",
+    supplierId: "other",
+    supplierName: "Other",
+  };
+  const cursor = "b".repeat(24);
+  let disconnected = false;
+  await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+    if (disconnected) return route.abort("internetdisconnected");
+    const url = new URL(route.request().url());
+    let json: unknown = { token: "test-token" };
+    if (url.pathname.includes("runtime-info"))
+      json = {
+        edition: "community",
+        apiSchema: 1,
+        features: { mobilePosV1: true },
+      };
+    else if (url.pathname.includes("bootstrap"))
+      json = { shop, items: [target] };
+    else if (url.pathname.includes("inventory/catalogue")) {
+      const items = url.searchParams.get("kind") === "items";
+      const more = url.searchParams.get("after") === cursor;
+      json = {
+        shopId: shop.id,
+        branchId: shop.branchId,
+        staffId: shop.staffId,
+        asOf: new Date().toISOString(),
+        permissions: { read: true, write: true, approvalActions: [] },
+        rows: items
+          ? more
+            ? [partial[200], other, target]
+            : partial.slice(0, 200)
+          : url.searchParams.get("kind") === "suppliers"
+            ? [
+                {
+                  id: product.supplierId,
+                  name: product.supplierName,
+                  active: true,
+                },
+              ]
+            : [],
+        next: items && !more ? cursor : null,
+      };
+    }
+    await route.fulfill({ json });
+  });
+  await login(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Offline data · Refresh").click();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
+  await button("Count stock").click();
+  await expect(page.getByText("Similar 0", { exact: true })).toBeVisible();
+  await button("Suppliers").click();
+  await page.getByText("Market", { exact: true }).click();
+  await expect(page.getByText("Similar 0", { exact: true })).toBeVisible();
+  await installBarcodeStream(page);
+  disconnected = true;
+  await page.context().setOffline(true);
+  await button("Scan item barcode").click();
+  await page.waitForFunction(
+    () => (document.querySelector("video")?.currentTime ?? 0) > 1,
+  );
+  await expect(page.locator("video")).toHaveCount(1);
+  await page.evaluate(() => {
+    document.body.dataset.showBarcode = "1";
+  });
+  await expect(page.locator("video")).toHaveCount(0, { timeout: 15000 });
+  await expect(page.getByText(/only downloaded records/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("offline-exact.png") });
+  await expect(page.getByText(target.name, { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Similar /)).toHaveCount(0);
+  await expect(page.getByText(other.name, { exact: true })).toHaveCount(0);
+  await expect(button("Load more")).toHaveCount(0);
+  await page.context().setOffline(false);
+});

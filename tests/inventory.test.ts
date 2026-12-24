@@ -181,3 +181,33 @@ test("offline supplier and category filters run before pagination and remain dra
     ["match"],
   );
 });
+
+test("offline exact scans retain alternate codes and respect filters before paging", async () => {
+  const store = new InventoryStore(new Memory(), trainingShop);
+  const code = "00123";
+  const rows = [
+    { ...item, id: "other", supplierId: "other", barcode: code },
+    { ...item, id: "similar", barcode: "001234", sku: code, barcodes: [] },
+    {
+      ...item,
+      id: "alternate",
+      barcode: "987",
+      barcodes: [code],
+      active: false,
+    },
+    { ...item, id: "primary", barcode: code },
+  ];
+  await store.cache("items", "all", rows, new Date().toISOString());
+  const supplier = { kind: "suppliers" as const, id: "s", name: "Supplier" };
+  const page = async (offset: number) =>
+    (await store.cached("items", code, offset, 1, supplier, code)).map(
+      (r) => r.id,
+    );
+  assert.deepEqual(await page(0), ["alternate"]);
+  assert.deepEqual(await page(1), ["primary"]);
+  assert.deepEqual(await page(2), []);
+  assert.deepEqual(
+    (await store.cached("items", code, 0, 5, supplier)).map((r) => r.id),
+    ["similar", "alternate", "primary"],
+  );
+});

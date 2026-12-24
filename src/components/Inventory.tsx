@@ -268,18 +268,11 @@ export function Inventory({
         offset,
         201,
         catalogue === "items" ? selectedFilter || undefined : undefined,
+        exactBarcode,
       );
       if (request !== sequence.current) return;
-      const exact = exactBarcode
-        ? found.filter(
-            (r) =>
-              "tracked" in r &&
-              (r.barcode === exactBarcode ||
-                r.barcodes?.includes(exactBarcode)),
-          )
-        : found;
       setRows((old) =>
-        offset ? [...old, ...exact.slice(0, 200)] : exact.slice(0, 200),
+        offset ? [...old, ...found.slice(0, 200)] : found.slice(0, 200),
       );
       setNext(found.length > 200 ? "offline:" + (offset + 200) : null);
       setOffline(true);
@@ -1184,7 +1177,7 @@ export function Inventory({
                 setQuery(data);
                 setBarcodeFilter(data);
                 void run(async () => {
-                  await load(data, "", "items", null, data);
+                  await load(data, "", "items", filter || null, data);
                   if (!draft) setView("availability");
                 });
               }}
