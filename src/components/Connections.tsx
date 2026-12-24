@@ -1140,7 +1140,7 @@ export function Connections({
             )
           ) : (
             <CameraView
-              style={{ height: 300, borderRadius: 16 }}
+              style={{ minHeight: 300, maxHeight: 300, borderRadius: 16 }}
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
               onBarcodeScanned={({ data }) => {
                 if (scanLock.current) return;

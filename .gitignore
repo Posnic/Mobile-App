@@ -19,3 +19,5 @@ test-results/
 credentials.json
 
 artifacts/
+
+/src/platform/barcode-reader.generated.js

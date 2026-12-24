@@ -460,7 +460,7 @@ export function NewProduct({
         {button(t("back"), "arrow-left", () => setScanner(false))}
         {permission?.granted ? (
           <CameraView
-            style={{ height: 360 }}
+            style={{ minHeight: 360, maxHeight: 360 }}
             barcodeScannerSettings={{
               barcodeTypes: [
                 "ean13",

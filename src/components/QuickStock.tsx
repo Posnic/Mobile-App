@@ -315,7 +315,19 @@ export function QuickStock({
             )}
             {camera && (
               <CameraView
-                style={{ height: 220 }}
+                style={{ minHeight: 220, maxHeight: 220 }}
+                barcodeScannerSettings={{
+                  barcodeTypes: [
+                    "ean13",
+                    "ean8",
+                    "code128",
+                    "code39",
+                    "qr",
+                    "upc_a",
+                    "upc_e",
+                    "itf14",
+                  ],
+                }}
                 onMountError={() => {
                   setCamera(false);
                   setMessage(t("cameraPermission"));

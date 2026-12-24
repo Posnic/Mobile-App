@@ -1161,7 +1161,7 @@ export function Inventory({
             )}
           {scanning && (
             <CameraView
-              style={{ height: 240 }}
+              style={{ minHeight: 240, maxHeight: 240 }}
               barcodeScannerSettings={{
                 barcodeTypes: [
                   "ean13",
