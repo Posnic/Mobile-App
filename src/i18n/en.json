@@ -565,5 +565,6 @@
   "itemEditCode": "Edit item code",
   "itemEditBarcode": "Edit barcode",
   "itemCodeTaken": "Already in use. Enter a different value.",
-  "itemCodeUpgrade": "Update the shop server to edit item codes and barcodes."
+  "itemCodeUpgrade": "Update the shop server to edit item codes and barcodes.",
+  "refundAtTill": "This receipt can’t be refunded on this phone. Ask a manager to review it at the till."
 }
