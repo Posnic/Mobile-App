@@ -298,6 +298,19 @@ for (const [countryCode, currency, active, shown, provider] of [
         await page
           .getByRole("button", { name: "M-VERIFY-01", exact: true })
           .click();
+        await page
+          .getByRole("button", { name: "Back", exact: true })
+          .first()
+          .click();
+        await expect(page.getByRole("textbox")).toHaveValue("M-VERIFY-01", {
+          timeout: 3000,
+        });
+        await page.screenshot({
+          path: test.info().outputPath("receipt-search-back.png"),
+        });
+        await page
+          .getByRole("button", { name: "M-VERIFY-01", exact: true })
+          .click();
         await expect(page.getByText(/Verified by Razorpay/)).toBeVisible();
         await expect(page.getByText(/not verified by the bank/)).toHaveCount(0);
         await expect(
