@@ -3,14 +3,14 @@
     "name": "Posnic POS",
     "slug": "posnic-mobile",
     "scheme": "com.posnic.mobile",
-    "version": "0.3.0-beta.46",
+    "version": "0.3.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.posnic.mobile",
       "appleTeamId": "VMG89YGXKR",
       "version": "0.3.0",
-      "buildNumber": "1",
+      "buildNumber": "104950",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Connect to your shop's Posnic till and printers.",
@@ -27,7 +27,7 @@
         "ACCESS_WIFI_STATE",
         "RECORD_AUDIO"
       ],
-      "versionCode": 56,
+      "versionCode": 57,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2969AD"
