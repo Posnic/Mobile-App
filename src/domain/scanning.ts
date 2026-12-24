@@ -1,15 +1,19 @@
 import type { Item } from "./types";
 
 /** Product data stays opaque: preserve leading zeroes; never navigate scanned URLs. */
+export function isItemScan(input: string, maxLength = 512): boolean {
+  const code = input.trim();
+  return (
+    !!code &&
+    input.length <= maxLength &&
+    !/[\x00-\x1f\x7f]/.test(input) &&
+    !/^(?:upi:|https?:|posnic:|%B|;\d{12,19}=)/i.test(code)
+  );
+}
+
 export function resolveProductScan(items: Item[], input: string): Item {
   const code = input.replace(/[\r\n]+$/, "");
-  if (
-    !code ||
-    code.length > 512 ||
-    /[\x00-\x1f\x7f]/.test(code) ||
-    /^(?:upi:|https?:|posnic:|%B|;\d{12,19}=)/i.test(code)
-  )
-    throw new Error("invalidScan");
+  if (!isItemScan(code)) throw new Error("invalidScan");
   const matches = items.filter(
     (item) =>
       item.active && (item.barcode === code || item.barcodes?.includes(code)),

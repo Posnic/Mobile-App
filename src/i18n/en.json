@@ -412,7 +412,7 @@
   "itemBarcodeOffline": "Reconnect to your shop to check this barcode. You can still enter item details here.",
   "itemReconnect": "Reconnect to shop",
   "productOfflineDraft": "Draft saved on this phone only. Reconnect to your shop, then review and save the item to update stock.",
-  "productAlreadyExists": "This barcode already belongs to a item. Review the existing record in Inventory.",
+  "productAlreadyExists": "This barcode already belongs to an item. Review the existing record in Inventory.",
   "productNewBarcode": "New barcode. Enter and review the item details.",
   "productPhotoReview": "Read from the label. Tap text to use it as the name; review the name, pack size and printed price before saving.",
   "productConfirmed": "Item and opening stock confirmed by the shop server.",
