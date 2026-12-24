@@ -1053,6 +1053,8 @@ for (const entry of ["Count stock", "Find stock"])
         page.getByRole("button", { name, exact: true });
       const field = (name: string) =>
         page.getByRole("textbox", { name, exact: true });
+      // Reserve room for native safe areas and bottom tabs before the keypad opens.
+      await page.setViewportSize({ width: 390, height: 750 });
       await btn(entry).click();
       await page.getByRole("button").filter({ hasText: product.name }).click();
       await expect(page.getByText("On hand: 0 piece")).toBeVisible();

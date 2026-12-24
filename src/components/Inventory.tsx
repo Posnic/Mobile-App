@@ -599,7 +599,7 @@ export function Inventory({
     <Feather name={name} size={size} color={color} />
   );
   const s = StyleSheet.create({
-    root: { gap: 16 },
+    root: { gap: view === "item" ? 10 : 16 },
     heading: { color: colors.ink, fontSize: 24, fontWeight: "700" },
     text: { color: colors.ink, fontSize: 16 },
     strong: { color: colors.ink, fontSize: 16, fontWeight: "600" },
@@ -677,7 +677,7 @@ export function Inventory({
       borderRadius: 13,
       backgroundColor: colors.tint,
     },
-    image: { width: 64, height: 64, borderRadius: 12 },
+    image: { width: 48, height: 48, borderRadius: 10 },
   });
   const actionIcon = (label: string): Glyph => {
     if (label === t("inventoryDiscard") || label === t("inventoryRemoveLine"))
@@ -841,6 +841,20 @@ export function Inventory({
       )}
     </>
   );
+  const quantityHint =
+    view === "item" &&
+    !editing &&
+    selected?.tracked &&
+    canWrite &&
+    (adjusting || draft?.state === "draft")
+      ? adjusting
+        ? "itemAdjustHint"
+        : draft?.mode === "count"
+          ? "stockTotalHint"
+          : draft?.mode === "receive"
+            ? "stockDeliveryHint"
+            : null
+      : null;
   const inlineHistory =
     canWrite &&
     (!draft || draft.state === "draft") &&
@@ -890,7 +904,7 @@ export function Inventory({
               <Text style={s.muted}>
                 {view === "availability"
                   ? "Review first. Changes apply only after server confirmation."
-                  : t("inventoryDraftHelp")}
+                  : t(quantityHint || "inventoryDraftHelp")}
               </Text>
             )}
         </View>
@@ -1262,29 +1276,44 @@ export function Inventory({
       )}
       {view === "item" && selected && (
         <>
-          <View style={s.card}>
-            {selected.image && (
-              <Image source={{ uri: selected.image }} style={s.image} />
-            )}
-            <Text style={s.heading}>{selected.name}</Text>
-            {selected.tracked && (
-              <Text style={s.text}>
-                {t("inventoryOnHand")}:{" "}
-                {selected.quantity === null ? "—" : selected.quantity / 1000}{" "}
-                {selected.unit}
-              </Text>
-            )}
+          <View style={[s.card, { padding: 12, gap: 4 }]}>
+            <View style={[s.row, { flexWrap: "nowrap" }]}>
+              {selected.image && (
+                <Image source={{ uri: selected.image }} style={s.image} />
+              )}
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={s.heading}>{selected.name}</Text>
+                {selected.tracked && (
+                  <Text style={s.text}>
+                    {t("inventoryOnHand")}:{" "}
+                    {selected.quantity === null
+                      ? "—"
+                      : selected.quantity / 1000}{" "}
+                    {selected.unit}
+                  </Text>
+                )}
+              </View>
+            </View>
             <Text style={s.muted}>
-              {selected.sku ? "SKU: " + selected.sku + " · " : ""}
-              {selected.barcode || selected.barcodes?.length
-                ? t("availabilityBarcode") +
-                  ": " +
-                  [...new Set([selected.barcode, ...(selected.barcodes || [])])]
-                    .filter(Boolean)
-                    .join(" · ") +
-                  " · "
-                : ""}
-              {selected.category} · {selected.supplierName}
+              {[
+                selected.sku && "SKU: " + selected.sku,
+                selected.barcode || selected.barcodes?.length
+                  ? t("availabilityBarcode") +
+                    ": " +
+                    [
+                      ...new Set([
+                        selected.barcode,
+                        ...(selected.barcodes || []),
+                      ]),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "",
+                selected.category,
+                selected.supplierName,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           </View>
           {!adjusting &&
@@ -1562,20 +1591,6 @@ export function Inventory({
             canWrite &&
             selected.tracked && (
               <>
-                {adjusting ? (
-                  <Text style={s.muted}>{t("itemAdjustHint")}</Text>
-                ) : (
-                  draft &&
-                  (draft.mode === "count" || draft.mode === "receive") && (
-                    <Text style={s.muted}>
-                      {t(
-                        draft.mode === "count"
-                          ? "stockTotalHint"
-                          : "stockDeliveryHint",
-                      )}
-                    </Text>
-                  )
-                )}
                 <Text style={s.text}>
                   {t(
                     adjusting || draft?.mode === "count"
@@ -1584,7 +1599,7 @@ export function Inventory({
                   )}{" "}
                   <Text style={s.muted}>({selected.unit})</Text>
                 </Text>
-                <View style={[s.card, { gap: 12 }]}>
+                <View style={[s.card, { gap: 10, padding: 12 }]}>
                   <View style={[s.row, { flexWrap: "nowrap" }]}>
                     {iconButton(t("inventoryDecrease"), "minus", () =>
                       stepQuantity(-1),
