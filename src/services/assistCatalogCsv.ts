@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { z } from "zod";
 import { reportCsv, type ReportView } from "./assistReport";
 import { ApiError } from "./api";
@@ -31,6 +33,8 @@ const page = z.object({
   data: z.object({
     columns: z.array(z.string()),
     costVisible: z.boolean(),
+    itemIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).max(200),
+    pageHash: z.string().regex(/^[a-f0-9]{64}$/),
     rows: z
       .array(
         z
@@ -48,6 +52,7 @@ const page = z.object({
 });
 type Review = {
   intent?: string;
+  pageHashes?: string[];
   presentation?: ReportView;
   catalog_branch?: string;
   gaps?: unknown;
@@ -60,6 +65,7 @@ export async function catalogCsv(
   request: (body: Record<string, unknown>) => Promise<unknown>,
 ) {
   const { intent, presentation: view, checks_purchase_cost: cost } = report;
+  const count = view?.catalogCount;
   const combined = intent === "incomplete_catalog";
   const columns = combined
     ? ["Product", "SKU", "Missing details"]
@@ -73,7 +79,11 @@ export async function catalogCsv(
     !catalogReviews.has(intent) ||
     !view ||
     !view.rows.length ||
-    view.rows.length > 50 ||
+    !count ||
+    view.rows.length !== Math.min(50, count) ||
+    view.itemIds?.length !== view.rows.length ||
+    new Set(view.itemIds).size !== view.rows.length ||
+    report.pageHashes?.length !== Math.ceil(count / 200) ||
     JSON.stringify(view.columns) !== JSON.stringify(columns) ||
     !parsed.success
   )
@@ -92,11 +102,14 @@ export async function catalogCsv(
       .map((k) => labels[k]),
   );
   // The preview is ordered by name, exports by item ID. Duplicate names and SKUs are valid.
-  const preview = view.rows.map((r) => JSON.stringify(r));
+  const preview = new Map(
+    view.itemIds.map((id, i) => [id, JSON.stringify(view.rows[i])]),
+  );
+  let previous = "";
   const rows: ReportView["rows"] = [];
   let after: string | null = null;
   let financials: boolean | undefined;
-  do {
+  for (const expected of report.pageHashes) {
     const result = page.safeParse(
       await request({
         intent,
@@ -108,6 +121,9 @@ export async function catalogCsv(
     if (!result.success) throw changed();
     const data = result.data.data;
     if (
+      data.rows.length !== Math.min(200, count - rows.length) ||
+      data.itemIds.length !== data.rows.length ||
+      data.pageHash !== expected ||
       JSON.stringify(data.columns) !== JSON.stringify(columns) ||
       (financials !== undefined && financials !== data.costVisible) ||
       (combined && !gaps && data.costVisible !== cost) ||
@@ -117,7 +133,10 @@ export async function catalogCsv(
     )
       throw changed();
     financials = data.costVisible;
-    for (const row of data.rows) {
+    const pairs = data.rows.map((row, i) => {
+      const id = data.itemIds[i]!;
+      if (id <= previous) throw changed();
+      previous = id;
       if (row.length !== columns.length || typeof row[0] !== "string")
         throw changed();
       if (combined) {
@@ -129,16 +148,21 @@ export async function catalogCsv(
         )
           throw changed();
       }
-      const index = preview.indexOf(JSON.stringify(row));
-      if (index >= 0) preview.splice(index, 1);
-      rows.push(row);
-    }
+      if (preview.has(id)) {
+        if (preview.get(id) !== JSON.stringify(row)) throw changed();
+        preview.delete(id);
+      }
+      return [id, row];
+    });
+    if (
+      bytesToHex(sha256(utf8ToBytes(JSON.stringify([data.columns, pairs])))) !==
+      expected
+    )
+      throw changed();
+    rows.push(...data.rows);
     after = data.after;
-  } while (after);
-  if (
-    preview.length ||
-    (view.rows.length < 50 && rows.length !== view.rows.length)
-  )
-    throw changed();
+    if (after !== (rows.length < count ? previous : null)) throw changed();
+  }
+  if (preview.size || rows.length !== count) throw changed();
   return reportCsv(view, rows, "");
 }

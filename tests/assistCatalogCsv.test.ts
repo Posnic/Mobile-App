@@ -1,10 +1,24 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { catalogCsv } from "../src/services/assistCatalogCsv";
 import { ApiError } from "../src/services/api";
 
 const branch = "a".repeat(24);
-const cursor = "b".repeat(24);
+const ids = Array.from({ length: 203 }, (_, i) =>
+  i.toString(16).padStart(24, "0"),
+);
+const cursor = ids[199];
+function snapshot(columns: string[], rows: string[][], itemIds: string[]) {
+  return {
+    columns,
+    rows,
+    itemIds,
+    pageHash: createHash("sha256")
+      .update(JSON.stringify([columns, rows.map((r, i) => [itemIds[i], r])]))
+      .digest("hex"),
+  };
+}
 const gaps = { fields: ["image", "price"], match: "all" };
 const columns = ["Product", "SKU", "Missing details"];
 const rows = Array.from({ length: 203 }, (_, i) => [
@@ -16,20 +30,31 @@ const presentation = {
   version: 1 as const,
   title: "Incomplete",
   columns,
+  catalogCount: 203,
+  itemIds: ids.slice(-50).reverse(),
   rows: rows.slice(-50).reverse(),
+};
+const first = {
+  data: {
+    ...snapshot(columns, rows.slice(0, 200), ids.slice(0, 200)),
+    after: cursor,
+    costVisible: true,
+  },
+};
+const last = {
+  data: {
+    ...snapshot(columns, rows.slice(200), ids.slice(200)),
+    after: null,
+    costVisible: true,
+  },
 };
 const report = {
   catalog_branch: branch,
   intent: "incomplete_catalog",
   presentation,
+  pageHashes: [first.data.pageHash, last.data.pageHash],
   checks_purchase_cost: false,
   gaps,
-};
-const first = {
-  data: { columns, rows: rows.slice(0, 200), after: cursor, costVisible: true },
-};
-const last = {
-  data: { columns, rows: rows.slice(200), after: null, costVisible: true },
 };
 const conflict = { status: 409 };
 
@@ -52,6 +77,8 @@ test("exports all catalog pages in the original outlet and with the same filters
 test("rejects a changed outlet, ambiguous filters and missing cost scope before requesting data", async () => {
   for (const bad of [
     { catalog_branch: cursor },
+    { pageHashes: undefined },
+    { pageHashes: [first.data.pageHash] },
     { checks_purchase_cost: undefined },
     { checks_purchase_cost: true },
     { gaps: { ...gaps, match: "either" } },
@@ -98,15 +125,23 @@ test("validates every row against all vs any, including rows outside the preview
   const partial = {
     data: {
       ...first.data,
-      rows: [["Only photo", "abc", "Product image"], ...rows.slice(1, 200)],
+      ...snapshot(
+        columns,
+        [["Only photo", "abc", "Product image"], ...rows.slice(1, 200)],
+        first.data.itemIds,
+      ),
     },
   };
   const read = async (body: Record<string, unknown>) =>
     body.after ? last : partial;
-  await assert.rejects(catalogCsv(report, branch, read), conflict);
+  const changed = {
+    ...report,
+    pageHashes: [partial.data.pageHash, last.data.pageHash],
+  };
+  await assert.rejects(catalogCsv(changed, branch, read), conflict);
   assert.match(
     await catalogCsv(
-      { ...report, gaps: { ...gaps, match: "any" } },
+      { ...changed, gaps: { ...gaps, match: "any" } },
       branch,
       read,
     ),
@@ -117,14 +152,22 @@ test("validates every row against all vs any, including rows outside the preview
 test("preserves duplicate products and requires financial access for the purchase cost list", async () => {
   const columns = ["Product", "SKU"];
   const twin = ["Tea", "42"];
-  const view = { ...presentation, columns, rows: [twin, twin] };
+  const view = {
+    ...presentation,
+    columns,
+    catalogCount: 2,
+    itemIds: ids.slice(0, 2),
+    rows: [twin, twin],
+  };
+  const page = snapshot(columns, view.rows, view.itemIds);
   const single = {
     catalog_branch: branch,
     presentation: view,
+    pageHashes: [page.pageHash],
     intent: "missing_product_images",
   };
   const read = async () => ({
-    data: { columns, rows: view.rows, after: null, costVisible: false },
+    data: { ...page, after: null, costVisible: false },
   });
   for (const intent of ["missing_product_images", "missing_selling_prices"]) {
     assert.equal(
@@ -143,4 +186,20 @@ test("preserves duplicate products and requires financial access for the purchas
     })),
     conflict,
   );
+});
+
+test("rejects off-screen changes even with unchanged totals or a stale server digest", async () => {
+  const edited = snapshot(
+    columns,
+    [["Renamed", ...rows[0]!.slice(1)], ...first.data.rows.slice(1)],
+    first.data.itemIds,
+  );
+  for (const pageHash of [edited.pageHash, first.data.pageHash]) {
+    await assert.rejects(
+      catalogCsv(report, branch, async (body) =>
+        body.after ? last : { data: { ...first.data, ...edited, pageHash } },
+      ),
+      conflict,
+    );
+  }
 });

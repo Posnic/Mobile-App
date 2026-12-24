@@ -4,6 +4,7 @@ const scalar = z.union([z.string().max(16000), z.number().finite(), z.null()]);
 const rawView = z
   .object({
     version: z.literal(1),
+    catalogCount: z.number().int().nonnegative().optional(),
     stockCount: z.number().int().nonnegative().optional(),
     itemIds: z
       .array(z.string().regex(/^[a-f0-9]{24}$/))
