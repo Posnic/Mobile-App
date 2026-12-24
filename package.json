@@ -47,7 +47,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
-    "zod": "^4.6.5",
+    "zod": "^4.6.6",
     "pdfjs-dist": "5.4.296",
     "fflate": "^0.8.2",
     "@xmldom/xmldom": "^0.9.12"
