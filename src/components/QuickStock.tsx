@@ -647,6 +647,7 @@ export function QuickStock({
 export function Choice({
   required = false,
   label,
+  searchLabel = "Search " + label,
   empty,
   options,
   value,
@@ -654,6 +655,7 @@ export function Choice({
   colors,
 }: {
   label: string;
+  searchLabel?: string;
   required?: boolean;
   empty: string;
   options: { id: string; name: string }[];
@@ -734,8 +736,8 @@ export function Choice({
           <TextInput
             autoFocus={Platform.OS === "web" || !required}
             style={style}
-            accessibilityLabel={"Search " + label}
-            placeholder={"Search " + label}
+            accessibilityLabel={searchLabel}
+            placeholder={searchLabel}
             value={search}
             onChangeText={(text) => {
               setSearch(text);
