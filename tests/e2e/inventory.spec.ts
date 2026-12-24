@@ -1048,6 +1048,7 @@ for (const entry of ["Count stock", "Find stock"])
       };
       let current = {
         ...product,
+        unit: entry === "Find stock" ? "" : product.unit,
         quantity: 0,
         editIdentifiers: true,
         editCategory: true,
@@ -1156,7 +1157,12 @@ for (const entry of ["Count stock", "Find stock"])
       await page.setViewportSize({ width: 390, height: 750 });
       await btn(entry).click();
       await page.getByRole("button").filter({ hasText: product.name }).click();
-      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      await expect(
+        page.getByText(
+          entry === "Find stock" ? "On hand: 0" : "On hand: 0 piece",
+          { exact: true },
+        ),
+      ).toBeVisible();
       for (const label of [
         "Edit item name",
         "Edit item code",
@@ -1218,7 +1224,12 @@ for (const entry of ["Count stock", "Find stock"])
       await btn("Depot 12").click();
       await btn("Save").click();
       await expect(page.getByText(/Item details saved/)).toBeVisible();
-      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      await expect(
+        page.getByText(
+          entry === "Find stock" ? "On hand: 0" : "On hand: 0 piece",
+          { exact: true },
+        ),
+      ).toBeVisible();
       if (count) {
         await expect(field("Quantity")).toHaveValue("4");
         await expect(field("Quantity")).toBeFocused();
@@ -1238,7 +1249,12 @@ for (const entry of ["Count stock", "Find stock"])
       await searchCategory.press("Enter");
       await btn("Save").click();
       await expect(page.getByText(/Pantry 12/)).toBeVisible();
-      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      await expect(
+        page.getByText(
+          entry === "Find stock" ? "On hand: 0" : "On hand: 0 piece",
+          { exact: true },
+        ),
+      ).toBeVisible();
       if (count) {
         await expect(field("Quantity")).toHaveValue("4");
         await expect(field("Quantity")).toBeFocused();
@@ -1250,6 +1266,10 @@ for (const entry of ["Count stock", "Find stock"])
       });
       if (!count) {
         await btn("Increase quantity").click();
+        await expect(
+          page.getByText("Counted quantity", { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText("()", { exact: true })).toHaveCount(0);
         await expect(field("Quantity")).toHaveValue("1");
         await btn("Decrease quantity").click();
         await expect(field("Quantity")).toHaveValue("0");

@@ -1581,8 +1581,10 @@ export function Inventory({
                     adjusting || draft?.mode === "count"
                       ? "inventoryCounted"
                       : "quantity",
-                  )}{" "}
-                  <Text style={s.muted}>({selected.unit})</Text>
+                  )}
+                  {!!selected.unit.trim() && (
+                    <Text style={s.muted}> ({selected.unit.trim()})</Text>
+                  )}
                 </Text>
                 <View
                   ref={quantityCard}
