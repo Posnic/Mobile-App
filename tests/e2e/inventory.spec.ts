@@ -615,6 +615,14 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
     branchId: shop.branchId,
     staffId: shop.staffId,
   };
+  const unsafeRequests: string[] = [];
+  page.on("request", (request) => {
+    if (
+      decodeURIComponent(request.url()).includes("reject-qa") ||
+      request.postData()?.includes("reject-qa")
+    )
+      unsafeRequests.push(request.method());
+  });
   let writes = 0;
   await page.route("http://192.168.50.4:5555/api/**", async (route) => {
     const request = route.request(),
@@ -748,6 +756,18 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await login(page);
   await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
   const scan = page.getByLabel("Barcode", { exact: true });
+  for (const invalid of [
+    "upi://pay?pa=reject-qa@invalid",
+    "  https://reject-qa.invalid",
+    "posnic://reject-qa",
+  ]) {
+    await scan.fill(invalid);
+    await scan.press("Enter");
+    await expect(page.getByText(/Scan a product barcode/)).toBeVisible();
+    await expect(scan).toHaveValue("");
+    await expect(scan).toBeFocused();
+    expect(unsafeRequests).toEqual([]);
+  }
   await scan.fill("00123");
   await scan.press("Enter");
   const qty = page.getByPlaceholder("Quantity", { exact: true });

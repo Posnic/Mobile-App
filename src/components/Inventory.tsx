@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { isItemScan } from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
 import Feather from "@expo/vector-icons/Feather";
@@ -253,6 +254,13 @@ export function Inventory({
     forceOnline = false,
   ) {
     const request = ++sequence.current;
+    if (catalogue === "items" && search && !isItemScan(search)) {
+      setQuery("");
+      setBarcodeFilter("");
+      setMessage(t("invalidScan"));
+      searchInput.current?.focus();
+      return;
+    }
     const cachedPage = async (offset: number) => {
       if (!(Date.parse(shop.offlineUntil) > Date.now()))
         throw Error("grantExpired");
@@ -1182,6 +1190,11 @@ export function Inventory({
               }}
               onBarcodeScanned={({ data }) => {
                 setScanning(false);
+                if (!isItemScan(data)) {
+                  setMessage(t("invalidScan"));
+                  searchInput.current?.focus();
+                  return;
+                }
                 setQuery(data);
                 setBarcodeFilter(data);
                 void run(async () => {

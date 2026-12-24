@@ -8,6 +8,7 @@ import {
   Platform,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { isItemScan } from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
@@ -115,7 +116,16 @@ export function QuickStock({
     setSupplier("");
     setCamera(false);
   }
-  function select(row: Row | null) {
+  function rejectScan() {
+    revision.current++;
+    setCamera(false);
+    setScan("");
+    setChoices([]);
+    setMessage(t("invalidScan"));
+    requestAnimationFrame(() => scanner.current?.focus());
+  }
+  function select(row: Row | null, code = scan) {
+    if (!row && code && !isItemScan(code)) return rejectScan();
     if (
       row &&
       (!row.tracked || row.requiresConfiguration || row.quantity === null)
@@ -133,6 +143,7 @@ export function QuickStock({
   function lookup(code: string) {
     return run(async () => {
       setCamera(false);
+      if (code && !isItemScan(code)) return rejectScan();
       setScan(code);
       setChoices([]);
       if (!code.trim()) return;
@@ -142,7 +153,7 @@ export function QuickStock({
       if (!result.rows) throw Error("Check the shop server.");
       if (!result.rows.length) {
         if (!result.prices) throw Error("Ask a manager to create the item.");
-        select(null);
+        select(null, code);
       } else if (result.rows.length === 1 && result.exact)
         select(result.rows[0]!);
       else setChoices(result.rows);
@@ -274,6 +285,10 @@ export function QuickStock({
               style={style}
               ref={scanner}
               accessibilityLabel="Barcode"
+              autoCorrect={false}
+              autoCapitalize="none"
+              blurOnSubmit={false}
+              submitBehavior="submit"
               placeholder="Scan barcode or search item"
               value={scan}
               onChangeText={(value) => {

@@ -14,6 +14,7 @@ import {
   StyleSheet,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import { isItemScan } from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
 import * as Picker from "expo-image-picker";
@@ -287,14 +288,8 @@ export function NewProduct({
     </View>
   );
   async function scan(code: string) {
-    if (
-      !code ||
-      code.length > 128 ||
-      /[\x00-\x1f\x7f]/.test(code) ||
-      /^(https?:|upi:|posnic:)/i.test(code)
-    )
-      throw Error("invalidScan");
     setScanner(false);
+    if (!isItemScan(code, 128)) throw Error("invalidScan");
     update("barcode", code);
     setMatches([]);
     try {
