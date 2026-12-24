@@ -95,36 +95,34 @@ export function Inventory({
     setCategoryId(selected.categoryId);
     setSupplier(null);
     setChoices(null);
-    setSupplierQuery("");
     setEditing(true);
-    if (field === "supplier") return suppliers("");
-    if (field === "category") return loadCategories();
+    if (field === "supplier") return loadReferences("suppliers");
+    if (field === "category") return loadReferences("categories");
   }
   const [categoryId, setCategoryId] = useState("");
-  async function loadCategories() {
-    const categories: InventoryReference[] = [];
+  async function loadReferences(kind: "categories" | "suppliers") {
+    const request = ++sequence.current;
+    const options: InventoryReference[] = [];
     let cursor = "";
     const seen = new Set<string>();
     do {
       if (seen.has(cursor)) throw Error("itemEditFailed");
       seen.add(cursor);
-      const page = await api.catalogue("categories", "", cursor);
-      if (!alive.current) return;
+      const page = await api.catalogue(kind, "", cursor);
+      if (!alive.current || request !== sequence.current) return;
       if (!page.permissions.write) {
         setCanWrite(false);
         setEditing(false);
         throw Error("permissionDenied");
       }
-      categories.push(...page.rows.filter((r) => r.active));
+      options.push(...page.rows.filter((r) => r.active));
       cursor = page.next || "";
     } while (cursor);
-    setChoices(categories);
+    setChoices(options);
   }
   const [editName, setEditName] = useState("");
   const [supplier, setSupplier] = useState<InventoryReference | null>(null);
   const [choices, setChoices] = useState<InventoryReference[] | null>(null);
-  const [supplierQuery, setSupplierQuery] = useState("");
-  const [supplierNext, setSupplierNext] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const [quickActive, setQuickActive] = useState(false);
   const [view, setView] = useState("home"),
@@ -430,19 +428,6 @@ export function Inventory({
           : "1",
     );
     setView("item");
-  }
-  async function suppliers(search: string, after = "") {
-    const page = await api.catalogue("suppliers", search, after);
-    if (!page.permissions.write) {
-      setCanWrite(false);
-      setEditing(false);
-      return;
-    }
-    setChoices((old) => [
-      ...(after ? old || [] : []),
-      ...page.rows.filter((r) => r.active),
-    ]);
-    setSupplierNext(page.next);
   }
   async function saveDetails() {
     if (
@@ -920,6 +905,7 @@ export function Inventory({
           )}
           {view !== "home" &&
             view !== "itemHistory" &&
+            (view === "availability" || !!draft || !!quantityHint) &&
             !["complete", "cancelled"].includes(
               draft?.operation?.state || "",
             ) && (
@@ -1488,7 +1474,8 @@ export function Inventory({
               )}
               {detail === "category" &&
                 (!choices ? (
-                  !busy && button(t("refresh"), loadCategories)
+                  !busy &&
+                  button(t("refresh"), () => loadReferences("categories"))
                 ) : choices.length ? (
                   <Choice
                     required
@@ -1502,69 +1489,40 @@ export function Inventory({
                 ) : (
                   <>
                     <Text style={s.muted}>{t("noActiveCategories")}</Text>
-                    {!busy && button(t("refresh"), loadCategories)}
+                    {!busy &&
+                      button(t("refresh"), () => loadReferences("categories"))}
                   </>
                 ))}
               {(detail === "supplier" || detail === "legacy") &&
-                shop.permissions.supplierRead && (
+                shop.permissions.supplierRead &&
+                (choices?.length ? (
+                  <Choice
+                    required
+                    label={t("suppliers")}
+                    searchLabel={t("itemSupplierSearch")}
+                    empty={selected.supplierName || t("availability11")}
+                    options={choices}
+                    value={supplier?.id ?? selected.supplierId}
+                    select={(id) =>
+                      setSupplier(choices.find((row) => row.id === id) ?? null)
+                    }
+                    colors={colors}
+                  />
+                ) : (
                   <>
                     <Text style={s.text}>
-                      {supplier?.name ||
-                        selected.supplierName ||
-                        t("availability11")}
+                      {selected.supplierName || t("availability11")}
                     </Text>
-                    {!choices ? (
+
+                    {!busy &&
                       button(
-                        t("itemEditSupplier"),
-                        () => suppliers(""),
+                        choices ? t("refresh") : t("itemEditSupplier"),
+                        () => loadReferences("suppliers"),
                         true,
                         "users",
-                      )
-                    ) : (
-                      <>
-                        <TextInput
-                          style={s.input}
-                          accessibilityLabel={t("itemSupplierSearch")}
-                          placeholder={t("itemSupplierSearch")}
-                          value={supplierQuery}
-                          editable={!busy}
-                          onChangeText={(v) => {
-                            setSupplierQuery(v);
-                            setChoices([]);
-                            setSupplierNext(null);
-                          }}
-                          onSubmitEditing={() =>
-                            void run(() => suppliers(supplierQuery))
-                          }
-                        />
-                        {button(
-                          t("itemSupplierSearch"),
-                          () => suppliers(supplierQuery),
-                          true,
-                          "search",
-                        )}
-                        {choices.map((r) => (
-                          <View key={r.id}>
-                            {button(
-                              r.name,
-                              () => {
-                                setSupplier(r);
-                                setChoices(null);
-                                setSupplierQuery("");
-                              },
-                              true,
-                              "user",
-                            )}
-                          </View>
-                        ))}
-                        {supplierNext &&
-                          button(t("loadMore"), () =>
-                            suppliers(supplierQuery, supplierNext),
-                          )}
-                      </>
-                    )}
+                      )}
                   </>
-                )}
+                ))}
               {button(
                 t("save"),
                 saveDetails,

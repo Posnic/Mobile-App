@@ -1066,7 +1066,13 @@ for (const entry of ["Count stock", "Find stock"])
           expect(body.detailsRevision).toBe(current.detailsRevision);
           expect(Object.keys(body).sort()).toEqual(
             [
-              body.categoryId ? "categoryId" : body.sku ? "sku" : "barcode",
+              body.supplierId
+                ? "supplierId"
+                : body.categoryId
+                  ? "categoryId"
+                  : body.sku
+                    ? "sku"
+                    : "barcode",
               "scope",
               "detailsRevision",
             ].sort(),
@@ -1084,6 +1090,9 @@ for (const entry of ["Count stock", "Find stock"])
           const previousRevision = current.revision;
           current = {
             ...current,
+            supplierId: body.supplierId ?? current.supplierId,
+            supplierName:
+              body.supplierId === "s12" ? "Depot 12" : current.supplierName,
             categoryId: body.categoryId ?? current.categoryId,
             category:
               body.categoryId === "cat12" ? "Pantry 12" : current.category,
@@ -1114,14 +1123,26 @@ for (const entry of ["Count stock", "Find stock"])
                       write: true,
                       approvalActions: [],
                     },
-                    rows: url.includes("kind=categories")
-                      ? Array.from({ length: 14 }, (_, i) => ({
-                          id: "cat" + i,
-                          name: "Pantry " + i,
-                          active: true,
-                        }))
-                      : [current],
-                    next: null,
+                    rows: url.includes("kind=suppliers")
+                      ? Array.from({ length: 7 }, (_, i) => {
+                          const index = i + (url.includes("after=") ? 7 : 0);
+                          return {
+                            id: "s" + index,
+                            name: "Depot " + index,
+                            active: index !== 11,
+                          };
+                        })
+                      : url.includes("kind=categories")
+                        ? Array.from({ length: 14 }, (_, i) => ({
+                            id: "cat" + i,
+                            name: "Pantry " + i,
+                            active: true,
+                          }))
+                        : [current],
+                    next:
+                      url.includes("kind=suppliers") && !url.includes("after=")
+                        ? "b".repeat(24)
+                        : null,
                   }
                 : { token: "test-token" },
         });
@@ -1163,12 +1184,54 @@ for (const entry of ["Count stock", "Find stock"])
         path: info.outputPath("item-actions.png"),
         fullPage: true,
       });
+      await btn("Change supplier").click();
+      await expect(btn("Depot 0")).toBeVisible();
+      await expect(page.getByText("Drafts do not change stock.")).toHaveCount(
+        count ? 1 : 0,
+      );
+      const searchSupplier = field("Search suppliers");
+      await searchSupplier.fill("pOt 1");
+      await expect(btn("Depot 12")).toBeVisible();
+      await expect(btn("Depot 11")).toHaveCount(0);
+      await page.screenshot({
+        path: info.outputPath("supplier-results.png"),
+        fullPage: true,
+      });
+      await searchSupplier.press("ArrowDown");
+      await searchSupplier.press("Escape");
+      await expect(searchSupplier).toBeHidden();
+      await btn("Suppliers · Market ▾").click();
+      await expect(searchSupplier).toHaveValue("");
+      await searchSupplier.fill("pot 1");
+      await searchSupplier.press("ArrowUp");
+      await searchSupplier.press("Enter");
+      await expect(btn("Suppliers · Depot 13 ▾")).toBeVisible();
+      await btn("Cancel").click();
+      expect(writes).toHaveLength(0);
+      if (count) {
+        await expect(field("Quantity")).toHaveValue("4");
+        await expect(field("Quantity")).toBeFocused();
+      }
+      await btn("Change supplier").click();
+      await expect(btn("Suppliers · Market ▾")).toBeVisible();
+      await searchSupplier.fill("pot 12");
+      await btn("Depot 12").click();
+      await btn("Save").click();
+      await expect(page.getByText(/Item details saved/)).toBeVisible();
+      await expect(page.getByText("On hand: 0 piece")).toBeVisible();
+      if (count) {
+        await expect(field("Quantity")).toHaveValue("4");
+        await expect(field("Quantity")).toBeFocused();
+      }
+      await btn("Change supplier").click();
+      await expect(btn("Suppliers · Depot 12 ▾")).toBeVisible();
+      await btn("Cancel").click();
       await btn("Category").click();
       const searchCategory = field("Search Category");
       await searchCategory.fill("Try 12");
       await btn("Pantry 12").click();
       await btn("Cancel").click();
-      expect(writes).toHaveLength(0);
+      expect(writes).toHaveLength(1);
       await btn("Category").click();
       await searchCategory.fill("nTRY 12");
       await searchCategory.press("ArrowDown");
@@ -1247,7 +1310,8 @@ for (const entry of ["Count stock", "Find stock"])
       }
       expect(current.quantity).toBe(0);
       expect(current.categoryId).toBe("cat12");
-      expect(writes).toHaveLength(5);
+      expect(current.supplierId).toBe("s12");
+      expect(writes).toHaveLength(6);
       expect(writes.every((url) => url.endsWith("/details"))).toBe(true);
     },
   );
