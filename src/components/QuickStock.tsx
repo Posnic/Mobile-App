@@ -13,6 +13,7 @@ import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
 import type { InventoryApi } from "../services/inventory";
 
+const missingTax = "Choose a tax or select No tax.";
 type Page = Awaited<ReturnType<InventoryApi["quickLookup"]>>;
 type Row = NonNullable<Page["rows"]>[number];
 export function QuickStock({
@@ -161,7 +162,7 @@ export function QuickStock({
       if (reason && !reason.trim())
         throw Error("Enter a reason for reduction.");
       if (!item && page.options?.taxes.length && taxId === undefined)
-        throw Error("Choose a tax or select No tax.");
+        throw Error(missingTax);
       const validMoney = (v: string) =>
         /^\d+(\.\d+)?$/.test(v) &&
         (v.split(".")[1]?.length ?? 0) <= page.digits;
@@ -260,7 +261,7 @@ export function QuickStock({
           }
         }),
       )}
-      {!!message && (
+      {!!message && item === undefined && (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>
           {message}
         </Text>
@@ -508,7 +509,10 @@ export function QuickStock({
                   empty="No tax"
                   options={page.options.taxes}
                   value={taxId}
-                  select={setTax}
+                  select={(id) => {
+                    setTax(id);
+                    if (message === missingTax) setMessage("");
+                  }}
                   colors={colors}
                 />
                 {!!taxId &&
@@ -570,9 +574,29 @@ export function QuickStock({
                 </View>
               )}
             </View>
+            <View style={{ minHeight: 48, justifyContent: "center" }}>
+              {!!message && (
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={{
+                    color: colors.ink,
+                    fontWeight: "600",
+                    padding: 12,
+                    borderRadius: 10,
+                    backgroundColor: colors.tint,
+                  }}
+                >
+                  {message}
+                </Text>
+              )}
+            </View>
             <View style={row}>
               {button(t("cancel"), () => {
-                if (!lock.current) reset();
+                if (!lock.current) {
+                  setMessage("");
+                  reset();
+                }
               })}
               <Pressable
                 accessibilityRole="button"
@@ -693,7 +717,7 @@ export function Choice({
       {open && (
         <>
           <TextInput
-            autoFocus={Platform.OS === "web"}
+            autoFocus={Platform.OS === "web" || !required}
             style={style}
             accessibilityLabel={"Search " + label}
             placeholder={"Search " + label}
