@@ -1,3 +1,4 @@
+import { catalogCsv } from "./assistCatalogCsv";
 import { reportChoices } from "./assistReportChoices";
 import {
   purchasePage,
@@ -828,6 +829,8 @@ const turn = z.object({
     .optional()
     .catch(undefined),
   catalog_branch: id.optional(),
+  gaps: z.unknown().optional(),
+  checks_purchase_cost: z.boolean().optional(),
   purchase_review: z
     .string()
     .min(1)
@@ -1126,6 +1129,8 @@ const savedMessage = z.object({
       complete: turn.shape.complete,
       health_export: turn.shape.health_export,
       catalog_branch: turn.shape.catalog_branch,
+      gaps: turn.shape.gaps,
+      checks_purchase_cost: turn.shape.checks_purchase_cost,
       ranking_category: turn.shape.ranking_category,
       stock_choices: turn.shape.stock_choices,
       stock_direction: turn.shape.stock_direction,
@@ -1360,6 +1365,12 @@ export class MobileAssist {
       [data.columns, ...data.rows]
         .map((row) => row.map(cell).join(","))
         .join("\r\n")
+    );
+  }
+
+  catalogCsv(report: Parameters<typeof catalogCsv>[0], branch: string) {
+    return catalogCsv(report, branch, (body) =>
+      this.request("/reports/catalog", body),
     );
   }
 

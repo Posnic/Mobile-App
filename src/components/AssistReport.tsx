@@ -46,6 +46,7 @@ type Props = {
     { authorize(): Promise<boolean>; release(): void } | undefined;
   refreshReport?: { run: () => void; disabled: boolean };
   authorizeCsv?: (() => Promise<void>) | null;
+  fullCatalog?: boolean;
   checkedCsv?: (() => Promise<string>) | null;
   revealRow?: (y: number) => void;
   rowAction?: (view: ReportView, index: number) => React.ReactNode;
@@ -70,6 +71,7 @@ export function AssistReport({
   outletZone,
   rankingCount,
   authorizeCsv,
+  fullCatalog,
   checkedCsv,
   refreshReport,
   beginExport,
@@ -150,6 +152,7 @@ export function AssistReport({
         beginExport={beginExport}
         refreshReport={refreshReport}
         authorizeCsv={authorizeCsv}
+        fullCatalog={fullCatalog}
         checkedCsv={checkedCsv}
         presentations={presentations}
         key={index}
@@ -769,6 +772,7 @@ function ReportBody({
   outletZone,
   rankingCount,
   authorizeCsv,
+  fullCatalog,
   checkedCsv,
   refreshReport,
   beginExport,
@@ -787,7 +791,8 @@ function ReportBody({
   const pendingRow = useRef<ReportView["rows"][number] | null>(null);
   const fullReport =
     !!checkedCsv &&
-    (!!rankingCount ||
+    (fullCatalog ||
+      !!rankingCount ||
       !!v.stockCount ||
       presentations?.some((part) => part.snapshot_at));
   const mismatch = unverifiedShares(v);

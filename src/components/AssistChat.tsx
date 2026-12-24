@@ -1,3 +1,4 @@
+import { catalogReviews } from "../services/assistCatalogCsv";
 import { currentReportChoices } from "../services/assistReportChoices";
 import { PurchaseHistory } from "./PurchaseHistory";
 import type { PurchaseProgress } from "../services/assistPurchase";
@@ -3366,6 +3367,14 @@ export function AssistChat({
   }
 
   function reportExport(reply: AssistTurn | SavedMessage["payload"]) {
+    if (catalogReviews.has(reply.intent ?? ""))
+      return branchId &&
+        reply.catalog_branch === branchId &&
+        reply.presentation?.rows.length &&
+        (reply.intent !== "incomplete_catalog" ||
+          typeof reply.checks_purchase_cost === "boolean")
+        ? () => api.catalogCsv(reply, branchId)
+        : null;
     if (
       reply.presentation?.layout === "stockPlanning" &&
       reply.period === "reorder_planning"
@@ -6867,6 +6876,9 @@ export function AssistChat({
                     }
                     beginExport={() => watch.current?.beginExport()}
                     authorizeCsv={exportPermission(message.payload)}
+                    fullCatalog={catalogReviews.has(
+                      message.payload.intent ?? "",
+                    )}
                     checkedCsv={reportExport(message.payload)}
                     presentation={message.payload.presentation}
                     presentations={message.payload.presentations}
@@ -7406,6 +7418,7 @@ export function AssistChat({
                       }
                       beginExport={() => watch.current?.beginExport()}
                       authorizeCsv={exportPermission(reply)}
+                      fullCatalog={catalogReviews.has(reply.intent ?? "")}
                       checkedCsv={reportExport(reply)}
                       refreshReport={
                         reply.intent === "no_sale_items" &&
