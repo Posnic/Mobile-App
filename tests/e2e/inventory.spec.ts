@@ -76,10 +76,15 @@ async function login(page: Page) {
   await inventory.click();
 }
 for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
-  for (const completedElsewhere of [false, true])
-    test(`${mode} review back works and clears completed drafts (${completedElsewhere ? "server status recovery" : "local confirmation"})`, async ({
+  for (const outcome of [
+    "local confirmation",
+    "server status recovery",
+    "discard confirmed",
+  ])
+    test(`${mode} review back works and clears completed drafts (${outcome})`, async ({
       page,
-    }) => {
+    }, testInfo) => {
+      const completedElsewhere = outcome === "server status recovery";
       let writes = 0,
         prepared: any;
       await page.route("http://192.168.50.4:5555/api/**", async (route) => {
@@ -181,6 +186,46 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
       await page
         .getByRole("textbox", { name: "Reason / reference", exact: true })
         .fill("Delivery 123");
+      const discard = page.getByRole("button", {
+        name: "Discard draft",
+        exact: true,
+      });
+      await discard.click();
+      await expect(
+        page.getByText("Discard draft?", { exact: true }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(
+        page.getByRole("textbox", { name: "Reason / reference" }),
+      ).toHaveValue("Delivery 123");
+      await expect(
+        page.getByText("Warehouse beans · 2 piece", { exact: true }),
+      ).toBeVisible();
+      expect(writes).toBe(0);
+      if (outcome === "discard confirmed") {
+        await discard.click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toContainText(mode);
+        await page.screenshot({
+          path: testInfo.outputPath("discard-confirm.png"),
+        });
+        await dialog
+          .getByRole("button", { name: "Discard draft", exact: true })
+          .click();
+        await expect(
+          page.getByText("No drafts", { exact: true }),
+        ).toBeVisible();
+        await page.reload();
+        await page
+          .getByRole("button", { name: "Inventory", exact: true })
+          .click();
+        await expect(
+          page.getByText("No drafts", { exact: true }),
+        ).toBeVisible();
+        expect(prepared).toBeUndefined();
+        expect(writes).toBe(0);
+        return;
+      }
       await page
         .getByRole("button", { name: "Submit for review", exact: true })
         .click();
