@@ -884,6 +884,13 @@ function Till() {
       return true;
     }
     if (locked || screen === "sell") return false;
+    if (screen === "serverReceipts" && serverReceipt) {
+      setServerReceipt(null);
+      setError("");
+      setNotice("");
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      return true;
+    }
     go(backTarget);
     return true;
   };
@@ -1477,9 +1484,13 @@ function Till() {
       <Text style={styles.value}>{value}</Text>
     </View>
   );
-  const back = (target: Screen = "sell") => (
+  const back = (target: Screen | (() => void) = "sell") => (
     <View style={styles.back}>
-      {iconButton("arrow-left", t("back"), () => go(target))}
+      {iconButton(
+        "arrow-left",
+        t("back"),
+        typeof target === "function" ? target : () => go(target),
+      )}
     </View>
   );
   const actionRow = (
@@ -4002,7 +4013,7 @@ function Till() {
       case "serverReceipts":
         return (
           <>
-            {back("receipts")}
+            {back(navigateBack)}
             {!serverReceipt && (
               <>
                 {heading(t("olderReceipts"))}
@@ -4204,7 +4215,7 @@ function Till() {
                     button={button}
                   />
                 )}
-                {button(t("back"), () => setServerReceipt(null))}
+                {button(t("back"), navigateBack)}
               </>
             ) : (
               <>
