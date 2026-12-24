@@ -730,14 +730,27 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Fractional quantities");
   await page.getByLabel("Selling price", { exact: true }).fill("5.50");
   await choose("Create Item & Scan Next");
-  await expect(page.getByText("Choose a tax or select No tax.")).toBeVisible();
+  const taxWarning = page.getByText("Choose a tax or select No tax.");
+  await expect(taxWarning).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("button", { name: "Create Item & Scan Next", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({
+      path: process.env.QS_EVIDENCE + "/tax-warning.png",
+    });
   expect(writes).toBe(1);
   await choose("Category · No category ▾");
   await choose("Food");
   await choose("Unit · piece ▾");
   await choose("kg");
   await choose("Tax · Select ▾");
+  await expect(page.getByPlaceholder("Search Tax")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "VAT", exact: true }),
+  ).toBeInViewport();
   await choose("VAT");
+  await expect(taxWarning).toHaveCount(0);
   await choose("Tax exclusive");
   const supplier = page.getByRole("button", { name: /^Supplier/ });
   await supplier.click();
