@@ -5666,12 +5666,12 @@ export function AssistChat({
           borderWidth: 1,
           borderColor: p.line,
           borderRadius: 14,
-          padding: compact ? 8 : 14,
-          gap: compact ? 6 : 12,
+          padding: compact ? 6 : 14,
+          gap: compact ? 4 : 12,
           backgroundColor: p.paper,
         }}
       >
-        <View style={[row, { gap: 8 }]}>
+        <View style={[row, { gap: 8, flexWrap: "wrap" }]}>
           <Feather
             name={recorded ? "check-circle" : "rotate-ccw"}
             size={19}
@@ -5688,12 +5688,23 @@ export function AssistChat({
           >
             {t(recorded ? "assistRefundSaved" : "assistRefundReview")}
           </Text>
+          {compact && quote && (
+            <Text
+              selectable
+              accessibilityLabel={t("receipt") + " · " + quote.receipt}
+              style={{ color: p.ink, maxWidth: "100%", marginStart: "auto" }}
+            >
+              {quote.receipt}
+            </Text>
+          )}
         </View>
         {quote && (
           <>
-            <Text selectable style={{ color: p.ink }}>
-              {t("receipt")} · {quote.receipt}
-            </Text>
+            {!compact && (
+              <Text selectable style={{ color: p.ink }}>
+                {t("receipt")} · {quote.receipt}
+              </Text>
+            )}
             {entry.reply.receipt_window?.outlet === branchId &&
               entry.reply.receipt_window.receipt ===
                 entry.reply.receipt_context && (
@@ -5847,7 +5858,7 @@ export function AssistChat({
                         gap: 12,
                         borderTopWidth: 1,
                         borderColor: p.line,
-                        paddingTop: 10,
+                        paddingTop: compact ? 4 : 10,
                       },
                     ]}
                   >

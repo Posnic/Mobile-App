@@ -625,7 +625,10 @@ const turn = z.object({
       label: z
         .string()
         .max(110)
-        .regex(/^\d{4}-\d\d-\d\d · \d\d:\d\d–\d\d:\d\d \([a-zA-Z0-9_+./-]+\)$/),
+        // The POS API sends a spaced hyphen. Older saved replies use an en dash.
+        .regex(
+          /^\d{4}-\d\d-\d\d · \d\d:\d\d(?: - |–)\d\d:\d\d \([a-zA-Z0-9_+./-]+\)$/,
+        ),
     })
     .optional()
     .catch(undefined),
