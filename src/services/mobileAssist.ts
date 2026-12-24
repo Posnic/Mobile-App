@@ -783,6 +783,7 @@ const turn = z.object({
   assignmentCount: z.number().int().nonnegative().optional(),
   batch_size: z.number().int().positive().optional(),
   ranking_category: z.string().min(1).max(160).optional(),
+  ranking_product: z.string().min(1).max(320).optional(),
   stock_choices: z
     .array(
       z.object({
@@ -1132,6 +1133,7 @@ const savedMessage = z.object({
       gaps: turn.shape.gaps,
       checks_purchase_cost: turn.shape.checks_purchase_cost,
       ranking_category: turn.shape.ranking_category,
+      ranking_product: turn.shape.ranking_product,
       stock_choices: turn.shape.stock_choices,
       stock_direction: turn.shape.stock_direction,
       ledger_export: turn.shape.ledger_export,
@@ -1226,7 +1228,12 @@ export class MobileAssist {
   async rankingCsv(
     report: Pick<
       Partial<AssistTurn>,
-      "ranking_export" | "ranking_category" | "scope" | "intent" | "period"
+      | "ranking_export"
+      | "ranking_category"
+      | "ranking_product"
+      | "scope"
+      | "intent"
+      | "period"
     >,
     branch: string,
   ) {
@@ -1246,6 +1253,7 @@ export class MobileAssist {
       throw changed();
     const result = await this.request("/reports/product-ranking", {
       ...(report.ranking_category ? { category: report.ranking_category } : {}),
+      ...(report.ranking_product ? { product: report.ranking_product } : {}),
       intent,
       report_branch: branch,
       from: scope.from,
