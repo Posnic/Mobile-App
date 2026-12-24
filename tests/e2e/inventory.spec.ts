@@ -756,6 +756,24 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await login(page);
   await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
   const scan = page.getByLabel("Barcode", { exact: true });
+  // Exercise the controls with a blank stream, without opening a real camera.
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () =>
+      document.createElement("canvas").captureStream();
+  });
+  const open = page.getByRole("button", { name: "Scan item barcode" });
+  await open.click();
+  const close = page.getByRole("button", { name: "Close", exact: true });
+  await expect(close).toBeVisible();
+  await expect(page.locator("video")).toBeAttached();
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({
+      path: process.env.QS_EVIDENCE + "/quick-stock-camera.png",
+    });
+  await close.click();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(open).toBeVisible();
+  await expect(scan).toBeFocused();
   for (const invalid of [
     "upi://pay?pa=reject-qa@invalid",
     "  https://reject-qa.invalid",
