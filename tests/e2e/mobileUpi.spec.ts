@@ -72,34 +72,56 @@ for (const [countryCode, currency, active, shown, provider] of [
               branchId: shop.branchId,
               staffId: shop.staffId,
               next: null,
-              receipts: [
-                {
-                  id: wrongSale ? "another-device" : identity,
-                  receipt: url.includes("M-VERIFY-01") ? receipt : localReceipt,
-                  verifiedUpi: "pay_Sandbox1",
-                  returnJournal: tillOnly ? undefined : journal,
-                  returnIds: url.includes("M-VERIFY-01") ? ["R0"] : [],
-                  createdAt: new Date().toISOString(),
-                  total: url.includes("M-VERIFY-01") ? amount * 2 : amount,
-                  tax: 0,
-                  currency: "INR",
-                  customer: "",
-                  method: "split",
-                  cashAmount: url.includes("M-VERIFY-01")
-                    ? cash + amount
-                    : cash,
-                  upiAmount: digital,
-                  lines: [
+              receipts: url.includes("EX-TEST")
+                ? [
                     {
-                      name: "Tea",
-                      quantity: url.includes("M-VERIFY-01") ? 2 : 1,
-                      price: amount,
-                      returnKey: "tea",
-                      returnableQuantity: 1,
+                      id: "exchange-test",
+                      receipt: "EX-TEST",
+                      exchangeFor: "M-VERIFY-01",
+                      exchangeReturn: "RF1",
+                      createdAt: new Date().toISOString(),
+                      total: 1200,
+                      tax: 0,
+                      currency: "INR",
+                      customer: "",
+                      method: "cash",
+                      received: 1200,
+                      change: 0,
+                      lines: [
+                        { name: "Tea / Small", quantity: 1, price: 1200 },
+                      ],
+                    },
+                  ]
+                : [
+                    {
+                      id: wrongSale ? "another-device" : identity,
+                      receipt: url.includes("M-VERIFY-01")
+                        ? receipt
+                        : localReceipt,
+                      verifiedUpi: "pay_Sandbox1",
+                      returnJournal: tillOnly ? undefined : journal,
+                      returnIds: url.includes("M-VERIFY-01") ? ["R0"] : [],
+                      createdAt: new Date().toISOString(),
+                      total: url.includes("M-VERIFY-01") ? amount * 2 : amount,
+                      tax: 0,
+                      currency: "INR",
+                      customer: "",
+                      method: "split",
+                      cashAmount: url.includes("M-VERIFY-01")
+                        ? cash + amount
+                        : cash,
+                      upiAmount: digital,
+                      lines: [
+                        {
+                          name: "Tea",
+                          quantity: url.includes("M-VERIFY-01") ? 2 : 1,
+                          price: amount,
+                          returnKey: "tea",
+                          returnableQuantity: 1,
+                        },
+                      ],
                     },
                   ],
-                },
-              ],
             },
           });
         if (url.endsWith("/returns/preview")) {
@@ -308,6 +330,26 @@ for (const [countryCode, currency, active, shown, provider] of [
         await expect(
           page.getByRole("button", { name: "M-VERIFY-01", exact: true }),
         ).toHaveCount(0);
+        await page.getByRole("textbox").fill("EX-TEST");
+        await page
+          .getByRole("button", { name: "Find an older receipt", exact: true })
+          .click();
+        await page
+          .getByRole("button", { name: "EX-TEST", exact: true })
+          .click();
+        await expect(
+          page.getByText(/Exchange · M-VERIFY-01 · RF1/),
+        ).toBeVisible();
+        await page.screenshot({
+          path: test.info().outputPath("replacement.png"),
+        });
+        await expect(
+          page.getByText("Cash received", { exact: true }),
+        ).toHaveCount(0);
+        await expect(page.getByText("Change", { exact: true })).toHaveCount(0);
+        await expect(
+          page.getByText("Replacement", { exact: true }),
+        ).toBeVisible();
       }
       await page.screenshot({
         path:

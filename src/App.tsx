@@ -4102,7 +4102,15 @@ function Till() {
                       locale,
                     ),
                   )}
-                {help(t(serverReceipt.method))}
+                {/* A replacement is booked at full value. Only the exchange
+                    confirmation knows the net cash paid or returned. */}
+                {help(
+                  t(
+                    serverReceipt.exchangeReturn
+                      ? "replacement"
+                      : serverReceipt.method,
+                  ),
+                )}
                 {serverReceipt.verifiedUpi &&
                   help(
                     t("providerVerified") + " · " + serverReceipt.verifiedUpi,
@@ -4130,7 +4138,8 @@ function Till() {
                       {!serverReceipt.verifiedUpi && help(t("unverified"))}
                     </>
                   )}
-                {serverReceipt.method === "cash" &&
+                {!serverReceipt.exchangeReturn &&
+                  serverReceipt.method === "cash" &&
                   serverReceipt.received != null &&
                   serverReceipt.change != null && (
                     <>
