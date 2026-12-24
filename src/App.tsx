@@ -42,6 +42,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { detailLabel, itemGlyph } from "./domain/display";
 import Feather from "@expo/vector-icons/Feather";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "./platform/useScanPermission";
@@ -2713,10 +2714,12 @@ function Till() {
                               style={{ width: "100%", height: "100%" }}
                               resizeMode="cover"
                             />
-                          ) : (
+                          ) : itemGlyph(item.visual) ? (
                             <Text style={{ fontSize: 25 }}>
-                              {item.visual || "📦"}
+                              {itemGlyph(item.visual)}
                             </Text>
+                          ) : (
+                            icon("package", 25)
                           )}
                         </View>
                         {state.cart.lines.some(
@@ -4208,8 +4211,10 @@ function Till() {
                       <Text style={styles.body}>{receipt.receipt}</Text>
                       {!!receipt.billNumber && help(receipt.billNumber)}
                       <Text style={styles.small}>
-                        {new Date(receipt.createdAt).toLocaleString(locale)} ·{" "}
-                        {receipt.customer}
+                        {detailLabel(
+                          new Date(receipt.createdAt).toLocaleString(locale),
+                          receipt.customer,
+                        )}
                       </Text>
                     </View>
                     <Text style={styles.value}>

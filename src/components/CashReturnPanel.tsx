@@ -1,3 +1,4 @@
+import { detailLabel } from "../domain/display";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
 import { ApiError, PosnicApi, type ServerReceipt } from "../services/api";
@@ -426,7 +427,7 @@ export function CashReturnPanel({
           {results.map((i) => (
             <View key={i.id}>
               {button(
-                "+ " + i.name + " · " + i.code + " · " + money(i.price),
+                "+ " + detailLabel(i.name, i.code, money(i.price)),
                 () => {
                   setBasket((prev) =>
                     prev.some((l) => l.itemId === i.id)
