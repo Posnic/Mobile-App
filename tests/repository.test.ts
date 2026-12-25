@@ -7,6 +7,7 @@ import { trainingItems, trainingShop } from "../src/data/training";
 import { SyncWorker } from "../src/services/sync";
 import { ApiError } from "../src/services/api";
 import { receiptHtml } from "../src/services/receipt";
+import { receiptText } from "../src/services/receiptText";
 
 class MemoryStore implements Storage {
   records = new Map<string, unknown>();
@@ -699,6 +700,15 @@ test("weighed item requires an explicit quantity and reductions keep the void AC
   assert.match(
     receiptHtml(sale, "Shop", (s) => s),
     /0.25 kg/,
+  );
+  assert.match(
+    receiptText(sale, "Shop", "en", (s) => s),
+    /× 0\.25 kg\n/,
+  );
+  sale.cart.lines[0]!.unit = "k\u001bg\nQA";
+  assert.match(
+    receiptText(sale, "Shop", "en", (s) => s),
+    /× 0\.25 k g QA\n/,
   );
 });
 
