@@ -1394,6 +1394,13 @@ for (const outcome of ["paid", "cancelled"] as const) {
               payment: { gatewayId, reference: "pay_Sandbox1" },
             }
           : null;
+      if (ack) {
+        await assert.rejects(
+          restarted.resolveUpi(draft, { ...ack, serverId: "   " }),
+          /invalidServer/,
+        );
+        assert.equal((await restarted.load()).upiDraft?.id, draft.id);
+      }
       storage.fail = true;
       await assert.rejects(restarted.resolveUpi(draft, ack), /disk full/);
       storage.fail = false;
@@ -1449,4 +1456,69 @@ test("UPC camera lookup preserves exact codes and refuses two different items", 
   assert.equal((await repo.scanItem(ean)).id, other.id);
   assert.equal((await repo.scanItem(upc)).id, product.id);
   assert.equal((await repo.load()).cart.lines.length, 0);
+});
+async function paidOfflineSale() {
+  const { repo, storage } = setup();
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      capabilities: { ...trainingShop.capabilities, saleSync: true },
+    },
+    trainingItems,
+  );
+  await repo.addItem(trainingItems[0]!);
+  const sale = await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  return { repo, storage, sale };
+}
+
+test("empty acknowledgements keep the paid sale queued across restart", async () => {
+  const { repo, storage, sale } = await paidOfflineSale();
+  const sent: string[] = [];
+  const connect = (serverId: string) => () => ({
+    upload: async (s: typeof sale) => {
+      sent.push(s.id);
+      return { saleId: s.id, shopId: s.shopId, branchId: s.branchId, serverId };
+    },
+  });
+  await new SyncWorker(repo, connect("")).run();
+  const reopened = new Repository(
+    storage,
+    () => "next-cart",
+    () => 1000,
+  );
+  assert.equal((await reopened.load()).outbox.length, 1);
+  await new SyncWorker(reopened, connect("   ")).run(true);
+  const pending = await reopened.load();
+  assert.equal(pending.outbox[0]?.attempts, 2);
+  assert.equal(pending.outbox[0]?.error, "savedLocally");
+  assert.equal(pending.sales[0]?.sync, "pending");
+  await new SyncWorker(reopened, connect("saved")).run(true);
+  const saved = await reopened.load();
+  assert.equal(saved.outbox.length, 0);
+  assert.equal(saved.sales[0]?.serverId, "saved");
+  assert.deepEqual(sent, [sale.id, sale.id, sale.id]);
+});
+
+test("a late upload error cannot reopen an acknowledged receipt", async () => {
+  for (const status of [0, 409]) {
+    const { repo, sale } = await paidOfflineSale();
+    const stale = new SyncWorker(repo, () => ({
+      upload: async () => {
+        await repo.acknowledge(sale.id, "accepted");
+        throw new ApiError("networkError", status);
+      },
+    }));
+    await stale.run();
+    const state = await repo.load();
+    assert.equal(state.outbox.length, 0);
+    assert.equal(state.sales[0]?.sync, "synced");
+    assert.equal(state.sales[0]?.serverId, "accepted");
+    assert.equal(stale.lastError, null);
+  }
 });

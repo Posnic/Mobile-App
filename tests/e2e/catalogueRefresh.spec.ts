@@ -262,7 +262,7 @@ test("sale survives restart during refresh and reuses its identity after a lost 
     await route.fulfill({
       json: {
         saleId: sale.id,
-        serverId: "recovered",
+        serverId: uploads.length === 2 ? "   " : "recovered",
         shopId: sale.shopId,
         branchId: sale.branchId,
       },
@@ -335,6 +335,20 @@ test("sale survives restart during refresh and reuses its identity after a lost 
     branchId: trainingShop.branchId,
   });
   expect(uploads[1]).toEqual(uploads[0]);
+  await expect(
+    page.getByText(/Saved on this phone · 1 waiting to send/),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Waiting to sync", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Needs attention", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(refresh).toBeEnabled();
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await expect.poll(() => uploads.length).toBe(3);
+  expect(uploads[2]).toEqual(uploads[0]);
   await expect(refresh).toBeEnabled();
   await page.reload();
   await expect(refresh).toBeVisible();
@@ -347,7 +361,7 @@ test("sale survives restart during refresh and reuses its identity after a lost 
   await refresh.click();
   await nextRefresh;
   await expect(refresh).toBeEnabled();
-  expect(uploads).toHaveLength(2);
+  expect(uploads).toHaveLength(3);
 });
 
 test("connection loss updates checkout before the next sync timer", async ({

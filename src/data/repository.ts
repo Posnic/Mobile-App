@@ -1358,7 +1358,8 @@ export class Repository {
         this.cancellingUpi = null;
         return null;
       }
-      if (ack.payment.gatewayId !== p.gatewayId) throw Error("invalidServer");
+      if (!ack.serverId.trim() || ack.payment.gatewayId !== p.gatewayId)
+        throw Error("invalidServer");
       const sale: Sale = {
         ...saved,
         payment: { ...p, status: "verified", reference: ack.payment.reference },
@@ -1545,6 +1546,7 @@ export class Repository {
     return this.serial(async () => {
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale) return;
+      if (!serverId.trim()) throw Error("savedLocally");
       await this.store.batch([
         { key: "sale:" + id, value: { ...sale, sync: "synced", serverId } },
         { key: "outbox:" + id, value: null },
@@ -1598,12 +1600,22 @@ export class Repository {
   }
   async retry(entry: Outbox, message: string, review = false) {
     return this.serial(async () => {
-      const attempts = entry.attempts + 1;
+      // A late failure must never recreate an acknowledged sale or undo a
+      // newer retry decision. Check inside the same queue as acknowledge().
+      const current = await this.store.get<Outbox>("outbox:" + entry.id);
+      if (
+        !current ||
+        current.state !== "pending" ||
+        current.saleId !== entry.saleId ||
+        current.attempts !== entry.attempts
+      )
+        return false;
+      const attempts = current.attempts + 1;
       const changes: Change[] = [
         {
           key: "outbox:" + entry.id,
           value: {
-            ...entry,
+            ...current,
             attempts,
             error: message,
             state: review ? "review" : "pending",
@@ -1625,6 +1637,7 @@ export class Repository {
           });
       }
       await this.store.batch(changes);
+      return true;
     });
   }
 }
