@@ -26,7 +26,11 @@ import type {
   InventoryOperation,
   InventoryReference,
 } from "../domain/inventory";
-import { inventoryPayload } from "../domain/inventory";
+import {
+  inventoryPayload,
+  reviewRows,
+  checkpointCount,
+} from "../domain/inventory";
 import { normalizeDigits } from "../domain/money";
 import { InventoryApi } from "../services/inventory";
 import { Choice, QuickStock } from "./QuickStock";
@@ -410,15 +414,26 @@ export function Inventory({
   async function openItem(item: InventoryItem) {
     setEditing(false);
     setAdjusting(false);
-    setSelected(item);
+    const pending = draft?.unfinished?.find((l) => l.item.id === item.id);
+    // Keep the original stock revision so intervening sales cause a conflict.
+    setSelected(
+      pending
+        ? {
+            ...item,
+            revision: pending.item.revision,
+            quantity: pending.item.quantity,
+          }
+        : item,
+    );
     setQuantity(
-      draft?.lines.find((l) => l.item.id === item.id)?.quantity !== undefined
-        ? String(
-            draft.lines.find((l) => l.item.id === item.id)!.quantity / 1000,
-          )
-        : draft?.mode === "count"
-          ? ""
-          : "1",
+      pending?.text ??
+        (draft?.lines.find((l) => l.item.id === item.id)?.quantity !== undefined
+          ? String(
+              draft.lines.find((l) => l.item.id === item.id)!.quantity / 1000,
+            )
+          : draft?.mode === "count"
+            ? ""
+            : "1"),
     );
     setView("item");
   }
@@ -463,9 +478,12 @@ export function Inventory({
         item.revision === previousRevision
           ? fresh
           : { ...fresh, revision: item.revision, quantity: item.quantity };
-      if (draft?.lines.some((l) => l.item.id === fresh.id)) {
+      if (draft && reviewRows(draft).some((l) => l.item.id === fresh.id)) {
         await save({
           ...draft,
+          unfinished: draft.unfinished?.map((l) =>
+            l.item.id === fresh.id ? { ...l, item: refreshLine(l.item) } : l,
+          ),
           lines: draft.lines.map((l) =>
             l.item.id === fresh.id ? { ...l, item: refreshLine(l.item) } : l,
           ),
@@ -504,7 +522,25 @@ export function Inventory({
       return;
     }
     const next = Math.max(0, Math.round(Number(raw) * 1000) + delta * 1000);
-    if (next <= 999999999) setQuantity(String(next / 1000));
+    if (next <= 999999999) changeQuantity(String(next / 1000));
+  }
+  function changeQuantity(text: string) {
+    if (
+      draft?.mode === "count" &&
+      selected &&
+      draft.state === "draft" &&
+      !busy
+    ) {
+      try {
+        const next = checkpointCount(draft, selected, text);
+        setDraft(next);
+        void store.save(next).catch(() => setMessage(t("inventoryUncertain")));
+      } catch {
+        setMessage(t("inventoryLineLimit"));
+        return;
+      }
+    }
+    setQuantity(text);
   }
   async function add() {
     if (!selected || !canWrite || !selected.tracked || (!draft && !adjusting))
@@ -534,6 +570,7 @@ export function Inventory({
       throw Error("inventoryLineLimit");
     await save({
       ...target,
+      unfinished: target.unfinished?.filter((l) => l.item.id !== selected.id),
       lines: [
         ...target.lines.filter((l) => l.item.id !== selected.id),
         { item: selected, quantity: value },
@@ -1018,7 +1055,7 @@ export function Inventory({
                   accessibilityLabel={
                     t("inventory" + d.mode) +
                     " · " +
-                    d.lines.length +
+                    reviewRows(d).length +
                     " · " +
                     new Date(d.createdAt).toLocaleDateString()
                   }
@@ -1034,7 +1071,7 @@ export function Inventory({
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={s.strong}>{t("inventory" + d.mode)}</Text>
                     <Text style={s.muted}>
-                      {d.lines.length} ·{" "}
+                      {reviewRows(d).length} ·{" "}
                       {new Date(d.createdAt).toLocaleDateString()}
                       {d.filter ? " · " + d.filter.name : ""}
                     </Text>
@@ -1193,7 +1230,7 @@ export function Inventory({
           )}
           {draft &&
             button(
-              t("inventoryReview") + " · " + draft.lines.length,
+              t("inventoryReview") + " · " + reviewRows(draft).length,
               () => setView("review"),
               true,
               "shopping-bag",
@@ -1603,7 +1640,8 @@ export function Inventory({
                       ]}
                       keyboardType="decimal-pad"
                       value={quantity}
-                      onChangeText={setQuantity}
+                      maxLength={32}
+                      onChangeText={changeQuantity}
                     />
                     {iconButton(t("inventoryIncrease"), "plus", () =>
                       stepQuantity(1),
@@ -1636,21 +1674,29 @@ export function Inventory({
             {glyph(modeIcon[draft.mode])}
             <Text style={s.strong}>{t("inventory" + draft.mode)}</Text>
             <View style={{ flex: 1 }} />
-            <Text style={s.muted}>{draft.lines.length}</Text>
+            <Text style={s.muted}>{reviewRows(draft).length}</Text>
           </View>
           {draft.operation
             ? lineText(draft.operation)
-            : draft.lines.map((l) => (
+            : reviewRows(draft).map((l) => (
                 <View key={l.item.id} style={s.card}>
                   <Text style={s.text}>
-                    {l.item.name} · {l.quantity / 1000} {l.item.unit}
+                    {l.item.name} · {l.text || "—"} {l.item.unit}
                   </Text>
+                  {l.unfinished && (
+                    <Text style={s.muted}>
+                      {t("inventoryCounted")} · {t("edit")} → {t("save")}
+                    </Text>
+                  )}
                   {draft.state === "draft" && (
                     <View style={s.row}>
                       {iconButton(t("edit"), "edit-2", () => openItem(l.item))}
                       {iconButton(t("inventoryRemoveLine"), "trash-2", () =>
                         save({
                           ...draft,
+                          unfinished: draft.unfinished?.filter(
+                            (v) => v.item.id !== l.item.id,
+                          ),
                           lines: draft.lines.filter(
                             (v) => v.item.id !== l.item.id,
                           ),
@@ -1683,7 +1729,9 @@ export function Inventory({
               {button(
                 t("inventorySubmit"),
                 submit,
-                !!draft.lines.length && !!draft.reason.trim(),
+                !!draft.lines.length &&
+                  !draft.unfinished?.length &&
+                  !!draft.reason.trim(),
                 "arrow-right",
                 true,
               )}
@@ -1709,7 +1757,7 @@ export function Inventory({
                       {t("inventoryDiscard")}?
                     </Text>
                     <Text style={s.text}>
-                      {t("inventory" + draft.mode)} · {draft.lines.length}
+                      {t("inventory" + draft.mode)} · {reviewRows(draft).length}
                     </Text>
                     {button(
                       t("cancel"),

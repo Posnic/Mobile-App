@@ -325,6 +325,20 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   await expect(
     page.getByRole("textbox", { name: "Quantity", exact: true }),
   ).toHaveValue("");
+  // A local checkpoint survives a cold start without becoming a saved line.
+  const quantity = page.getByRole("textbox", { name: "Quantity", exact: true });
+  await quantity.fill("7");
+  await quantity.blur();
+  await page.reload();
+  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Count stock · 1/ })
+    .click({ timeout: 5000 });
+  await expect(
+    page.getByText("Warehouse beans · 7 piece", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(quantity).toHaveValue("7");
   await page.getByRole("textbox", { name: "Quantity", exact: true }).fill("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(

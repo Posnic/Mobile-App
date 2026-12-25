@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { InventoryStore } from "../src/data/inventory";
 import {
   inventoryPayload,
+  checkpointCount,
+  reviewRows,
   type InventoryDraft,
   type InventoryItem,
 } from "../src/domain/inventory";
@@ -210,4 +212,40 @@ test("offline exact scans retain alternate codes and respect filters before pagi
     (await store.cached("items", code, 0, 5, supplier)).map((r) => r.id),
     ["similar", "alternate", "primary"],
   );
+});
+
+test("unfinished counts survive a restart without being sent or replacing confirmed lines", async () => {
+  const memory = new Memory();
+  const store = new InventoryStore(memory, trainingShop);
+  const a = checkpointCount(draft, item, "7.");
+  const b = checkpointCount(a, { ...item, id: "two" }, "0");
+  const work = [store.save(a), store.save(b)];
+  const [restored] = await store.drafts();
+  await Promise.all(work);
+  assert.deepEqual(
+    reviewRows(restored!).map((l) => l.text),
+    ["7.", "0"],
+  );
+  assert.equal(restored!.lines[0]!.quantity, 0);
+  assert.throws(() => inventoryPayload(restored!), /inventoryReviewRequired/);
+  assert.deepEqual(
+    await new InventoryStore(memory, {
+      ...trainingShop,
+      branchId: "other",
+    }).drafts(),
+    [],
+  );
+  const blank = checkpointCount(b, item, "");
+  assert.equal(reviewRows(blank).find((l) => l.item.id === item.id)?.text, "");
+  assert.throws(() => inventoryPayload(blank), /inventoryReviewRequired/);
+  const reverted = checkpointCount(
+    checkpointCount(blank, item, "0"),
+    { ...item, id: "two" },
+    "",
+  );
+  assert.deepEqual(inventoryPayload(reverted), inventoryPayload(draft));
+  const delayed = store.save(blank);
+  await store.discard(blank);
+  await delayed;
+  assert.deepEqual(await store.drafts(), []);
 });

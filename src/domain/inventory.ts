@@ -52,8 +52,40 @@ export interface InventoryDraft {
   state: "draft" | "sending" | "submitted";
   lines: { item: InventoryItem; quantity: number }[];
   operation?: InventoryOperation;
+  // Local editor checkpoints are never stock movements or API lines.
+  unfinished?: { item: InventoryItem; text: string }[];
+}
+export function reviewRows(draft: InventoryDraft) {
+  const pending = draft.unfinished || [];
+  const ids = new Set(pending.map((l) => l.item.id));
+  return [
+    ...pending.map((l) => ({ ...l, unfinished: true })),
+    ...draft.lines
+      .filter((l) => !ids.has(l.item.id))
+      .map((l) => ({
+        item: l.item,
+        text: String(l.quantity / 1000),
+        unfinished: false,
+      })),
+  ];
+}
+export function checkpointCount(
+  draft: InventoryDraft,
+  item: InventoryItem,
+  text: string,
+): InventoryDraft {
+  if (draft.mode !== "count" || draft.state !== "draft" || !item.tracked)
+    return draft;
+  const rest = draft.unfinished?.filter((l) => l.item.id !== item.id) || [];
+  const saved = draft.lines.find((l) => l.item.id === item.id);
+  const original = saved ? String(saved.quantity / 1000) : "";
+  if (text === original) return { ...draft, unfinished: rest };
+  const next = { ...draft, unfinished: [...rest, { item, text }] };
+  if (reviewRows(next).length > 200) throw Error("inventoryLineLimit");
+  return next;
 }
 export function inventoryPayload(draft: InventoryDraft) {
+  if (draft.unfinished?.length) throw Error("inventoryReviewRequired");
   if (!draft.reason.trim() || !draft.lines.length || draft.lines.length > 200)
     throw Error("inventoryReviewRequired");
   const seen = new Set<string>();

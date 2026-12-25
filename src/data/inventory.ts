@@ -19,6 +19,7 @@ export class InventoryStore {
       ":";
   }
   async drafts() {
+    await this.tail;
     const rows = await this.storage.list<InventoryDraft>(
       this.prefix + "draft:",
     );
@@ -105,6 +106,7 @@ export class InventoryStore {
     }
   }
   async discard(draft: InventoryDraft) {
+    await this.tail;
     if (
       draft.state !== "draft" &&
       draft.operation?.state !== "cancelled" &&
