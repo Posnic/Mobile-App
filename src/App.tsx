@@ -580,12 +580,17 @@ function Till() {
       active = false;
     };
   }, [visibleImageSignature, locked]);
-  const refresh = useCallback(async () => {
-    if (repo) {
-      setState(await repo.load());
-      setDirectJobs(await repo.directPrintJobs());
-    }
-  }, [repo]);
+  const refresh = useCallback(
+    async (onLoaded?: () => void) => {
+      if (repo) {
+        setState(await repo.load());
+        // Keep basket and screen changes in the same render, before print I/O.
+        onLoaded?.();
+        setDirectJobs(await repo.directPrintJobs());
+      }
+    },
+    [repo],
+  );
   useEffect(() => setItemPage(0), [query, category, favouritesOnly]);
   // Loading the basket returns a fresh favourites array. Only its contents,
   // while filtering favourites, can change the catalogue query. Depending on
@@ -1243,7 +1248,7 @@ function Till() {
     });
     return () => listener.remove();
   }, [pinEnabled]);
-  async function run(fn: () => Promise<void>) {
+  async function run(fn: () => Promise<void>, next?: Screen) {
     if (actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
@@ -1251,7 +1256,7 @@ function Till() {
     setNotice("");
     try {
       await fn();
-      await refresh();
+      await refresh(next ? () => go(next) : undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "unknownError");
     } finally {
@@ -3217,8 +3222,7 @@ function Till() {
                       : undefined,
                   );
                   setHoldDraft(null);
-                  go("held");
-                }),
+                }, "held"),
               false,
               !state.cart.lines.length,
             )}
@@ -3802,12 +3806,8 @@ function Till() {
               <Pressable
                 key={cart.id}
                 style={styles.menu}
-                onPress={() =>
-                  void run(async () => {
-                    await repo.resume(cart.id);
-                    go("cart");
-                  })
-                }
+                disabled={busy}
+                onPress={() => void run(() => repo.resume(cart.id), "cart")}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.body}>
