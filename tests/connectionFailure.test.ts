@@ -64,6 +64,16 @@ test("diagnostics separate timeout, refused access, invalid responses and HTTP s
     responseReason("/mobile/v1/bootstrap", 401, null, "", true),
     "serverSignIn",
   );
+  for (const [message, key] of [
+    ["UPI is disabled for this branch or account.", "paymentDisabled"],
+    ["Split payments are disabled.", "paymentDisabled"],
+    ["Payment method is disabled.", "paymentDisabled"],
+    ["Unexpected text", "permissionDenied"],
+  ] as const)
+    assert.equal(
+      responseReason("/mobile/v1/sales", 403, null, message, true),
+      key,
+    );
   const t = translator("en");
   const hint = describeConnection(t, "networkError", base + "?code=secret");
   assert.match(hint, /192\.168\.50\.4:5555/);

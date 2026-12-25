@@ -1,3 +1,4 @@
+import { receiptStatus } from "./receipt";
 import { lineAmounts } from "../domain/money";
 import type { Sale } from "../domain/types";
 export function receiptText(
@@ -23,13 +24,7 @@ export function receiptText(
     }).format(n / 100);
   return [
     clean(shop),
-    t(
-      sale.training
-        ? "trainingReceipt"
-        : sale.sync === "synced"
-          ? "receipt"
-          : "offlineReceipt",
-    ),
+    clean(receiptStatus(sale, t)),
     clean(sale.receipt),
     new Date(sale.createdAt).toLocaleString(locale),
     "────────────────────",

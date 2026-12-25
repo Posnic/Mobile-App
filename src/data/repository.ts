@@ -1215,6 +1215,8 @@ export class Repository {
             "trainingReceipt",
             "receipt",
             "offlineReceipt",
+            "review",
+            "split",
             "total",
             "tax",
             "cash",
