@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { credentials } from "../platform/credentials";
-import { PosnicApi } from "./api";
+import { ApiError, PosnicApi } from "./api";
 import type { Shop } from "../domain/types";
 import type {
   InventoryDraft,
@@ -309,6 +309,22 @@ export class InventoryApi {
       );
   }
   async history(itemId: string, before = "") {
+    const path =
+      "/mobile/v1/inventory/items/" +
+      encodeURIComponent(itemId) +
+      "/history" +
+      (before ? "?before=" + encodeURIComponent(before) : "");
+    const token = await credentials.get(this.shop.baseUrl!);
+    if (!token) throw Error("serverSignIn");
+    // Retry this read once without replaying stock changes or switching sessions.
+    const read = () => this.api.request(path, undefined, token);
+    const response = await read().catch(async (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 502) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      if ((await credentials.get(this.shop.baseUrl!)) !== token)
+        throw Error("serverSignIn");
+      return read();
+    });
     return z
       .object({
         rows: z.array(
@@ -325,13 +341,6 @@ export class InventoryApi {
         ),
         next: z.string().nullable(),
       })
-      .parse(
-        await this.request(
-          "items/" +
-            encodeURIComponent(itemId) +
-            "/history" +
-            (before ? "?before=" + encodeURIComponent(before) : ""),
-        ),
-      );
+      .parse(response);
   }
 }

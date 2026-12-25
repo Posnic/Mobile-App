@@ -1028,12 +1028,17 @@ for (const entry of ["Count stock", "Find stock"])
     page,
   }) => {
     let writes = 0;
+    const historyReads: string[] = [];
     await page.route("http://192.168.50.4:5555/api/**", async (route) => {
       const url = route.request().url();
       if (url.includes("/inventory/") && route.request().method() === "POST")
         writes++;
-      if (url.includes("/history"))
+      if (url.includes("/history")) {
+        historyReads.push(route.request().method() + " " + url);
+        if (entry === "Find stock" && historyReads.length === 1)
+          return route.fulfill({ status: 502, body: "Bad Gateway" });
         return route.fulfill({ json: { rows: [], next: null } });
+      }
       await route.fulfill({
         json: url.includes("runtime-info")
           ? {
@@ -1082,6 +1087,9 @@ for (const entry of ["Count stock", "Find stock"])
     await expect(
       page.getByText("Stock is not tracked", { exact: true }),
     ).toBeVisible();
+    expect(historyReads).toHaveLength(entry === "Find stock" ? 2 : 1);
+    expect(new Set(historyReads).size).toBe(1);
+    expect(historyReads[0]).toMatch(/^GET /);
     expect(writes).toBe(0);
   });
 
