@@ -274,8 +274,9 @@ export function CashReturnPanel({
               i.name +
                 " × " +
                 i.quantity +
-                " · " +
-                (i.damaged ? labels.damaged : labels.restock),
+                (i.quickSale
+                  ? ""
+                  : " · " + (i.damaged ? labels.damaged : labels.restock)),
             )}
           </View>
         ))}
@@ -371,7 +372,11 @@ export function CashReturnPanel({
         return (
           <View key={key}>
             {field(
-              l.name + " (0–" + l.quantity + ")",
+              l.name +
+                (l.quickSale ? " · " + money(l.price) : "") +
+                " (0–" +
+                l.quantity +
+                ")",
               current.value,
               (value) => {
                 const v = normalizeDigits(value);
@@ -380,7 +385,8 @@ export function CashReturnPanel({
               },
               { numeric: true, testID: "return-qty-" + n },
             )}
-            {Number(current.value) > 0 &&
+            {!l.quickSale &&
+              Number(current.value) > 0 &&
               button(current.damaged ? labels.damaged : labels.restock, () =>
                 setDraft({
                   ...draft,
