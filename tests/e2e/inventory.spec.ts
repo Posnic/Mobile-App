@@ -334,8 +334,49 @@ async function startCountBeforeStockChange(page: Page) {
     page.getByRole("textbox", { name: "Quantity", exact: true }),
   ).toHaveValue("");
   const quantity = page.getByRole("textbox", { name: "Quantity", exact: true });
+  // Hold the first checkpoint read so a fast reload cannot hide the race.
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const request = original.call(this, key);
+      if (String(key).includes(":draft:")) {
+        IDBObjectStore.prototype.get = original;
+        const setter = Object.getOwnPropertyDescriptor(
+          IDBRequest.prototype,
+          "onsuccess",
+        )!.set!;
+        Object.defineProperty(request, "onsuccess", {
+          set(callback) {
+            setter.call(request, (event: Event) => {
+              window.addEventListener(
+                "resume-draft-read",
+                () => callback.call(request, event),
+                { once: true },
+              );
+              document.body.dataset.draftHeld = "yes";
+            });
+          },
+        });
+      }
+      return request;
+    };
+  });
+  await quantity.fill("1");
+  await page.waitForFunction(() => document.body.dataset.draftHeld === "yes");
   await quantity.fill("7");
   await quantity.blur();
+  const card = page.getByTestId("count-quantity-card");
+  await expect(card).toHaveAttribute("aria-busy", "true");
+  const mayLeave = () =>
+    page.evaluate(() =>
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    );
+  expect(await mayLeave()).toBe(false);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("resume-draft-read")),
+  );
+  await expect(card).not.toHaveAttribute("aria-busy", "true");
+  expect(await mayLeave()).toBe(true);
   balance = 12000;
   return quantity;
 }
