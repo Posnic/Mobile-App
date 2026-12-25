@@ -337,6 +337,10 @@ function Till() {
     [selectedSale, setLastSale] = useState<Sale | null>(null);
   const lastSale =
     state?.sales.find((sale) => sale.id === selectedSale?.id) ?? selectedSale;
+  const reviewSale = lastSale?.sync === "review" && !lastSale.training;
+  const reviewReason = reviewSale
+    ? state?.outbox.find((entry) => entry.saleId === lastSale.id)?.error
+    : undefined;
   useEffect(() => setConfirmReprint(false), [selectedSale?.id]);
   const [cameraPermission, requestCameraPermission] = useScanPermission();
   const scannerHandled = useRef(false),
@@ -3485,8 +3489,8 @@ function Till() {
               <>
                 {!receiptDetails && (
                   <View style={styles.center}>
-                    {icon("check", 28)}
-                    {heading(t("saved"))}
+                    {icon(reviewSale ? "alert-circle" : "check", 28)}
+                    {heading(t(reviewSale ? "review" : "saved"))}
                   </View>
                 )}
                 {lastSale.payment.method === "upi" &&
@@ -3535,7 +3539,7 @@ function Till() {
                   formatMoney(lastSale.total, lastSale.currency, locale),
                 )}
                 {message(
-                  lastSale.sync === "review" && !lastSale.training
+                  reviewSale
                     ? t("savedLocally") + " · " + t("review")
                     : t(
                         lastSale.training
@@ -3545,6 +3549,9 @@ function Till() {
                             : "savedLocally",
                       ),
                 )}
+                {reviewReason &&
+                  reviewReason !== connectionError &&
+                  help(t(reviewReason))}
                 <Text selectable style={styles.body} testID="receipt-number">
                   {lastSale.receipt}
                 </Text>
@@ -3643,6 +3650,7 @@ function Till() {
                   </Text>
                 )}
                 {lastSale.tillPrint &&
+                  !reviewSale &&
                   shop.capabilities.printStatus &&
                   button(
                     t("refresh"),
@@ -3772,7 +3780,8 @@ function Till() {
                       }
                     }),
                   false,
-                  shop.permissions.receiptPrint !== true,
+                  shop.permissions.receiptPrint !== true ||
+                    (reviewSale && state.settings.printer === "till"),
                 )}
               </>
             ) : (

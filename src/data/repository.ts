@@ -1506,6 +1506,7 @@ export class Repository {
       if (!queued) await this.authorized("receiptPrint");
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale || sale.training) throw new Error("deviceUnavailable");
+      if (sale.sync === "review") throw new Error("review");
       if (await this.store.get("print:" + id))
         throw new Error("printCheckPaper");
       if (sale.tillPrint === "queued" && !queued) return;
@@ -1566,7 +1567,11 @@ export class Repository {
         if (sale)
           changes.push({
             key: "sale:" + sale.id,
-            value: { ...sale, sync: "review" },
+            value: {
+              ...sale,
+              sync: "review",
+              ...(sale.tillPrint === "pending" ? { tillPrint: undefined } : {}),
+            },
           });
       }
       await this.store.batch(changes);

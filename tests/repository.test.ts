@@ -233,14 +233,25 @@ test("successful sync acknowledges once; permanent rejection keeps paid receipt 
   assert.equal((await repo.load()).outbox.length, 0);
   await repo.addItem(trainingItems[0]!);
   cart = (await repo.load()).cart;
-  await repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 });
+  const paid = await repo.checkout(cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  await repo.queueTillPrint(paid.id);
   await new SyncWorker(repo, () => ({
     upload: async () => {
       throw new ApiError("permissionDenied", 403);
     },
   })).run();
   assert.equal((await repo.load()).outbox[0]?.state, "review");
-  assert.ok((await repo.load()).sales.some((s) => s.sync === "review"));
+  const rejected = (await repo.load()).sales.find((s) => s.sync === "review");
+  assert.ok(rejected);
+  await assert.rejects(repo.queueTillPrint(rejected.id), /review/);
+  assert.equal(
+    (await repo.load()).sales.find((s) => s.id === rejected.id)?.tillPrint,
+    undefined,
+  );
 });
 test("receipt escapes merchant and item markup", async () => {
   const { repo } = setup();
