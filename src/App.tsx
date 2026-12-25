@@ -1,3 +1,4 @@
+import { itemBarcodeTypes } from "./domain/scanning";
 import {
   verifiedToken,
   decision,
@@ -886,6 +887,7 @@ function Till() {
 
   // Inventory writes bypass the sale catalogue. Coalesce a scanning batch
   // and wait for any older snapshot to finish before fetching the new one.
+  const [networkDisconnected, setNetworkDisconnected] = useState(false);
   const [inventoryOffline, setInventoryOffline] = useState(false);
   const [inventoryChanged, setInventoryChanged] = useState(false);
   useEffect(() => {
@@ -1005,10 +1007,27 @@ function Till() {
     const listener = AppState.addEventListener("change", (value) => {
       if (value === "active") void syncNow(true);
     });
+    // Show loss of connectivity immediately without moving payment controls.
+    // Local tills do not require internet access. Only a device disconnect
+    // changes this hint, and a late initial reading must not replace an event.
+    let initialPending = true;
     const network = Network.addNetworkStateListener((value) => {
+      if (value.isConnected === undefined) return;
+      initialPending = false;
+      setNetworkDisconnected(!value.isConnected);
       if (value.isConnected) void syncNow(true);
     });
+    void Network.getNetworkStateAsync().then(
+      (value) => {
+        if (initialPending && value.isConnected !== undefined)
+          setNetworkDisconnected(!value.isConnected);
+      },
+      () => {
+        // Server sync still reports failures when network state is unavailable.
+      },
+    );
     return () => {
+      initialPending = false;
       clearInterval(timer);
       listener.remove();
       network.remove();
@@ -1326,10 +1345,10 @@ function Till() {
     setScreen("options");
   }
   const [unmatchedBarcode, setUnmatchedBarcode] = useState("");
-  async function acceptProductScan(value: string) {
+  async function acceptProductScan(value: string, format?: string) {
     let item: Item;
     try {
-      item = await repo!.scanItem(value);
+      item = await repo!.scanItem(value, format);
       setUnmatchedBarcode("");
     } catch (e) {
       if (e instanceof Error && e.message === "noMatch")
@@ -2353,18 +2372,8 @@ function Till() {
             <CameraView
               style={styles.camera}
               facing="back"
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  "qr",
-                  "ean13",
-                  "ean8",
-                  "code128",
-                  "code39",
-                  "upc_a",
-                  "upc_e",
-                ],
-              }}
-              onBarcodeScanned={({ data }) => {
+              barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+              onBarcodeScanned={({ data, type }) => {
                 if (scannerHandled.current) return;
                 scannerHandled.current = true;
                 if (!shop) {
@@ -2378,7 +2387,7 @@ function Till() {
                 } else {
                   go("sell");
                   void run(async () => {
-                    await acceptProductScan(data);
+                    await acceptProductScan(data, type);
                   });
                 }
               }}
@@ -5530,6 +5539,7 @@ function Till() {
                     {
                       backgroundColor:
                         connectionError ||
+                        networkDisconnected ||
                         inventoryOffline ||
                         state?.outbox.length
                           ? palette.muted
@@ -5554,7 +5564,7 @@ function Till() {
                             : "review"
                           : state?.outbox.length
                             ? "pending"
-                            : inventoryOffline
+                            : networkDisconnected || inventoryOffline
                               ? "offlineWorking"
                               : "ready",
                   )}

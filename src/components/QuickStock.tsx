@@ -8,7 +8,12 @@ import {
   Platform,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
-import { isItemScan } from "../domain/scanning";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
@@ -140,7 +145,7 @@ export function QuickStock({
     setPrice(row ? String(row.selling) : "");
     setSupplier(row?.supplierId || "");
   }
-  function lookup(code: string) {
+  function lookup(code: string, format?: string) {
     return run(async () => {
       setCamera(false);
       if (code && !isItemScan(code)) return rejectScan();
@@ -148,7 +153,17 @@ export function QuickStock({
       setChoices([]);
       if (!code.trim()) return;
       const request = ++revision.current;
-      const result = await api.quickLookup(code.trim());
+      let result = await api.quickLookup(code.trim());
+      const alternate = cameraAlternate(code, format);
+      if (alternate && request === revision.current) {
+        const other = await api.quickLookup(alternate);
+        if (!result.rows || !other.rows) throw Error("Check the shop server.");
+        if (other.exact) {
+          result = result.exact
+            ? { ...result, rows: combineScans(result.rows, other.rows) }
+            : other;
+        }
+      }
       if (request !== revision.current) return;
       if (!result.rows) throw Error("Check the shop server.");
       if (!result.rows.length) {
@@ -316,23 +331,12 @@ export function QuickStock({
             {camera && (
               <CameraView
                 style={{ minHeight: 220, maxHeight: 220 }}
-                barcodeScannerSettings={{
-                  barcodeTypes: [
-                    "ean13",
-                    "ean8",
-                    "code128",
-                    "code39",
-                    "qr",
-                    "upc_a",
-                    "upc_e",
-                    "itf14",
-                  ],
-                }}
+                barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
                 onMountError={() => {
                   setCamera(false);
                   setMessage(t("cameraPermission"));
                 }}
-                onBarcodeScanned={(e) => lookup(e.data)}
+                onBarcodeScanned={(e) => lookup(e.data, e.type)}
               />
             )}
             {choices.map((r) => (

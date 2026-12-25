@@ -347,3 +347,36 @@ test("sale survives restart during refresh and reuses its identity after a lost 
   await expect(refresh).toBeEnabled();
   expect(uploads).toHaveLength(2);
 });
+
+test("connection loss updates checkout before the next sync timer", async ({
+  page,
+  context,
+}) => {
+  await signInToTestTill(page, async () => trainingItems);
+  await page.getByTestId("item-coffee").click();
+  await page.getByTestId("view-cart").click();
+  await page.getByTestId("take-payment").click();
+  await page.getByRole("button", { name: /^Cash / }).click();
+  const cash = page.getByTestId("cash-received");
+  await cash.fill("200");
+  const finish = page.getByTestId("finish-cash");
+  await expect(finish).toBeEnabled();
+  const chip = page.getByRole("button", {
+    name: "Connection & sync",
+    exact: true,
+  });
+  await expect(chip).toHaveText(/Ready/);
+  const before = await finish.boundingBox();
+  await context.setOffline(true);
+  try {
+    await expect(chip).toContainText("Working offline", { timeout: 3000 });
+  } finally {
+    await page.screenshot({ path: test.info().outputPath("network-drop.png") });
+  }
+  await expect(cash).toHaveValue("200");
+  expect((await finish.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  await context.setOffline(false);
+  await expect(chip).toContainText("Ready");
+  await expect(cash).toHaveValue("200");
+  await expect(page.getByTestId("receipt-number")).toHaveCount(0);
+});

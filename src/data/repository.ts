@@ -21,7 +21,11 @@ import type {
 import { quickCode, totals } from "../domain/money";
 import { receiptSources } from "../services/receiptWording";
 import { trainingItems, trainingShop } from "./training";
-import { resolveProductScan } from "../domain/scanning";
+import {
+  resolveProductScan,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import type { DirectPrintJob } from "../domain/types";
 import { receiptsToPrune, printNeedsAttention } from "../domain/retention";
 import { photoReady, photoScore, type PhotoDraft } from "../domain/photoOrders";
@@ -805,10 +809,20 @@ export class Repository {
       return cart.id;
     });
   }
-  async scanItem(input: string): Promise<Item> {
+  async scanItem(input: string, format?: string): Promise<Item> {
     const barcode = input.replace(/[\r\n]+$/, "");
-    const { items } = await this.catalogue({ barcode, limit: 2 });
-    return resolveProductScan(items, input);
+    // Keep both encodings on the same catalogue revision during a refresh.
+    return this.serial(async () => {
+      const { items } = await this.queryCatalogue({ barcode, limit: 2 });
+      const alternate = cameraAlternate(barcode, format);
+      const matches = alternate
+        ? combineScans(
+            items,
+            (await this.queryCatalogue({ barcode: alternate, limit: 2 })).items,
+          )
+        : items;
+      return resolveProductScan(matches, input, format);
+    });
   }
   async scanProduct(input: string): Promise<string> {
     const item = await this.scanItem(input);
