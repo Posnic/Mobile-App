@@ -1503,6 +1503,73 @@ export function Inventory({
                 .join(" · ")}
             </Text>
           </View>
+          {!editing &&
+            (adjusting || draft?.state === "draft") &&
+            canWrite &&
+            selected.tracked && (
+              <>
+                <Text style={s.text}>
+                  {t(
+                    adjusting || draft?.mode === "count"
+                      ? "inventoryCounted"
+                      : "quantity",
+                  )}
+                  {!!selected.unit.trim() && (
+                    <Text style={s.muted}> ({selected.unit.trim()})</Text>
+                  )}
+                </Text>
+                <View
+                  ref={quantityCard}
+                  testID="count-quantity-card"
+                  aria-busy={savingQuantity}
+                  style={[s.card, { gap: 10, padding: 12 }]}
+                >
+                  <View style={[s.row, { flexWrap: "nowrap" }]}>
+                    {iconButton(t("inventoryDecrease"), "minus", () =>
+                      stepQuantity(-1),
+                    )}
+                    <TextInput
+                      ref={quantityInput}
+                      accessibilityLabel={t("quantity")}
+                      style={[
+                        s.input,
+                        {
+                          flex: 1,
+                          minWidth: 0,
+                          width: 0,
+                          fontSize: 30,
+                          textAlign: "center",
+                          fontWeight: "600",
+                        },
+                      ]}
+                      keyboardType="decimal-pad"
+                      value={quantity}
+                      maxLength={32}
+                      onChangeText={changeQuantity}
+                    />
+                    {iconButton(t("inventoryIncrease"), "plus", () =>
+                      stepQuantity(1),
+                    )}
+                  </View>
+                  {button(
+                    t(adjusting ? "inventoryReview" : "save"),
+                    add,
+                    !adjusting ||
+                      (!!quantity.trim() &&
+                        Math.round(
+                          Number(
+                            normalizeDigits(quantity).replace(
+                              /[,\u066b]/g,
+                              ".",
+                            ),
+                          ) * 1000,
+                        ) !== selected.quantity),
+                    "check",
+                    true,
+                  )}
+                </View>
+              </>
+            )}
           {!adjusting &&
             !editing &&
             canWrite &&
@@ -1745,73 +1812,6 @@ export function Inventory({
               <Text style={s.text}>{t("stockEnableAtTill")}</Text>
             </View>
           )}
-          {!editing &&
-            (adjusting || draft?.state === "draft") &&
-            canWrite &&
-            selected.tracked && (
-              <>
-                <Text style={s.text}>
-                  {t(
-                    adjusting || draft?.mode === "count"
-                      ? "inventoryCounted"
-                      : "quantity",
-                  )}
-                  {!!selected.unit.trim() && (
-                    <Text style={s.muted}> ({selected.unit.trim()})</Text>
-                  )}
-                </Text>
-                <View
-                  ref={quantityCard}
-                  testID="count-quantity-card"
-                  aria-busy={savingQuantity}
-                  style={[s.card, { gap: 10, padding: 12 }]}
-                >
-                  <View style={[s.row, { flexWrap: "nowrap" }]}>
-                    {iconButton(t("inventoryDecrease"), "minus", () =>
-                      stepQuantity(-1),
-                    )}
-                    <TextInput
-                      ref={quantityInput}
-                      accessibilityLabel={t("quantity")}
-                      style={[
-                        s.input,
-                        {
-                          flex: 1,
-                          minWidth: 0,
-                          width: 0,
-                          fontSize: 30,
-                          textAlign: "center",
-                          fontWeight: "600",
-                        },
-                      ]}
-                      keyboardType="decimal-pad"
-                      value={quantity}
-                      maxLength={32}
-                      onChangeText={changeQuantity}
-                    />
-                    {iconButton(t("inventoryIncrease"), "plus", () =>
-                      stepQuantity(1),
-                    )}
-                  </View>
-                  {button(
-                    t(adjusting ? "inventoryReview" : "save"),
-                    add,
-                    !adjusting ||
-                      (!!quantity.trim() &&
-                        Math.round(
-                          Number(
-                            normalizeDigits(quantity).replace(
-                              /[,\u066b]/g,
-                              ".",
-                            ),
-                          ) * 1000,
-                        ) !== selected.quantity),
-                    "check",
-                    true,
-                  )}
-                </View>
-              </>
-            )}
         </>
       )}
       {view === "review" && draft && (

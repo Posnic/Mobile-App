@@ -1377,6 +1377,13 @@ for (const entry of ["Count stock", "Find stock"])
       ).toBeLessThan(2);
       if (count) {
         await expect(btn("Save")).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 320, height: 640 });
+        await expect(field("Quantity")).toBeInViewport({ ratio: 1 });
+        await expect(btn("Save")).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          path: info.outputPath("count-compact.png"),
+        });
+        await page.setViewportSize({ width: 390, height: 750 });
         await field("Quantity").fill("4");
       }
       await page.screenshot({
