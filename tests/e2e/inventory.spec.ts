@@ -331,9 +331,21 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   await quantity.blur();
   await page.reload();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
-  await page
-    .getByRole("button", { name: /Count stock · 1/ })
-    .click({ timeout: 5000 });
+  const resume = page.getByRole("button", {
+    name: "Review · Count stock · Warehouse beans · 7 piece",
+    exact: true,
+  });
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  // Simulate opening a new count by mistake after a cold start.
+  await page.getByRole("button", { name: "Count stock", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Review · 0", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: "test-results/inventory-resume-count.png" });
+  await resume.click();
   await expect(
     page.getByText("Warehouse beans · 7 piece", { exact: true }),
   ).toBeVisible();
@@ -346,6 +358,12 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Review · Count stock · Warehouse beans · 0 piece",
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Count stock · 1/ }).click();
   await expect(
     page.getByText("Warehouse beans · 0 piece", { exact: true }),
