@@ -2118,7 +2118,8 @@ export class MobileAssist {
         conversation_id: conversation,
         receipt_context: receiptContext,
         cart_review: check || movementItemId ? undefined : cartReview,
-        checkout_draft: check || movementItemId || cartReview ? undefined : checkoutDraft,
+        checkout_draft:
+          check || movementItemId || cartReview ? undefined : checkoutDraft,
         movement_item_id: movementItemId,
         basket_selection: check,
         ...modelFields(model),

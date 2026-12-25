@@ -3307,7 +3307,8 @@ export function AssistChat({
                       .map((line) => line.qty + " x " + line.item_id)
                       .join("\n"),
                   }
-                : reply.checkout_draft_active && canApplyChanges &&
+                : reply.checkout_draft_active &&
+                    canApplyChanges &&
                     pending?.checkoutDraft?.branch_id === branchId
                   ? pending?.checkoutDraft
                   : undefined,
