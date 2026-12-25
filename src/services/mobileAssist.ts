@@ -761,6 +761,7 @@ const turn = z.object({
   conversation_id: id.optional(),
   exchange_id: z.string().uuid().optional(),
   cash_review: id.optional(),
+  checkout_draft_active: z.literal(true).optional(),
   revision: z.number().int().nonnegative().safe().optional(),
   receipt_summary: checkoutSummary.optional(),
   kitchen_review: id.optional(),

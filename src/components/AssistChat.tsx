@@ -539,6 +539,7 @@ type Entry = {
   };
   settled?: boolean;
   basket?: AssistTurn["receipt_summary"];
+  checkoutDraft?: { branch_id: string; lines_text: string };
   suspendedSale?: {
     splitFields?: Record<string, string>;
     reply: AssistTurn;
@@ -3190,13 +3191,8 @@ export function AssistChat({
             entry.model,
             entry.selection?.check,
             entry.selection?.movementItemId,
-            pending?.basket?.lines && branchId
-              ? {
-                  branch_id: branchId,
-                  lines_text: pending.basket.lines
-                    .map((line) => line.qty + " x " + line.item_id)
-                    .join("\n"),
-                }
+            canApplyChanges && pending?.checkoutDraft?.branch_id === branchId
+              ? pending?.checkoutDraft
               : undefined,
           )
           .finally(async () => {
@@ -3303,6 +3299,18 @@ export function AssistChat({
             reply,
             refund,
             basket,
+            checkoutDraft:
+              basket?.lines && branchId
+                ? {
+                    branch_id: branchId,
+                    lines_text: basket.lines
+                      .map((line) => line.qty + " x " + line.item_id)
+                      .join("\n"),
+                  }
+                : reply.checkout_draft_active && canApplyChanges &&
+                    pending?.checkoutDraft?.branch_id === branchId
+                  ? pending?.checkoutDraft
+                  : undefined,
           });
           if (reply.conversation_id) setConversation(reply.conversation_id);
           if (
