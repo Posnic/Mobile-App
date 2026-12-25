@@ -155,6 +155,35 @@ export function Inventory({
       shop.permissions.inventoryWrite === true,
     ),
     [scanning, setScanning] = useState(false);
+  // The original revision protects a draft from overwriting an intervening
+  // sale. A read for the on-hand label must never rebase that revision.
+  const [resumedCount, setResumedCount] = useState(false);
+  const [currentStock, setCurrentStock] = useState<InventoryItem | null>(null);
+  useEffect(() => {
+    if (view !== "item" || !resumedCount || !selected || offline) return;
+    let active = true;
+    setCurrentStock(null);
+    void api
+      .catalogue(
+        "items",
+        selected.barcode ? "" : selected.sku || selected.name,
+        "",
+        selected.barcode || "",
+      )
+      .then((page) => {
+        if (!active || !page.permissions.read) return;
+        const match = page.rows.find((r) => r.id === selected.id);
+        if (match && "tracked" in match && match.tracked && match.active)
+          setCurrentStock(match);
+      })
+      .catch(() => {
+        // Still allow offline counting. Never present a cached balance as current.
+        if (active) setCurrentStock(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, view, resumedCount, selected, offline]);
   const [permission, requestPermission] = useScanPermission();
   useEffect(
     () => setCanWrite(shop.permissions.inventoryWrite === true),
@@ -411,10 +440,12 @@ export function Inventory({
     await save(value);
     await browse("items", selectedFilter);
   }
-  async function openItem(item: InventoryItem) {
+  async function openItem(item: InventoryItem, fromReview = false) {
     setEditing(false);
     setAdjusting(false);
     const pending = draft?.unfinished?.find((l) => l.item.id === item.id);
+    setResumedCount(draft?.mode === "count" && (fromReview || !!pending));
+    setCurrentStock(null);
     // Keep the original stock revision so intervening sales cause a conflict.
     setSelected(
       pending
@@ -1369,11 +1400,22 @@ export function Inventory({
                 <Text style={s.heading}>{selected.name}</Text>
                 {selected.tracked && (
                   <Text style={s.text}>
-                    {t("inventoryOnHand")}:{" "}
+                    {t(
+                      resumedCount ? "inventoryCountStart" : "inventoryOnHand",
+                    )}
+                    :{" "}
                     {selected.quantity === null
                       ? "—"
                       : selected.quantity / 1000}{" "}
                     {selected.unit}
+                  </Text>
+                )}
+                {selected.tracked && resumedCount && (
+                  <Text style={s.strong} accessibilityLiveRegion="polite">
+                    {t("inventoryOnHand")}:{" "}
+                    {offline || currentStock?.quantity == null
+                      ? "—"
+                      : currentStock.quantity / 1000 + " " + currentStock.unit}
                   </Text>
                 )}
               </View>
@@ -1731,7 +1773,9 @@ export function Inventory({
                   )}
                   {draft.state === "draft" && (
                     <View style={s.row}>
-                      {iconButton(t("edit"), "edit-2", () => openItem(l.item))}
+                      {iconButton(t("edit"), "edit-2", () =>
+                        openItem(l.item, true),
+                      )}
                       {iconButton(t("inventoryRemoveLine"), "trash-2", () =>
                         save({
                           ...draft,

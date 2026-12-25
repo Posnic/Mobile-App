@@ -323,6 +323,7 @@
   "inventoryHistory": "Stock history",
   "inventoryReview": "Review",
   "inventoryInactive": "Inactive",
+  "inventoryCountStart": "Stock at start",
   "inventoryOnHand": "On hand",
   "stockEnableAtTill": "Edit this item on the till under Inventory → Items. Turn on Track stock quantities and save. Then go back and refresh the item list.",
   "stockNoMovements": "No stock changes recorded for this item.",
