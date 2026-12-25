@@ -344,12 +344,13 @@ function Till() {
     ? state?.outbox.find((entry) => entry.saleId === lastSale.id)?.error
     : undefined;
   useEffect(() => setConfirmReprint(false), [selectedSale?.id]);
-  const [cameraPermission, requestCameraPermission] = useScanPermission();
   const scannerHandled = useRef(false),
     actionLock = useRef(false);
   const locale = state?.settings.locale ?? "en";
   const shopWords = useShopWording(state?.shop, locale, locked);
   const t = useMemo(() => translator(locale, shopWords), [locale, shopWords]);
+  const [cameraPermission, requestCameraPermission, cameraRecovery] =
+    useScanPermission(t);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
   const shop = state?.shop;
   // Only pending entries are retried. A rejected receipt stays on this device
@@ -2362,10 +2363,11 @@ function Till() {
           {heading(t(shop ? "scan" : "shopQr"))}
           {!cameraPermission?.granted ? (
             <>
-              {help(t("cameraPermission"))}
+              {help(t(cameraRecovery ? "cameraSettings" : "cameraPermission"))}
               {button(
-                t("allowCamera"),
-                () => void requestCameraPermission(),
+                t(cameraRecovery ?? "allowCamera"),
+                () =>
+                  void requestCameraPermission(cameraRecovery === "settings"),
                 true,
               )}
             </>

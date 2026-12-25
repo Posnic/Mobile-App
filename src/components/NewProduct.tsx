@@ -1,3 +1,4 @@
+import { requirePhotoCamera } from "../platform/cameraSettings";
 import {
   describeConnection,
   isUnreachable,
@@ -133,7 +134,7 @@ export function NewProduct({
       "categories" | "suppliers" | "taxes" | "units" | null
     >(null),
     [query, setQuery] = useState("");
-  const [permission, requestPermission] = useScanPermission();
+  const [permission, requestPermission, cameraRecovery] = useScanPermission(t);
   const lock = useRef(false),
     alive = useRef(true);
   useEffect(() => {
@@ -329,8 +330,7 @@ export function NewProduct({
     }
   }
   async function photo() {
-    if (!(await Picker.requestCameraPermissionsAsync()).granted)
-      throw Error("permissionDenied");
+    await requirePhotoCamera(t);
     const picked = await Picker.launchCameraAsync({
       mediaTypes: ["images"],
       quality: 0.8,
@@ -503,7 +503,18 @@ export function NewProduct({
             }}
           />
         ) : (
-          button(t("scan"), "maximize", () => void requestPermission())
+          <>
+            {cameraRecovery && (
+              <Text accessibilityRole="alert" style={{ color: c.ink }}>
+                {t("cameraSettings")}
+              </Text>
+            )}
+            {button(
+              t(cameraRecovery ?? "scan"),
+              "maximize",
+              () => void requestPermission(cameraRecovery === "settings"),
+            )}
+          </>
         )}
       </View>
     );
