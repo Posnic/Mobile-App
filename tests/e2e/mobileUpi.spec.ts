@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { trainingShop } from "../../src/data/training";
 const server = "http://192.168.50.4:5555/api";
-for (const [countryCode, currency, active, shown, provider] of [
+for (const [countryCode, currency, active, shown, provider, unpaid] of [
   ["IN", "INR", true, true],
   ["IN", "INR", false, true, true],
+  ["IN", "INR", false, true, true, true],
   ["US", "INR", false, false, true],
   ["IN", "INR", false, false],
   ["IN", "USD", true, false],
@@ -19,7 +20,8 @@ for (const [countryCode, currency, active, shown, provider] of [
       " active=" +
       active +
       " provider=" +
-      !!provider,
+      !!provider +
+      (unpaid ? " unpaid cancellation" : ""),
     async ({ page }) => {
       let confirmed = false;
       let unavailable = false;
@@ -173,6 +175,8 @@ for (const [countryCode, currency, active, shown, provider] of [
               json: { error: "Unavailable" },
             });
           expect(sale.payment.status).toBe("awaiting-provider");
+          if (unpaid && cancellations.at(-1))
+            return route.fulfill({ json: { status: "cancelled" } });
           return route.fulfill({
             json: confirmed
               ? {
@@ -282,6 +286,16 @@ for (const [countryCode, currency, active, shown, provider] of [
         await reopen();
         await expect.poll(() => attempts).toBeGreaterThan(cancelAttempt);
         expect(cancellations.slice(cancelAttempt).every(Boolean)).toBe(true);
+        if (unpaid) {
+          await expect(
+            page.getByRole("button", { name: /^Cash/ }),
+          ).toBeVisible();
+          await expect(
+            page.getByText("Sign in again to this server"),
+          ).toHaveCount(0);
+          await expect(code).toHaveCount(0);
+          return;
+        }
         await expect(
           page.getByText(/Checking payment with Razorpay/),
         ).toBeVisible();

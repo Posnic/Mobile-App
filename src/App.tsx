@@ -5249,6 +5249,12 @@ function Till() {
                       ),
                     });
                     setPassword("");
+                    // Sign-in verified the same shop, branch and cashier. Refresh
+                    // suspended grants even if an older sync is still finishing.
+                    setConnectionError((reason) =>
+                      reason === "serverSignIn" ? "" : reason,
+                    );
+                    setSaleSyncPending(true);
                     setQrLogin(false);
                   }),
                 true,
