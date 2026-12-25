@@ -898,6 +898,34 @@ export function Inventory({
     !offline &&
     selected?.detailsRevision &&
     selected.editIdentifiers;
+  function reviewDraft(value: InventoryDraft) {
+    setDraft(value);
+    setFilter(value.filter);
+    setKind("items");
+    setView("review");
+  }
+  // Opening Count stock starts a new draft. Keep a previous count visible
+  // even if a newer empty draft was created before leaving Inventory.
+  const countToReview =
+    view === "home" && canWrite
+      ? drafts
+          .filter(
+            (d) =>
+              d.mode === "count" &&
+              d.state === "draft" &&
+              (d.unfinished?.length || d.lines.length),
+          )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+      : undefined;
+  const firstRow = countToReview && reviewRows(countToReview)[0];
+  const reviewTitle = t("inventoryReview") + " · " + t("inventorycount");
+  const reviewDetail = firstRow
+    ? firstRow.item.name +
+      " · " +
+      (firstRow.text || "—") +
+      " " +
+      firstRow.item.unit
+    : "";
   const historyAction =
     view === "item" &&
     selected &&
@@ -976,6 +1004,24 @@ export function Inventory({
                 },
                 true,
                 "search",
+              )}
+              {countToReview && firstRow && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={reviewTitle + " · " + reviewDetail}
+                  disabled={busy}
+                  style={s.list}
+                  onPress={() => reviewDraft(countToReview)}
+                >
+                  <View style={s.badge}>{glyph("file-text")}</View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={s.strong}>{reviewTitle}</Text>
+                    <Text style={s.muted} numberOfLines={2}>
+                      {reviewDetail}
+                    </Text>
+                  </View>
+                  {glyph("chevron-right", 18)}
+                </Pressable>
               )}
               <View style={s.row}>
                 {(
@@ -1060,12 +1106,7 @@ export function Inventory({
                     new Date(d.createdAt).toLocaleDateString()
                   }
                   style={s.list}
-                  onPress={() => {
-                    setDraft(d);
-                    setFilter(d.filter);
-                    setKind("items");
-                    setView("review");
-                  }}
+                  onPress={() => reviewDraft(d)}
                 >
                   <View style={s.badge}>{glyph(modeIcon[d.mode])}</View>
                   <View style={{ flex: 1, gap: 3 }}>
