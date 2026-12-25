@@ -162,7 +162,7 @@ for (const width of [320, 360, 390]) {
       ).toBeVisible();
       await expect(cash).toHaveValue("200");
       const brand = await page
-        .getByLabel("Posnic", { exact: true })
+        .getByRole("img", { name: "Posnic", exact: true })
         .boundingBox();
       const button = await wifi.boundingBox();
       expect(brand!.x + brand!.width).toBeLessThan(button!.x);
