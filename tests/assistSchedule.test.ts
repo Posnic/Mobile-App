@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   scheduleDraft,
+  schedulePreview,
   scheduleRecord,
   validRecipient,
   allowedScheduleActions,
@@ -137,4 +138,31 @@ test("mobile schedule actions respect queued, uncertain, paused and active runs"
     allowedScheduleActions({ ...saved, enabled: false, last_status: "paused" }),
     ["resume", "delete"],
   );
+});
+
+test("schedule explanations contain display text only and tolerate older replies", () => {
+  const preview = {
+    title: "Cash register discrepancies",
+    description: "Compare expected and counted cash.",
+  };
+  assert.deepEqual(
+    schedulePreview.parse({
+      ...preview,
+      title: " " + preview.title + " ",
+      hour: 17,
+      channel: "sms",
+      destination: "other@example.invalid",
+    }),
+    preview,
+  );
+  for (const invalid of [
+    undefined,
+    null,
+    {},
+    { ...preview, title: " " },
+    { ...preview, description: 42 },
+    { ...preview, description: "x".repeat(2001) },
+  ]) {
+    assert.equal(schedulePreview.parse(invalid), undefined);
+  }
 });

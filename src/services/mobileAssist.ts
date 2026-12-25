@@ -49,6 +49,7 @@ import type { CsvKind } from "./assistCsv";
 import { z } from "zod";
 import {
   scheduleDraft,
+  schedulePreview,
   scheduleRecord,
   ownerScope,
   matchesOwner,
@@ -644,6 +645,7 @@ const turn = z.object({
   suggestions: z.array(invoiceMethod).max(5).optional().catch(undefined),
   schedule_owner: ownerScope.optional().catch(undefined),
   schedule_setup: scheduleDraft.optional().catch(undefined),
+  schedule_preview: schedulePreview,
   schedule_request_id: z.string().uuid().optional().catch(undefined),
   deliveries: deliveryChoices.optional(),
   scope: z

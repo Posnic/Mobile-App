@@ -7122,6 +7122,35 @@ export function AssistChat({
                     initial={reply.workflow_history}
                     {...{ api, branchId, t, p, busy, run, currency }}
                   />
+                ) : reply.intent === "schedule_setup" &&
+                  scheduler &&
+                  reply.schedule_setup &&
+                  reply.schedule_request_id &&
+                  matchesOwner(scheduler, reply.schedule_setup) &&
+                  (i === entries.length - 1 ||
+                    entries[i]?.scheduleState?.stage === "saved" ||
+                    entries[i]?.scheduleState?.stage === "retry") ? (
+                  <SchedulePreview
+                    api={api}
+                    t={t}
+                    locale={locale}
+                    p={p}
+                    busy={busy || !!queue.length}
+                    scope={scheduler}
+                    run={run}
+                    draft={reply.schedule_setup}
+                    preview={reply.schedule_preview}
+                    fallback={reply.answer}
+                    requestId={reply.schedule_request_id}
+                    state={entries[i]?.scheduleState}
+                    change={(scheduleState) =>
+                      setEntries((old) =>
+                        old.map((e) =>
+                          e.reply === reply ? { ...e, scheduleState } : e,
+                        ),
+                      )
+                    }
+                  />
                 ) : reply.quotation_review ||
                   entries[i]?.supplierOutcome ||
                   (result && entries[i]?.settled && reply.receipt_summary) ||
@@ -7357,34 +7386,6 @@ export function AssistChat({
                       p={p}
                       busy={busy || !!queue.length}
                       run={run}
-                    />
-                  )}
-                {reply.intent === "schedule_setup" &&
-                  scheduler &&
-                  reply.schedule_setup &&
-                  reply.schedule_request_id &&
-                  matchesOwner(scheduler, reply.schedule_setup) &&
-                  (i === entries.length - 1 ||
-                    entries[i]?.scheduleState?.stage === "saved" ||
-                    entries[i]?.scheduleState?.stage === "retry") && (
-                    <SchedulePreview
-                      api={api}
-                      t={t}
-                      locale={locale}
-                      p={p}
-                      busy={busy || !!queue.length}
-                      scope={scheduler}
-                      run={run}
-                      draft={reply.schedule_setup}
-                      requestId={reply.schedule_request_id}
-                      state={entries[i]?.scheduleState}
-                      change={(scheduleState) =>
-                        setEntries((old) =>
-                          old.map((e) =>
-                            e.reply === reply ? { ...e, scheduleState } : e,
-                          ),
-                        )
-                      }
                     />
                   )}
                 {!reply.recent_sales &&

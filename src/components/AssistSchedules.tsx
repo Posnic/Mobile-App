@@ -88,7 +88,7 @@ function controls({ p, busy, t, locale }: Props) {
       minute: "2-digit",
       timeZoneName: "short",
     });
-  const summary = (d: ScheduleDraft) => {
+  const summary = (d: ScheduleDraft, title?: string) => {
     const day = new Date(Date.UTC(2023, 0, 1 + d.weekday)).toLocaleDateString(
       locale,
       { timeZone: "UTC", weekday: "long" },
@@ -108,7 +108,8 @@ function controls({ p, busy, t, locale }: Props) {
           accessibilityRole="header"
           style={{ color: p.ink, fontSize: 17, fontWeight: "700" }}
         >
-          {d.report.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
+          {title ??
+            d.report.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
         </Text>
         <Text style={{ color: p.ink, lineHeight: 21 }}>
           {d.frequency === "watch"
@@ -140,6 +141,8 @@ function controls({ p, busy, t, locale }: Props) {
 export function SchedulePreview(
   props: Props & {
     draft: ScheduleDraft;
+    preview?: { title: string; description: string };
+    fallback: string;
     requestId: string;
     state?: ScheduleState;
     change: (v: ScheduleState) => void;
@@ -148,6 +151,7 @@ export function SchedulePreview(
   const { draft: d, requestId, api, scope, t, p, run, change } = props;
   const { button, caption, group, card, summary, time } = controls(props);
   const { input, stage, saved } = props.state ?? { input: "", stage: "edit" };
+  const [expanded, setExpanded] = useState(false);
   const destination = recipientFor(d, input) ?? t("scheduleOwnerEmail");
   const save = () =>
     void run(async () => {
@@ -168,7 +172,34 @@ export function SchedulePreview(
     });
   return (
     <View style={card} testID="schedule-preview">
-      {summary(d)}
+      {summary(d, props.preview?.title)}
+      {stage === "edit" && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          testID="schedule-details"
+          onPress={() => setExpanded((v) => !v)}
+          style={{
+            minHeight: 44,
+            justifyContent: "center",
+            alignSelf: "flex-start",
+            paddingHorizontal: 8,
+          }}
+        >
+          <Text style={{ color: p.accent, fontWeight: "600" }}>
+            {expanded ? t("close") : t("more")} {expanded ? "−" : "+"}
+          </Text>
+        </Pressable>
+      )}
+      {(stage === "review" || (stage === "edit" && expanded)) && (
+        <Text
+          selectable
+          testID="schedule-description"
+          style={{ color: p.ink, lineHeight: 21 }}
+        >
+          {props.preview?.description ?? props.fallback}
+        </Text>
+      )}
       <Text style={caption}>
         {d.channel === "email"
           ? "Email"

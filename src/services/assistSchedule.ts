@@ -4,6 +4,14 @@ const id = z.string().regex(/^[a-f0-9]{24}$/i);
 const date = z.string().datetime({ offset: true });
 export const ownerScope = z.object({ branch_id: id, user_id: id });
 export type OwnerScope = z.infer<typeof ownerScope>;
+// Keep display copy separate from the editable schedule and its recipient.
+export const schedulePreview = z
+  .object({
+    title: z.string().trim().min(1).max(160),
+    description: z.string().trim().min(1).max(2000),
+  })
+  .optional()
+  .catch(undefined);
 export const scheduleDraft = ownerScope.extend({
   report: z.string().regex(/^[a-z_]{1,64}$/),
   frequency: z.enum(["daily", "weekly", "monthly", "watch"]),
