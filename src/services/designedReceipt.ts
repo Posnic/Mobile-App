@@ -100,7 +100,7 @@ export function designedReceipt(
     Total: t("total"),
     Tax: t("tax"),
     Receipt: t("receipt"),
-    Qty: t("quantity"),
+    Qty: t("quantity") === "Quantity" ? "Qty" : t("quantity"),
     Item: t("items"),
     "Item name": t("name"),
     Payment: t(sale.payment.method),
@@ -129,5 +129,5 @@ export function designedReceipt(
   );
   const status = receiptStatus(sale, t);
   const html = engine.render(data, format, false);
-  return `<!doctype html><html lang="${esc(locale)}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"></head><body>${html}<p style="text-align:center;font-size:11px">${esc(status)}${sale.payment.method === "upi" || sale.payment.method === "split" ? " · " + esc(sale.payment.status === "verified" ? "Razorpay UPI · " + sale.payment.reference : t("unverified")) : ""}</p></body></html>`;
+  return `<!doctype html><html lang="${esc(locale)}" dir="${locale === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>.rd-document .rd-fixed-columns thead th.rd-number{white-space:normal;hyphens:auto;overflow-wrap:anywhere;text-wrap:balance;}</style></head><body>${html}<p style="text-align:center;font-size:11px">${esc(status)}${sale.payment.method === "upi" || sale.payment.method === "split" ? " · " + esc(sale.payment.status === "verified" ? "Razorpay UPI · " + sale.payment.reference : t("unverified")) : ""}</p></body></html>`;
 }

@@ -1,6 +1,17 @@
 import type { Line } from "./types";
 
 /** Money crosses domain boundaries as safe integer minor units, never floats. */
+// Tender suggestions are amounts in minor units, including combinations of notes.
+export function cashShortcuts(total: number, currency: string): number[] {
+  const amounts =
+    currency === "USD"
+      ? [100, 500, 1000, 2000, 5000, 10000]
+      : currency === "INR"
+        ? [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
+        : [10000, 20000, 50000, 100000];
+  return [total, ...amounts.filter((amount) => amount > total).slice(0, 3)];
+}
+
 export function parseMoney(raw: string): number {
   // Decimal keyboards can emit a comma or Arabic decimal mark. Grouped and
   // mixed-separator values still fail the strict minor-unit parser below.
