@@ -289,7 +289,10 @@ function Till() {
   const [catalogueView, setCatalogueView] = useState<CatalogueResult | null>(
     null,
   );
-  const [codeMatches, setCodeMatches] = useState<Item[]>([]);
+  const [codeMatches, setCodeMatches] = useState<{
+    code: string;
+    items: Item[];
+  } | null>(null);
 
   const [locked, setLocked] = useState(false),
     [pinEnabled, setPinEnabled] = useState(false),
@@ -699,12 +702,12 @@ function Till() {
   ]);
   useEffect(() => {
     let active = true;
-    setCodeMatches([]);
-    if (!repo || locked || !code || screen !== "code") return;
+    setCodeMatches(null);
+    if (!repo || locked || !/^\d{1,6}$/.test(code) || screen !== "code") return;
     void repo
       .catalogue({ code: normalizeDigits(code), limit: 48 })
       .then((result) => {
-        if (active) setCodeMatches(result.items);
+        if (active) setCodeMatches({ code, items: result.items });
       })
       .catch(() => {
         if (active) setError("storageUnavailable");
@@ -1672,6 +1675,9 @@ function Till() {
           style={({ pressed }) => [
             styles.key,
             moneyPad && { minHeight: dimensions.height < 760 ? 44 : 50 },
+            screen === "code" &&
+              !locked &&
+              dimensions.height < 780 && { minHeight: 48 },
             pressed && styles.pressed,
           ]}
           onPress={() => {
@@ -2936,23 +2942,39 @@ function Till() {
         );
       }
       case "code": {
-        const matches = codeMatches;
+        const resolved = codeMatches?.code === code ? codeMatches.items : null;
+        const matches = resolved ?? [];
         return (
           <>
-            {back()}
-            {field(
-              t("quickCode"),
-              code,
-              (s) => setCode(normalizeDigits(s).slice(0, 6)),
-              { numeric: true },
-            )}
-            {help(t("codeHelp"))}
-            {matches.length === 1
-              ? message(matches[0]!.name + " · " + money(matches[0]!.price))
-              : code
-                ? message(t(matches.length ? "multipleMatches" : "noMatch"))
-                : null}
+            <View
+              style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}
+            >
+              {iconButton("arrow-left", t("back"), () => go("sell"))}
+              <View style={{ flex: 1 }}>
+                {field(
+                  t("quickCode"),
+                  code,
+                  (s) => setCode(normalizeDigits(s)),
+                  { numeric: true },
+                )}
+              </View>
+            </View>
             {keypad(setCode, false)}
+            <View
+              accessibilityLiveRegion="polite"
+              style={{ minHeight: 60, justifyContent: "center" }}
+            >
+              {code && !/^\d{1,6}$/.test(code)
+                ? help(t("invalidCode"))
+                : !code
+                  ? help(t("codeHelp"))
+                  : null}
+              {matches.length === 1
+                ? message(matches[0]!.name + " · " + money(matches[0]!.price))
+                : code && resolved
+                  ? message(t(matches.length ? "multipleMatches" : "noMatch"))
+                  : null}
+            </View>
             {matches.length > 1
               ? matches.map((i) => button(i.name, () => void addItem(i)))
               : button(
@@ -5665,7 +5687,7 @@ function Till() {
               ) : undefined
             }
             contentContainerStyle={
-              screen === "quick"
+              screen === "quick" || screen === "code"
                 ? [
                     styles.content,
                     { paddingVertical: 6, paddingBottom: 6, gap: 6 },

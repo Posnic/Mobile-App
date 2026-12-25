@@ -447,3 +447,71 @@ test("blocked camera access explains recovery and keeps the basket", async ({
   await page.reload();
   await expect(page.getByTestId("view-cart")).toContainText("35");
 });
+for (const width of [320, 390]) {
+  test(
+    "quick code keys stay in place while entering, matching and clearing at " +
+      width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
+      await page.goto("/");
+      await page.getByTestId("start-training").click();
+      await page.getByRole("button", { name: "Enter item quick code" }).click();
+      const key = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const field = page.getByRole("textbox", {
+        name: "Quick code",
+        exact: true,
+      });
+      const add = key("Add item");
+      const position = () => key("2").boundingBox();
+      await expect(key("2")).toBeVisible();
+      const before = await position();
+      const actionPosition = await add.boundingBox();
+      await page.screenshot({
+        path: "test-results/code-" + width + "-empty.png",
+      });
+      await key("0").click();
+      await expect(
+        page.getByText("No matching item", { exact: true }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: "test-results/code-" + width + "-typing.png",
+      });
+      expect(await position()).toEqual(before);
+      await key("0").click();
+      await key("1").click();
+      await key("2").click();
+      await expect(field).toHaveValue("0012");
+      await expect(add).toBeDisabled();
+      await key("Clear").click();
+      await expect(field).toHaveValue("");
+      expect(await position()).toEqual(before);
+      await key("1").click();
+      await expect(
+        page.getByText("No matching item", { exact: true }),
+      ).toBeVisible();
+      await key("2").click();
+      await expect(add).toBeEnabled();
+      expect(await position()).toEqual(before);
+      await page.screenshot({
+        path: "test-results/code-" + width + "-match.png",
+      });
+      expect(await add.boundingBox()).toEqual(actionPosition);
+      await expect(add).toBeInViewport({ ratio: 1 });
+      await field.fill("12abc");
+      await expect(
+        page.getByText("Use up to six digits for the quick code."),
+      ).toBeVisible();
+      await expect(add).toBeDisabled();
+      await field.fill("1234567");
+      await expect(add).toBeDisabled();
+      await field.fill("12");
+      await expect(add).toBeEnabled();
+      await key("Remove one").click();
+      await expect(add).toBeDisabled();
+      await key("2").click();
+      await add.click();
+      await expect(page.getByTestId("view-cart")).toContainText("25");
+    },
+  );
+}
