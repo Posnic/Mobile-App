@@ -68,11 +68,21 @@ export function CashReturnPanel({
   const [pending, setPending] = useState(receipt.pendingRefund);
   const [missingReference, setMissingReference] = useState(false);
   const digital = receipt.method !== "cash";
-  if (!receipt.returnJournal || !receipt.returnIds)
-    return !receipt.pendingRefund &&
-      (receipt.method === "cash" || receipt.verifiedUpi)
+  if (!receipt.returnJournal || !receipt.returnIds) {
+    // A review can outlive return access or a change of gateway. Keep the
+    // warning visible without granting any action on the old review.
+    if (receipt.pendingRefund)
+      return (
+        <>
+          {receipt.pendingRefund.replacement && help(t("exchangeWait"))}
+          {help(t("refundCheckWarning"))}
+          {digital && help(t("refundSafety"))}
+        </>
+      );
+    return receipt.method === "cash" || receipt.verifiedUpi
       ? help(t("refundAtTill"))
       : null;
+  }
   const labels = {
     start: t(digital ? "returnOriginal" : "cashReturnStart"),
     reason: t("refundReason"),
