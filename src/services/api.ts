@@ -393,6 +393,7 @@ export class PosnicApi {
               name: z.string(),
               quantity: z.number().int().positive(),
               damaged: z.boolean(),
+              quickSale: z.boolean().optional(),
             }),
           )
           .length(selection.length),
@@ -774,6 +775,7 @@ const receiptPage = z.object({
               amount: minor.optional(),
               originalPrice: minor.optional(),
               returnKey: z.string().optional(),
+              quickSale: z.boolean().optional(),
               returnableQuantity: z.number().int().nonnegative().optional(),
             }),
           )

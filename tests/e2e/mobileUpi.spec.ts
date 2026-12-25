@@ -118,10 +118,17 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
                       upiAmount: digital,
                       lines: [
                         {
-                          name: "Tea",
+                          name: url.includes("M-VERIFY-01")
+                            ? "Tea"
+                            : "Quick sale",
+                          quickSale: !url.includes("M-VERIFY-01"),
                           quantity: url.includes("M-VERIFY-01") ? 2 : 1,
                           price: amount,
-                          returnKey: noEligibleLines ? undefined : "tea",
+                          returnKey: noEligibleLines
+                            ? undefined
+                            : url.includes("M-VERIFY-01")
+                              ? "tea"
+                              : "quick",
                           returnableQuantity: noEligibleLines ? undefined : 1,
                         },
                       ],
@@ -130,18 +137,31 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
             },
           });
         if (url.endsWith("/returns/preview")) {
-          expect(route.request().postDataJSON().destination).toBe("original");
+          const request = route.request().postDataJSON();
+          expect(request.destination).toBe("original");
+          const quick = request.selection[0].key === "quick";
+          if (quick)
+            expect(request.selection).toEqual([
+              { key: "quick", quantity: 1, damaged: false },
+            ]);
           return route.fulfill({
             json: {
               review,
               journal,
-              receipt,
+              receipt: quick ? localReceipt : receipt,
               currency: "INR",
               amount,
               digital,
               cash,
               reason: "Wrong size",
-              items: [{ name: "Tea", quantity: 1, damaged: false }],
+              items: [
+                {
+                  name: quick ? "Quick sale" : "Tea",
+                  quantity: 1,
+                  damaged: false,
+                  quickSale: quick,
+                },
+              ],
             },
           });
         }
@@ -353,6 +373,22 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
             path: process.env.QS_EVIDENCE + "/bill-reference.png",
           });
         await page.screenshot({ path: "test-results/receipt-direct.png" });
+        await page.getByTestId("return-open").click();
+        await expect(page.getByText(/Quick sale · .*0–1/)).toBeVisible();
+        await page.getByTestId("return-qty-0").fill("1");
+        await expect(page.getByText("Return to stock")).toHaveCount(0);
+        await page.getByTestId("return-reason").fill("Wrong size");
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/quick-sale-return.png",
+          });
+        await page.getByTestId("return-preview").click();
+        await expect(page.getByTestId("return-confirm")).toBeVisible();
+        await expect(page.getByText(/Return to stock/)).toHaveCount(0);
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/quick-sale-review.png",
+          });
         await page.getByRole("tab", { name: "Receipts", exact: true }).click();
         await page.getByText("Find an older receipt", { exact: true }).click();
         await page.getByRole("textbox").fill("M-VERIFY-01");
@@ -391,6 +427,7 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         ).toBeVisible();
         await page.getByTestId("return-open").click();
         await page.getByTestId("return-qty-0").fill("2");
+        await expect(page.getByText("Return to stock")).toBeVisible();
         await page.getByTestId("return-reason").fill("Wrong size");
         await expect(page.getByTestId("return-preview")).toBeDisabled();
         await page.getByTestId("return-qty-0").fill("1");
