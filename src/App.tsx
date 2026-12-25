@@ -425,6 +425,29 @@ function Till() {
     shop.paymentMethods?.includes("upi")
       ? shop.razorpay
       : undefined;
+  // Refresh can replace a recipient without changing the account ID. Invalidate
+  // the old reference and approval before rendering the replacement QR.
+  const confirmationScope =
+    screen === "upi" || screen === "card"
+      ? JSON.stringify([
+          screen,
+          shop?.id,
+          shop?.branchId,
+          shop?.staffId,
+          state?.cart.id,
+          currency,
+          sum.total,
+          ...(screen === "upi"
+            ? [account?.id, account?.vpa, account?.name, gateway?.id, upiDue]
+            : []),
+        ])
+      : null;
+  const [previousScope, setPreviousScope] = useState(confirmationScope);
+  if (previousScope !== confirmationScope) {
+    setPreviousScope(confirmationScope);
+    setChecked(false);
+    setReference("");
+  }
   const [qr, setQr] = useState<{ image: string; expires: number } | null>(null);
   const [qrLogin, setQrLogin] = useState(false);
   const [qrError, setQrError] = useState(false);

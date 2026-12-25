@@ -498,6 +498,22 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         await ref.fill("000012");
         await check.click();
         await expect(submit).toBeEnabled();
+        if (!card) {
+          // A catalogue refresh can replace the receiving address without a tap.
+          shop.upiAccounts[0]!.vpa = "replacement@example";
+          await page.context().setOffline(true);
+          await page.context().setOffline(false);
+          await expect(page.getByText("replacement@example")).toBeVisible();
+          await page.screenshot({
+            path: test.info().outputPath("recipient-refresh.png"),
+            fullPage: true,
+          });
+          await expect(submit).toBeDisabled();
+          await expect(ref).toHaveValue("");
+          await ref.fill("000012");
+          await check.click();
+          await expect(submit).toBeEnabled();
+        }
         await ref.fill("000013");
         await expect(submit).toBeDisabled();
         await ref.fill("0".repeat(101));
