@@ -3,12 +3,16 @@ import { requestCameraPermissionsAsync } from "expo-image-picker";
 
 type Translate = (key: string) => string;
 
-export function showCameraSettings(t: Translate, explicit = false) {
+export function showCameraSettings(
+  t: Translate,
+  explicit = false,
+  opened?: () => void,
+) {
   if (Platform.OS === "web") return;
   const open = () => {
-    void Linking.openSettings().catch(() =>
-      Alert.alert(t("allowCamera"), t("cameraSettings")),
-    );
+    void Linking.openSettings()
+      .then(() => opened?.())
+      .catch(() => Alert.alert(t("allowCamera"), t("cameraSettings")));
   };
   if (explicit) open();
   else

@@ -6,8 +6,12 @@ import { showCameraSettings } from "./cameraSettings";
 export function useScanPermission(t: (key: string) => string) {
   const [permission, request, read] = useCameraPermissions({ get: false });
   const [failed, setFailed] = useState(false);
+  // Android can keep reporting canAskAgain=false after the user switches
+  // to Ask every time. Allow one explicit attempt after opening Settings.
+  const [retryAfterSettings, setRetryAfterSettings] = useState(false);
   const web = Platform.OS === "web";
   const blocked =
+    !retryAfterSettings &&
     !permission?.granted &&
     (failed ||
       permission?.canAskAgain === false ||
@@ -25,9 +29,12 @@ export function useScanPermission(t: (key: string) => string) {
   }, [read]);
   const ask = async (settingsButton = false) => {
     if (!web && blocked) {
-      showCameraSettings(t, settingsButton);
+      showCameraSettings(t, settingsButton, () => {
+        if (Platform.OS === "android") setRetryAfterSettings(true);
+      });
       return { granted: false, blocked: true };
     }
+    setRetryAfterSettings(false);
     try {
       const result = await request();
       setFailed(false);
