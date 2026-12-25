@@ -1,3 +1,9 @@
+import {
+  transferId,
+  transferSnapshot,
+  transferReview,
+  transferResult,
+} from "./assistTransfer";
 import { catalogCsv } from "./assistCatalogCsv";
 import { reportChoices } from "./assistReportChoices";
 import {
@@ -530,6 +536,11 @@ function checkTurn(raw: unknown) {
   const reply = checkReportReply(raw);
   if (!reply || typeof reply !== "object") return reply;
   const data = reply as Record<string, unknown>;
+  if (
+    (data.transfer_review != null || data.transfer_snapshot != null) &&
+    !transferReview(data)
+  )
+    throw new ApiError("assistUnverifiedDraft", 409);
   const plan =
     data.intent === "purchase_budget" && data.budget_review ? data : undefined;
   if (
@@ -590,6 +601,8 @@ const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
 export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
 
 const turn = z.object({
+  transfer_review: transferId.optional(),
+  transfer_snapshot: transferSnapshot.optional(),
   workflow_history: purchasePage.optional().catch(undefined),
   plan: z.unknown().transform(purchasePlan).optional(),
   basket_picker: z
@@ -1608,6 +1621,17 @@ export class MobileAssist {
     )
       throw new ApiError("supplierReviewMismatch");
     return data;
+  }
+  async decideTransfer(reply: AssistTurn, branch: string, cancel: boolean) {
+    const review = branch && transferReview(reply, branch);
+    if (!review) throw new ApiError("assistUnverifiedDraft", 409);
+    const raw = await this.request(
+      "/transfers/" + review.id + (cancel ? "/cancel" : "/confirm"),
+      cancel ? {} : { transfer_snapshot: review.snapshot },
+    );
+    const state = transferResult(raw, review, cancel);
+    if (!state) throw new ApiError("inventoryUncertain");
+    return state;
   }
   async collectInvoice(reply: AssistTurn, branch: string) {
     const c = verifiedCollection(turn.parse(reply), branch);

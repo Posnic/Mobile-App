@@ -1,3 +1,4 @@
+import { transferReview } from "../services/assistTransfer";
 import { catalogReviews } from "../services/assistCatalogCsv";
 import { currentReportChoices } from "../services/assistReportChoices";
 import { PurchaseHistory } from "./PurchaseHistory";
@@ -513,6 +514,7 @@ const checkedReports = new Set([
 ]);
 
 type Entry = {
+  transferState?: "saved" | "already" | "cancelled" | "unknown" | "refused";
   draftCancelled?: boolean;
   savedFeedback?: SavedMessage["payload"]["feedback_state"];
   conversionState?: "uncertain" | "saved" | "cancelled" | "refused";
@@ -2146,6 +2148,138 @@ export function AssistChat({
     );
   }
 
+  function transferPanel(i: number, entry: Entry) {
+    const review = branchId && transferReview(entry.reply, branchId);
+    if (!review)
+      return (
+        <Text accessibilityRole="alert" style={{ color: p.danger }}>
+          {t("assistUnverifiedDraft")}
+        </Text>
+      );
+    const { source, destination, quantity, unit, name, sku } =
+      review.snapshot.plan;
+    const state = entry.transferState;
+    const latest = i === entries.length - 1;
+    const locked =
+      busy ||
+      queue.length > 0 ||
+      !canApplyChanges ||
+      pendingPayment.current ||
+      !latest ||
+      !!state;
+    const decide = (cancel: boolean) =>
+      void run(async () => {
+        if (locked) return;
+        try {
+          const saved = await api.decideTransfer(entry.reply, branchId, cancel);
+          update(i, { transferState: saved });
+        } catch (error) {
+          const refused =
+            error instanceof ApiError &&
+            [400, 403, 404, 409].includes(error.status);
+          update(i, { transferState: refused ? "refused" : "unknown" });
+        }
+      });
+    const message =
+      state === "cancelled"
+        ? "inventorycancelled"
+        : state === "saved" || state === "already"
+          ? "inventorycomplete"
+          : state === "unknown"
+            ? "inventoryUncertain"
+            : state === "refused" || !latest || !canApplyChanges
+              ? "assistUnverifiedDraft"
+              : "inventoryDraftHelp";
+    return (
+      <View
+        testID="assist-transfer"
+        style={{
+          backgroundColor: p.paper,
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: p.line,
+          padding: 12,
+          gap: 10,
+        }}
+      >
+        <Text
+          style={{ color: p.ink, fontWeight: "700", fontSize: 16 }}
+          selectable
+        >
+          {name} · {sku}
+        </Text>
+        <Text style={{ color: p.ink, fontWeight: "600" }}>
+          {quantity} {unit}
+        </Text>
+        {state !== "cancelled" &&
+          [source, destination].map((leg) => (
+            <View
+              key={leg.branch}
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 6,
+                borderTopWidth: 1,
+                borderTopColor: p.line,
+                paddingTop: 8,
+              }}
+            >
+              <Text style={{ color: p.ink, flexShrink: 1 }}>{leg.outlet}</Text>
+              <Text style={{ color: p.ink, fontWeight: "600" }}>
+                {leg.before} → {leg.after}
+              </Text>
+            </View>
+          ))}
+        <Text
+          accessibilityLiveRegion="polite"
+          selectable
+          style={{
+            color:
+              state === "unknown" || state === "refused" ? p.danger : p.muted,
+          }}
+        >
+          {t(message)}
+          {state === "saved" || state === "already" ? " · " + review.id : ""}
+        </Text>
+        {!state && latest && canApplyChanges && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {[false, true].map((cancel) => (
+              <Pressable
+                key={String(cancel)}
+                testID={cancel ? "transfer-cancel" : "transfer-confirm"}
+                accessibilityRole="button"
+                disabled={locked}
+                onPress={() => decide(cancel)}
+                style={({ pressed }) => ({
+                  minHeight: 46,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  flexGrow: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: cancel ? p.paper : p.accent,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: cancel ? p.muted : p.accent,
+                  opacity: locked || pressed ? 0.6 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: cancel ? p.ink : p.onAccent,
+                    fontWeight: "600",
+                  }}
+                >
+                  {t(cancel ? "cancel" : "inventoryConfirm")}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
   function conversionPanel(i: number, entry: Entry) {
     const view = conversionPreview(entry.reply, branchId);
     if (!view)
@@ -6981,14 +7115,16 @@ export function AssistChat({
                     {question}
                   </Text>
                 )}
-                {reply.intent === "purchase_receive" &&
-                !!reply.deliveries?.length &&
-                !!branchId &&
-                reply.scope?.branch_id === branchId &&
-                (entries[i]?.delivery ||
-                  (i === entries.length - 1 &&
-                    canApplyChanges &&
-                    !queue.length)) ? (
+                {reply.transfer_review ? (
+                  transferPanel(i, entries[i]!)
+                ) : reply.intent === "purchase_receive" &&
+                  !!reply.deliveries?.length &&
+                  !!branchId &&
+                  reply.scope?.branch_id === branchId &&
+                  (entries[i]?.delivery ||
+                    (i === entries.length - 1 &&
+                      canApplyChanges &&
+                      !queue.length)) ? (
                   <AssistDelivery
                     key={checkoutScope + ":" + reply.deliveries[0]?.signature}
                     instruction={reply.answer}
@@ -7389,6 +7525,7 @@ export function AssistChat({
                     />
                   )}
                 {!reply.recent_sales &&
+                  !reply.transfer_review &&
                   !reply.invoice_review &&
                   reply.intent !== "invoice_payment_review" &&
                   validCataloguePreview(reply) &&
