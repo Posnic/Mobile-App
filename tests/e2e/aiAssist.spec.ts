@@ -1091,6 +1091,63 @@ for (const edition of [
           .click();
       }
 
+      if (edition === "Cloud") {
+        const endpoint = "**/ask-posnic/ask";
+        const prompt = "Apply 10% off the current bill";
+        const setup: string[] = [];
+        await page.route(endpoint, async (route) => {
+          const { question, conversation_id } = route.request().postDataJSON();
+          setup.push(question);
+          if (question === prompt) {
+            await route.fulfill({
+              json: {
+                data: {
+                  answer: "Choose an item for 10% off.",
+                  intent: "receipt_help",
+                  conversation_id: sale,
+                  item_picker: {
+                    newDraft: true,
+                    quantity: 1,
+                    line: 0,
+                    lines: [""],
+                    choices: [],
+                    query: "",
+                    discountPercent: 10,
+                  },
+                },
+              },
+            });
+          } else {
+            expect(conversation_id).toBe(sale);
+            await route.fulfill({
+              json: {
+                data: {
+                  answer: "Bill setup cancelled.",
+                  intent: "receipt_help",
+                  conversation_id: sale,
+                },
+              },
+            });
+          }
+        });
+        await page.getByTestId("assist-question").fill(prompt);
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await expect(page.getByTestId("assist-item-search")).toBeVisible();
+        await page
+          .getByRole("button", { name: "Cancel", exact: true })
+          .last()
+          .click();
+        await expect(
+          page.getByText("Bill setup cancelled.", { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByTestId("assist-item-search")).toHaveCount(0);
+        expect(setup).toEqual([prompt, "Cancel bill setup"]);
+        await page.unroute(endpoint);
+        await page
+          .getByRole("button", { name: "New chat", exact: true })
+          .click();
+      }
+
       await page
         .getByTestId("assist-question")
         .fill("Sell one Coke 300 ml for cash");

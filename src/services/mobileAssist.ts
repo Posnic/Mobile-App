@@ -148,7 +148,8 @@ const picker = z
     query: z.string(),
     choices,
     line: z.number().int().nonnegative(),
-    lines: z.array(z.string().min(1)),
+    lines: z.array(z.string()),
+    newDraft: z.boolean().optional(),
     quantity: z.number().positive().max(100000),
     cart_review: z
       .string()
@@ -173,7 +174,20 @@ const picker = z
       ])
       .optional(),
   })
-  .refine((p) => p.line < p.lines.length);
+  // The new-bill picker has a single slot, replaced with the selected SKU.
+  // Never allow a blank line in a populated basket or a resumed checkout.
+  .refine((p) =>
+    p.newDraft
+      ? p.line === 0 &&
+        p.lines.length === 1 &&
+        p.lines[0] === "" &&
+        p.quantity === 1 &&
+        !p.cart_review &&
+        p.quoted == null &&
+        p.query === "" &&
+        p.choices.length === 0
+      : p.line < p.lines.length && p.lines.every((line) => line.length > 0),
+  );
 export type SalePicker = z.infer<typeof picker>;
 export function saleSelection(p: SalePicker, selected: string) {
   const lines = p.lines.slice();

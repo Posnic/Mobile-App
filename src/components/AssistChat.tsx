@@ -7920,6 +7920,10 @@ export function AssistChat({
                           const sale = entries[i]?.suspendedSale;
                           setError("");
                           if (sale) resumeSale(i);
+                          else if (reply.item_picker?.newDraft)
+                            submitQuestion("Cancel bill setup", false, {
+                              label: t("cancel"),
+                            });
                           else
                             update(i, {
                               reply: { ...reply, item_picker: undefined },
