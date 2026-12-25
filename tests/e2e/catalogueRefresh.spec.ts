@@ -175,3 +175,59 @@ for (const width of [320, 360, 390]) {
     await expect(page.getByTestId("receipt-number")).toHaveCount(0);
   });
 }
+
+test("rejected sale stays visibly distinct from automatic retries after reopening", async ({
+  page,
+}) => {
+  let uploads = 0;
+  await signInToTestTill(page, async () => trainingItems);
+  await page.route("**/mobile/v1/sales", async (route) => {
+    uploads++;
+    await route.fulfill({
+      status: 409,
+      json: { message: "Review this receipt" },
+    });
+  });
+  await page.getByTestId("item-coffee").click();
+  await page.getByTestId("view-cart").click();
+  await page.getByTestId("take-payment").click();
+  await page.getByRole("button", { name: /^Cash / }).click();
+  await page.getByTestId("cash-received").fill("200");
+  await page.getByTestId("finish-cash").click();
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+  await expect.poll(() => uploads).toBe(1);
+  await expect(
+    page.getByText("Saved on this phone · Needs attention", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Needs attention · 1/)).toBeVisible();
+  const connection = page.getByRole("button", {
+    name: "Connection & sync",
+    exact: true,
+  });
+  await connection.click();
+  const sync = page.getByRole("button", { name: "Sync now", exact: true });
+  const refreshed = page.waitForResponse(
+    (r) => r.url().includes("/bootstrap") && r.ok(),
+  );
+  await sync.click();
+  await refreshed;
+  await expect(sync).toBeEnabled();
+  await expect(connection).toContainText("Needs attention");
+  expect(uploads).toBe(1);
+  await page.reload();
+  await expect(connection).toBeVisible();
+  await expect(connection).toContainText("Needs attention");
+  await expect(
+    page.getByText(/0 waiting to send|Pending sales sync automatically/),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Needs attention · 1/)).toBeVisible();
+  await connection.click();
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sync now", exact: true }),
+  ).toBeEnabled();
+  await expect(page.getByText(/Pending sales sync automatically/)).toHaveCount(
+    0,
+  );
+  expect(uploads).toBe(1);
+});
