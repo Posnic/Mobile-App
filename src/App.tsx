@@ -860,7 +860,7 @@ function Till() {
     [worker, repo, locked, confirmSignOut, choosingConnection],
   );
   // The active sync may have read the outbox before checkout committed.
-  // Coalesce sales saved during that sync and drain once the lock clears.
+  // Coalesce sales and reconnections during that sync, then drain once.
   const [saleSyncPending, setSaleSyncPending] = useState(false);
   useEffect(() => {
     if (
@@ -1015,7 +1015,8 @@ function Till() {
       if (value.isConnected === undefined) return;
       initialPending = false;
       setNetworkDisconnected(!value.isConnected);
-      if (value.isConnected) void syncNow(true);
+      // Keep the reconnect request even if an older upload is still in flight.
+      if (value.isConnected) setSaleSyncPending(true);
     });
     void Network.getNetworkStateAsync().then(
       (value) => {
