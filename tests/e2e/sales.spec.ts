@@ -229,6 +229,47 @@ test("Arabic direction and labels persist on a narrow phone", async ({
   ).toBeTruthy();
   await page.screenshot({ path: "test-results/sell-arabic.png" });
 });
+test("quick amount keeps digits, edits and cents entered before the next render", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  const one = page.getByRole("button", { name: "1", exact: true });
+  // Dispatch all presses in one task to exercise batched state updates.
+  await one.evaluate(() => {
+    const keys = [...document.querySelectorAll<HTMLElement>('[role="button"]')];
+    for (const label of [
+      "1",
+      "2",
+      "3",
+      ".",
+      ".",
+      "4",
+      "9",
+      "Remove one",
+      "5",
+      "6",
+    ]) {
+      const button = keys.find((k) => k.getAttribute("aria-label") === label);
+      if (!button) throw Error("Missing key " + label);
+      button.click();
+    }
+  });
+  await expect(page.getByText("₹123.45", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(page.getByTestId("take-payment")).toContainText("₹123.45");
+  await page.getByTestId("take-payment").click();
+  await page
+    .getByRole("button", { name: "Cash · ₹123.45", exact: true })
+    .click();
+  await page.getByTestId("cash-received").fill("200");
+  await expect(page.getByText("₹76.55", { exact: true })).toBeVisible();
+  await page.getByTestId("finish-cash").click();
+  await expect(page.getByRole("heading", { name: "Sale saved" })).toBeVisible();
+  await expect(page.getByText("₹123.45", { exact: true })).toBeVisible();
+});
+
 test("quick amount, hold and resume keep correct amount", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
