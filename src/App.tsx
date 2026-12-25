@@ -1644,8 +1644,7 @@ function Till() {
     </Pressable>
   );
   const keypad = (
-    value: string,
-    onChange: (s: string) => void,
+    onChange: React.Dispatch<React.SetStateAction<string>>,
     moneyPad: boolean,
   ) => (
     <View style={styles.keypad}>
@@ -1675,18 +1674,17 @@ function Till() {
             pressed && styles.pressed,
           ]}
           onPress={() => {
-            if (key === "delete") onChange(value.slice(0, -1));
-            else if (key === "clear") onChange("");
-            else if (key === "." && !value.includes("."))
-              onChange((value || "0") + ".");
-            else if (
-              key !== "." &&
-              value.length < (moneyPad ? 12 : 6) &&
-              (!moneyPad ||
-                !value.includes(".") ||
-                (value.split(".")[1]?.length ?? 0) < 2)
-            )
-              onChange(value + key);
+            // More than one key can arrive before React paints the next frame.
+            onChange((value) => {
+              if (key === "delete") return value.slice(0, -1);
+              if (key === "clear") return "";
+              if (value.length >= (moneyPad ? 12 : 6)) return value;
+              if (key === ".")
+                return value.includes(".") ? value : (value || "0") + ".";
+              if (moneyPad && (value.split(".")[1]?.length ?? 0) >= 2)
+                return value;
+              return value + key;
+            });
           }}
         >
           {key === "delete" ? (
@@ -1880,7 +1878,7 @@ function Till() {
                   setPin(normalizeDigits(value).replace(/\D/g, "").slice(0, 6)),
                 { numeric: true, secret: true },
               )}
-              {keypad(pin, setPin, false)}
+              {keypad(setPin, false)}
               {button(
                 t("unlock"),
                 () => void unlockSession(),
@@ -2930,7 +2928,7 @@ function Till() {
                   onChangeText={setNote}
                   style={[styles.input, { margin: 0, minHeight: 44 }]}
                 />
-                {keypad(amount, setAmount, true)}
+                {keypad(setAmount, true)}
               </>
             )}
           </>
@@ -2953,7 +2951,7 @@ function Till() {
               : code
                 ? message(t(matches.length ? "multipleMatches" : "noMatch"))
                 : null}
-            {keypad(code, setCode, false)}
+            {keypad(setCode, false)}
             {matches.length > 1
               ? matches.map((i) => button(i.name, () => void addItem(i)))
               : button(
