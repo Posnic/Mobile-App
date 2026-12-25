@@ -178,7 +178,12 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
               cash,
               returnId: "R1",
               status: refunds++ ? "processed" : "pending",
-              reference: "rfnd_QA1",
+              reference:
+                refunds === 2
+                  ? undefined
+                  : refunds === 3
+                    ? "pay_Sandbox1"
+                    : "rfnd_QA1",
             },
           });
         }
@@ -489,6 +494,25 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         await expect(page.getByText(/UPI refund pending/)).toBeVisible();
         await expect(page.getByText(/Available to return/)).toHaveCount(0);
         await page.screenshot({ path: "test-results/upi-refund-wait.png" });
+        for (const attempt of [2, 3]) {
+          await page.getByTestId("refund-status").click();
+          await expect.poll(() => refunds).toBe(attempt);
+          try {
+            await expect(
+              page.getByText(/Confirmation uncertain/),
+            ).toBeVisible();
+          } finally {
+            await page.screenshot({
+              path: "test-results/refund-reference-" + attempt + ".png",
+            });
+          }
+          await expect(
+            page.getByText(/Refund processed|undefined|in cash$/),
+          ).toHaveCount(0);
+          await expect(
+            page.getByText(/Do not pay the UPI portion/),
+          ).toBeVisible();
+        }
         await page.getByTestId("refund-status").click();
         await expect(
           page.getByText(/Refund processed.*rfnd_QA1.*in cash/),
