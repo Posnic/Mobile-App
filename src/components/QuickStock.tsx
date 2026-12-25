@@ -282,7 +282,7 @@ export function QuickStock({
           <>
             <TextInput
               autoFocus
-              style={style}
+              style={[style, camera && { display: "none" }]}
               ref={scanner}
               onFocus={() => setCamera(false)}
               accessibilityLabel="Barcode"
@@ -299,7 +299,7 @@ export function QuickStock({
               }}
               onSubmitEditing={(e) => lookup(e.nativeEvent.text)}
             />
-            {button("Search", () => lookup(scan))}
+            {!camera && button("Search", () => lookup(scan))}
             {button(camera ? t("close") : t("scan"), () =>
               run(async () => {
                 if (camera) {
