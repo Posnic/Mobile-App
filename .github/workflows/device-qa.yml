@@ -29,20 +29,20 @@ jobs:
           ditto "$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/PosnicPOS.app" Payload/PosnicPOS.app
           app=Payload/PosnicPOS.app
           test -s "$app/main.jsbundle"
-          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 105008
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 105009
           lipo "$app/PosnicPOS" -verify_arch arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
-          ditto -c -k --keepParent Payload Posnic-QA-105008.ipa
-          shasum -a 256 Posnic-QA-105008.ipa > SHA256SUMS
+          ditto -c -k --keepParent Payload Posnic-QA-105009.ipa
+          shasum -a 256 Posnic-QA-105009.ipa > SHA256SUMS
       - name: Inspect package contents before QA storage
-        run: python3 .github/inspect-device-qa.py Posnic-QA-105008.ipa
+        run: python3 .github/inspect-device-qa.py Posnic-QA-105009.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: ios-device-qa
           retention-days: 1
           path: |
-            Posnic-QA-105008.ipa
+            Posnic-QA-105009.ipa
             SHA256SUMS
   android:
     runs-on: ubuntu-latest

@@ -1,4 +1,4 @@
-import { trainingItems } from "../../src/data/training";
+import { trainingItems, trainingShop } from "../../src/data/training";
 import { signInToTestTill } from "./testTill";
 import { test, expect } from "@playwright/test";
 
@@ -236,4 +236,114 @@ test("rejected sale stays visibly distinct from automatic retries after reopenin
     0,
   );
   expect(uploads).toBe(1);
+});
+
+test("sale survives restart during refresh and reuses its identity after a lost reply", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let unblock!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  let hold = false;
+  let blocked = false;
+  await signInToTestTill(page, async () => {
+    if (hold) {
+      blocked = true;
+      await gate;
+    }
+    return trainingItems;
+  });
+  const uploads: { id: string; shopId: string; branchId: string }[] = [];
+  await page.route("**/mobile/v1/sales", async (route) => {
+    const { sale } = route.request().postDataJSON();
+    uploads.push(sale);
+    if (uploads.length === 1) return route.abort("connectionreset");
+    await route.fulfill({
+      json: {
+        saleId: sale.id,
+        serverId: "recovered",
+        shopId: sale.shopId,
+        branchId: sale.branchId,
+      },
+    });
+  });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await expect(refresh).toBeEnabled();
+  hold = true;
+  try {
+    await refresh.dispatchEvent("click");
+    await expect.poll(() => blocked).toBe(true);
+    await page.getByTestId("item-coffee").click();
+    await page.getByTestId("view-cart").click();
+    await page.getByTestId("take-payment").click();
+    await page.getByRole("button", { name: /^Cash / }).click();
+    await page.getByTestId("cash-received").fill("200");
+    await page.getByTestId("finish-cash").click();
+    await expect(page.getByTestId("receipt-number")).toBeVisible();
+    expect(uploads).toHaveLength(0);
+    hold = false;
+    await page.reload({ waitUntil: "domcontentloaded" });
+  } finally {
+    unblock();
+  }
+  // The browser intentionally drops its session token on reload.
+  const resume = async () => {
+    await page
+      .getByRole("button", { name: "Connection & sync", exact: true })
+      .click();
+    if (!(await page.getByTestId("connection-panel").count()))
+      await page
+        .getByRole("button", { name: "Server settings", exact: true })
+        .click();
+    await page
+      .getByRole("button", {
+        name: "Other ways to connect",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: "Server address", exact: true })
+      .click();
+    await page
+      .getByRole("textbox", { name: "Server address", exact: true })
+      .fill("http://192.168.50.4:5555/api");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "Username", exact: true })
+      .fill("cashier");
+    await page
+      .getByRole("textbox", { name: "Password", exact: true })
+      .fill("test-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  await expect(page.getByText(/1 waiting to send/).first()).toBeVisible();
+  await resume();
+  await expect.poll(() => uploads.length).toBe(1);
+  await page.reload();
+  await expect(page.getByText(/1 waiting to send/).first()).toBeVisible();
+  await resume();
+  await expect(refresh).toBeEnabled();
+  await page.clock.fastForward(31000);
+  await expect.poll(() => uploads.length).toBe(2);
+  expect(uploads[0]).toMatchObject({
+    id: expect.stringMatching(/.+/),
+    shopId: trainingShop.id,
+    branchId: trainingShop.branchId,
+  });
+  expect(uploads[1]).toEqual(uploads[0]);
+  await expect(refresh).toBeEnabled();
+  await page.reload();
+  await expect(refresh).toBeVisible();
+  await expect(page.getByText(/1 waiting to send/)).toHaveCount(0);
+  await resume();
+  await expect(refresh).toBeEnabled();
+  const nextRefresh = page.waitForResponse(
+    (response) => response.url().includes("/bootstrap") && response.ok(),
+  );
+  await refresh.click();
+  await nextRefresh;
+  await expect(refresh).toBeEnabled();
+  expect(uploads).toHaveLength(2);
 });

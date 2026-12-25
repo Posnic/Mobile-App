@@ -452,6 +452,7 @@ function Till() {
     setReference("");
   }
   const [qr, setQr] = useState<{ image: string; expires: number } | null>(null);
+  const [qrImageFailed, setQrImageFailed] = useState(false);
   const [qrLogin, setQrLogin] = useState(false);
   const [qrError, setQrError] = useState(false);
   const [checkingQr, setCheckingQr] = useState(false);
@@ -478,7 +479,10 @@ function Till() {
       return;
     checkingRef.current = true;
     setCheckingQr(true);
-    if (cancel) setQr(null);
+    if (cancel) {
+      setQr(null);
+      setQrImageFailed(false);
+    }
     try {
       const cancelling = await repo.prepareUpiPoll(draft.id, cancel);
       const response = await new PosnicApi(shop.baseUrl).collectUpi(
@@ -488,7 +492,10 @@ function Till() {
       retryQr.current = { failures: 0, after: 0 };
       setQrError(false);
       if ("status" in response) {
-        setQr(!cancelling && response.status === "waiting" ? response : null);
+        const nextQr =
+          !cancelling && response.status === "waiting" ? response : null;
+        if (!nextQr) setQrImageFailed(false);
+        setQr(nextQr);
         if (response.status === "cancelled") {
           await repo.resolveUpi(draft, null);
           setScreen("payment");
@@ -3396,6 +3403,7 @@ function Till() {
                   void run(async () => {
                     setQr(null);
                     setQrError(false);
+                    setQrImageFailed(false);
                     await repo!.checkout(state.cart.id, {
                       ...(splitActive
                         ? {
@@ -5234,12 +5242,29 @@ function Till() {
                 accessibilityLabel="Razorpay UPI QR"
                 style={{ width: 256, height: 256 }}
                 resizeMode="contain"
+                key={qr.image}
                 source={{ uri: qr.image }}
+                onLoad={() => setQrImageFailed(false)}
+                onError={() => {
+                  setQrImageFailed(true);
+                  // Remove the failed image so a retry can load the same URL.
+                  setQr((current) =>
+                    current?.image === qr.image ? null : current,
+                  );
+                }}
               />
             </View>
           )}
-          {message(
-            qrError ? t("qrUnknown") : qr ? t("qrWaiting") : t("qrChecking"),
+          {qrImageFailed && !qrError ? (
+            <View style={styles.message}>
+              <Text accessibilityRole="alert" style={styles.body}>
+                {t("qrImageError")}
+              </Text>
+            </View>
+          ) : (
+            message(
+              qrError ? t("qrUnknown") : qr ? t("qrWaiting") : t("qrChecking"),
+            )
           )}
           {qrLogin ? (
             <>
