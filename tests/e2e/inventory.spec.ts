@@ -50,7 +50,7 @@ const shop = {
     inventory: true,
   },
 };
-async function login(page: Page) {
+async function signInToSell(page: Page) {
   await page.goto("/");
   await page
     .getByRole("button", {
@@ -68,13 +68,63 @@ async function login(page: Page) {
     .getByRole("textbox", { name: "Password", exact: true })
     .fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const inventory = page.getByRole("button", {
+}
+async function login(page: Page) {
+  await signInToSell(page);
+  const inventory = page.getByRole("tab", {
     name: "Inventory",
     exact: true,
   });
   await expect(inventory).toContainText("Inventory");
   await inventory.click();
 }
+test("Sell keeps inventory separate and shows the running total", async ({
+  page,
+}, testInfo) => {
+  await page.route("http://192.168.50.4:5555/api/**", (route) => {
+    const url = route.request().url();
+    return route.fulfill({
+      json: url.includes("runtime-info")
+        ? {
+            edition: "community",
+            apiSchema: 1,
+            features: { mobilePosV1: true },
+          }
+        : url.includes("bootstrap")
+          ? { shop, items: [{ ...product, category: "Items" }] }
+          : { token: "test-token" },
+    });
+  });
+  await signInToSell(page);
+  await expect(page.getByRole("heading", { name: "New sale" })).toBeVisible();
+  const cart = page.getByTestId("view-cart");
+  await expect(cart).toBeDisabled();
+  await expect(cart).toContainText("₹0");
+  await expect(page.getByRole("tab", { name: "Inventory" })).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "Scan item barcode" }),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "Items", exact: true }),
+  ).toHaveCount(0);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const scan = page.getByRole("button", { name: "Scan item barcode" });
+    await expect
+      .poll(async () => {
+        const rect = await scan.boundingBox();
+        return rect ? rect.x + rect.width : Infinity;
+      })
+      .toBeLessThanOrEqual(width - 12);
+  }
+  await page.screenshot({ path: testInfo.outputPath("empty.png") });
+  await page.getByTestId("item-" + product.id).click();
+  await expect(cart).toContainText("₹10");
+  await page.screenshot({ path: testInfo.outputPath("sale.png") });
+  await cart.click();
+  await expect(page.getByText(product.name).first()).toBeVisible();
+});
+
 for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
   for (const outcome of [
     "local confirmation",
@@ -216,9 +266,7 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
           page.getByText("No drafts", { exact: true }),
         ).toBeVisible();
         await page.reload();
-        await page
-          .getByRole("button", { name: "Inventory", exact: true })
-          .click();
+        await page.getByRole("tab", { name: "Inventory", exact: true }).click();
         await expect(
           page.getByText("No drafts", { exact: true }),
         ).toBeVisible();
@@ -255,9 +303,7 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
           page.getByRole("button", { name: new RegExp("^" + mode + " ·") }),
         ).toHaveCount(0);
         await page.reload();
-        await page
-          .getByRole("button", { name: "Inventory", exact: true })
-          .click();
+        await page.getByRole("tab", { name: "Inventory", exact: true }).click();
         await expect(
           page.getByRole("button", { name: new RegExp("^" + mode + " ·") }),
         ).toHaveCount(0);
@@ -284,9 +330,7 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
         page.getByRole("button", { name: new RegExp("^" + mode + " ·") }),
       ).toHaveCount(0);
       await page.reload();
-      await page
-        .getByRole("button", { name: "Inventory", exact: true })
-        .click();
+      await page.getByRole("tab", { name: "Inventory", exact: true }).click();
       await expect(
         page.getByRole("button", { name: new RegExp("^" + mode + " ·") }),
       ).toHaveCount(0);
@@ -387,7 +431,7 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   const quantity = await startCountBeforeStockChange(page);
   // The browser does not persist credentials across a cold start.
   await page.reload();
-  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   const resume = page.getByRole("button", {
     name: "Review · Count stock · Warehouse beans · 7 piece",
     exact: true,
@@ -399,7 +443,7 @@ test("count requires explicit quantity and a saved zero survives app restart", a
     page.getByRole("button", { name: "Review · 0", exact: true }),
   ).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(resume).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "test-results/inventory-resume-count.png" });
   await resume.click();
@@ -416,7 +460,7 @@ test("count requires explicit quantity and a saved zero survives app restart", a
     page.getByRole("button", { name: "Review · 1", exact: true }),
   ).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(
     page.getByRole("button", {
       name: "Review · Count stock · Warehouse beans · 0 piece",
@@ -572,7 +616,7 @@ test("supplier selection filters later catalogue pages and preserves the receivi
     fullPage: true,
   });
   await page.reload();
-  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(page.getByText("Market", { exact: false }).last()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
@@ -1472,7 +1516,7 @@ for (const entry of ["Count stock", "Find stock"])
         await btn("Save").click();
         await expect(btn("Review · 1")).toBeVisible();
         await page.reload();
-        await btn("Inventory").click();
+        await page.getByRole("tab", { name: "Inventory", exact: true }).click();
         await page.getByRole("button", { name: /Count stock · 1/ }).click();
         await expect(
           page.getByText("Warehouse beans · 4 piece", { exact: true }),
@@ -1489,7 +1533,7 @@ for (const entry of ["Count stock", "Find stock"])
         await field("Username").fill("owner");
         await field("Password").fill("test-password");
         await btn("Sign in").click();
-        await btn("Inventory").click();
+        await page.getByRole("tab", { name: "Inventory", exact: true }).click();
         await btn(entry).click();
         await page
           .getByRole("button")

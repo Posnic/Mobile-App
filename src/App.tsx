@@ -2475,6 +2475,13 @@ function Till() {
       case "quick": {
         const shown = catalogueView?.items ?? [];
         const shownCount = catalogueView?.total ?? 0;
+        const categories = state.catalogue.categories;
+        const redundantCategory =
+          !category &&
+          categories.length === 1 &&
+          categories[0] === t("items") &&
+          shown.length === state.catalogue.count &&
+          shown.every((item) => item.category === categories[0]);
         const columns =
           dimensions.width > 700 ? 4 : dimensions.width > 520 ? 3 : 2;
         return (
@@ -2530,30 +2537,22 @@ function Till() {
                 </View>
               )}
             {!catalogueSearchActive && (
-              <View style={styles.segments}>
-                {shop.mode === "live" && shop.capabilities.inventory && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("inventory")}
-                    disabled={busy}
-                    onPress={() => go("inventory")}
-                    style={({ pressed }) => [
-                      styles.segment,
-                      { alignItems: "center", paddingHorizontal: 2 },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {icon("package")}
-                    <Text
-                      style={[
-                        styles.buttonText,
-                        { fontSize: 13, textAlign: "center" },
-                      ]}
-                    >
-                      {t("inventory")}
-                    </Text>
-                  </Pressable>
+              <View style={styles.searchRow}>
+                <Text accessibilityRole="header" style={styles.saleTitle}>
+                  {t(state.cart.lines.length ? "cart" : "newSale")}
+                </Text>
+                {screen === "sell" && (
+                  <>
+                    {iconButton("grid", t("code"), () => go("code"))}
+                    {iconButton("camera", t("photoTitle"), () =>
+                      go("photoOrders"),
+                    )}
+                  </>
                 )}
+              </View>
+            )}
+            {!catalogueSearchActive && (
+              <View style={styles.segments}>
                 {(["sell", "quick"] as const).map((tab) => (
                   <Pressable
                     key={tab}
@@ -2594,7 +2593,7 @@ function Till() {
                     placeholderTextColor={palette.muted}
                     value={query}
                     onChangeText={setQuery}
-                    style={[styles.input, { flex: 1, margin: 0 }]}
+                    style={[styles.input, { flex: 1, minWidth: 0, margin: 0 }]}
                     returnKeyType="search"
                     onSubmitEditing={() => {
                       if (query)
@@ -2620,13 +2619,23 @@ function Till() {
                   />
                   {!!query && iconButton("x", t("clear"), () => setQuery(""))}
                   {!catalogueSearchActive && (
-                    <>
-                      {iconButton("grid", t("code"), () => go("code"))}
-                      {iconButton("maximize", t("scan"), () => go("scanner"))}
-                      {iconButton("camera", t("photoTitle"), () =>
-                        go("photoOrders"),
-                      )}
-                    </>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("scan")}
+                      disabled={busy}
+                      onPress={() => go("scanner")}
+                      style={({ pressed }) => [
+                        styles.scanAction,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Feather
+                        name="maximize"
+                        size={21}
+                        color={palette.onAccent}
+                      />
+                      <Text style={styles.scanText}>{t("scan")}</Text>
+                    </Pressable>
                   )}
                 </View>
                 {!catalogueSearchActive && (
@@ -2655,28 +2664,30 @@ function Till() {
                           {"☆ " + t("favourites")}
                         </Text>
                       </Pressable>
-                      {["", ...state.catalogue.categories].map((cat) => (
-                        <Pressable
-                          key={cat}
-                          onPress={() => setCategory(cat)}
-                          accessibilityRole="button"
-                          aria-selected={category === cat}
-                          accessibilityState={{ selected: category === cat }}
-                          style={[
-                            styles.chip,
-                            category === cat && styles.chipActive,
-                          ]}
-                        >
-                          <Text
+                      {["", ...(redundantCategory ? [] : categories)].map(
+                        (cat) => (
+                          <Pressable
+                            key={cat}
+                            onPress={() => setCategory(cat)}
+                            accessibilityRole="button"
+                            aria-selected={category === cat}
+                            accessibilityState={{ selected: category === cat }}
                             style={[
-                              styles.small,
-                              category === cat && { color: palette.accent },
+                              styles.chip,
+                              category === cat && styles.chipActive,
                             ]}
                           >
-                            {cat || t("all")}
-                          </Text>
-                        </Pressable>
-                      ))}
+                            <Text
+                              style={[
+                                styles.small,
+                                category === cat && { color: palette.accent },
+                              ]}
+                            >
+                              {cat || t("all")}
+                            </Text>
+                          </Pressable>
+                        ),
+                      )}
                     </ScrollView>
                     {iconButton(
                       "refresh-cw",
@@ -2768,7 +2779,7 @@ function Till() {
                               {itemGlyph(item.visual)}
                             </Text>
                           ) : (
-                            icon("package", 25)
+                            icon("plus", 25)
                           )}
                         </View>
                         {state.cart.lines.some(
@@ -5109,7 +5120,9 @@ function Till() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.menuTitle}>{shop.staffName}</Text>
                 <Text style={styles.small}>
-                  {shop.name} · {shop.branchName}
+                  {shop.name === shop.branchName
+                    ? shop.name
+                    : [shop.name, shop.branchName].filter(Boolean).join(" · ")}
                 </Text>
               </View>
             </View>
@@ -5174,6 +5187,11 @@ function Till() {
           : "shopping-bag",
     },
     { target: "receipts", label: "receipts", glyph: "file-text" },
+    ...(shop?.mode === "live" &&
+    shop.permissions.sell &&
+    shop.capabilities.inventory
+      ? [{ target: "inventory", label: "inventory", glyph: "package" } as const]
+      : []),
     { target: "more", label: "more", glyph: "menu" },
   ];
   if (draft && shop && !locked) {
@@ -5630,8 +5648,11 @@ function Till() {
                   accessibilityLabel={
                     state.cart.lines.length
                       ? `${t("cart")} · ${money(sum.total)}`
-                      : t("emptyCart")
+                      : `${t("emptyCart")} · ${money(sum.total)}`
                   }
+                  accessibilityState={{
+                    disabled: busy || !state.cart.lines.length,
+                  }}
                   disabled={busy || !state.cart.lines.length}
                   onPress={() => go("cart")}
                   style={({ pressed }) => [
@@ -5653,19 +5674,26 @@ function Till() {
                       !state.cart.lines.length && { color: palette.muted },
                     ]}
                   >
-                    {state.cart.lines.length ? t("cart") : t("emptyCart")}
+                    {state.cart.lines.some(
+                      (line) => line.quantityScale === 1000 || line.unit,
+                    )
+                      ? t("cart")
+                      : itemSummary(state.cart.lines)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.checkoutTotal,
+                      !state.cart.lines.length && { color: palette.accent },
+                    ]}
+                  >
+                    {money(sum.total)}
                   </Text>
                   {!!state.cart.lines.length && (
-                    <>
-                      <Text style={styles.checkoutTotal}>
-                        {money(sum.total)}
-                      </Text>
-                      <Feather
-                        name="arrow-right"
-                        size={20}
-                        color={palette.onAccent}
-                      />
-                    </>
+                    <Feather
+                      name="arrow-right"
+                      size={20}
+                      color={palette.onAccent}
+                    />
                   )}
                 </Pressable>
               </View>
@@ -5849,7 +5877,7 @@ function makeStyles(p: {
       gap: 12,
       backgroundColor: p.accent,
     },
-    checkoutEmpty: { backgroundColor: p.line },
+    checkoutEmpty: { backgroundColor: p.soft },
     checkoutLabel: {
       flex: 1,
       color: p.onAccent,
@@ -5857,6 +5885,7 @@ function makeStyles(p: {
       fontWeight: "600",
     },
     checkoutTotal: {
+      flexShrink: 1,
       color: p.onAccent,
       fontSize: 20,
       fontWeight: "700",
@@ -6003,6 +6032,25 @@ function makeStyles(p: {
       borderBottomWidth: 1,
       borderBottomColor: p.line,
     },
+    saleTitle: { flex: 1, fontSize: 22, fontWeight: "700", color: p.ink },
+    scanAction: {
+      maxWidth: "46%",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: p.accent,
+      borderRadius: 14,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      minHeight: 48,
+      gap: 6,
+    },
+    scanText: {
+      flexShrink: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: p.onAccent,
+    },
     segments: {
       flexDirection: "row",
       backgroundColor: p.soft,
@@ -6055,13 +6103,13 @@ function makeStyles(p: {
     },
     tileLabel: { padding: 14, gap: 5 },
     itemName: {
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: "600",
       color: p.ink,
       minHeight: 34,
       lineHeight: 17,
     },
-    itemPrice: { fontSize: 13, fontWeight: "500", color: p.muted },
+    itemPrice: { fontSize: 16, fontWeight: "700", color: p.accent },
     itemCount: {
       position: "absolute",
       top: 42,
