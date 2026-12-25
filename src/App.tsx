@@ -853,6 +853,7 @@ function Till() {
 
   // Inventory writes bypass the sale catalogue. Coalesce a scanning batch
   // and wait for any older snapshot to finish before fetching the new one.
+  const [inventoryOffline, setInventoryOffline] = useState(false);
   const [inventoryChanged, setInventoryChanged] = useState(false);
   useEffect(() => {
     if (!inventoryChanged || screen !== "sell" || syncing || locked || !worker)
@@ -2418,6 +2419,7 @@ function Till() {
     )
       return (
         <Inventory
+          onOfflineChange={setInventoryOffline}
           onChanged={() => setInventoryChanged(true)}
           connectionError={connectionError}
           reconnect={() => {
@@ -5467,7 +5469,9 @@ function Till() {
                     styles.statusDot,
                     {
                       backgroundColor:
-                        connectionError || state?.outbox.length
+                        connectionError ||
+                        inventoryOffline ||
+                        state?.outbox.length
                           ? palette.muted
                           : palette.accent,
                     },
@@ -5490,7 +5494,9 @@ function Till() {
                             : "review"
                           : state?.outbox.length
                             ? "pending"
-                            : "ready",
+                            : inventoryOffline
+                              ? "offlineWorking"
+                              : "ready",
                   )}
                 </Text>
               </Pressable>

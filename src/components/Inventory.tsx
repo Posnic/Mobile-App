@@ -40,6 +40,7 @@ import { isUnreachable } from "../services/connectionFailure";
 import { isLocalServer } from "../services/serverAddress";
 type Props = {
   connectionError: string;
+  onOfflineChange: (offline: boolean) => void;
   onChanged: () => void;
   reconnect: () => void;
   repo: Repository;
@@ -63,6 +64,7 @@ export function Inventory({
   colors,
   connectionError,
   onChanged,
+  onOfflineChange,
   reconnect,
 }: Props) {
   const store = useMemo(
@@ -151,6 +153,13 @@ export function Inventory({
     [message, setMessage] = useState(""),
     [offline, setOffline] = useState(false),
     [asOf, setAsOf] = useState("");
+  // Cached stock is local to this view. It does not invalidate the till session.
+  const showingCachedStock = offline && view !== "home";
+  React.useLayoutEffect(() => {
+    if (!showingCachedStock) return;
+    onOfflineChange(true);
+    return () => onOfflineChange(false);
+  }, [showingCachedStock, onOfflineChange]);
   const [canWrite, setCanWrite] = useState(
       shop.permissions.inventoryWrite === true,
     ),
