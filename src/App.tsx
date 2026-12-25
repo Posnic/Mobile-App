@@ -346,6 +346,12 @@ function Till() {
   const t = useMemo(() => translator(locale, shopWords), [locale, shopWords]);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
   const shop = state?.shop;
+  // Only pending entries are retried. A rejected receipt stays on this device
+  // for review even after a later sync successfully reconnects.
+  const reviewCount =
+    state?.outbox.filter((entry) => entry.state === "review").length ?? 0;
+  const pendingCount = (state?.outbox.length ?? 0) - reviewCount;
+  const showRetryHelp = pendingCount > 0 && isUnreachable(connectionError);
   useEffect(() => setManagerPin(""), [screen, locked]);
   useEffect(() => {
     if (shop?.capabilities.aiAssist) return;
@@ -3529,13 +3535,15 @@ function Till() {
                   formatMoney(lastSale.total, lastSale.currency, locale),
                 )}
                 {message(
-                  t(
-                    lastSale.training
-                      ? "training"
-                      : lastSale.sync === "synced"
-                        ? "synced"
-                        : "savedLocally",
-                  ),
+                  lastSale.sync === "review" && !lastSale.training
+                    ? t("savedLocally") + " · " + t("review")
+                    : t(
+                        lastSale.training
+                          ? "training"
+                          : lastSale.sync === "synced"
+                            ? "synced"
+                            : "savedLocally",
+                      ),
                 )}
                 <Text selectable style={styles.body} testID="receipt-number">
                   {lastSale.receipt}
@@ -4332,7 +4340,8 @@ function Till() {
                   t("productImages"),
                   imageReadyCount + " / " + state.catalogue.imageCount,
                 )}
-                {row(t("pending"), String(state.outbox.length))}
+                {row(t("pending"), String(pendingCount))}
+                {reviewCount > 0 && row(t("review"), String(reviewCount))}
                 {diskUsage &&
                   row(
                     t("appStorage"),
@@ -4612,14 +4621,8 @@ function Till() {
                 "printAttention",
                 String(directJobs.filter(printNeedsAttention).length),
               )}
-            {row(
-              t("pending"),
-              String(state.outbox.filter((e) => e.state === "pending").length),
-            )}
-            {row(
-              t("review"),
-              String(state.outbox.filter((e) => e.state === "review").length),
-            )}
+            {row(t("pending"), String(pendingCount))}
+            {row(t("review"), String(reviewCount))}
             {help(t("offlineReady"))}
             {help(t("wifiFirst"))}
             {connectionError &&
@@ -4630,7 +4633,7 @@ function Till() {
               true,
               shop.mode === "training" || syncing,
             )}
-            {help(t("keepSelling"))}
+            {showRetryHelp && help(t("keepSelling"))}
             {state.outbox.map((entry) => {
               const sale = state.sales.find((s) => s.id === entry.saleId);
               return (
@@ -5277,8 +5280,14 @@ function Till() {
             !!state?.outbox.length && (
               <>
                 {connectionError ? " · " : ""}
-                {state.outbox.filter((e) => e.state === "pending").length}{" "}
-                {t("waitingToSend")} · {t("keepSelling")}
+                {[
+                  reviewCount > 0 &&
+                    t("review") + " · " + reviewCount + " · " + t("connection"),
+                  pendingCount > 0 && pendingCount + " " + t("waitingToSend"),
+                  showRetryHelp && t("keepSelling"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </>
             )}
         </Text>
@@ -5436,13 +5445,15 @@ function Till() {
                   {t(
                     shop.mode === "training"
                       ? "training"
-                      : connectionError
-                        ? verifiedArrival || isUnreachable(connectionError)
-                          ? "offlineWorking"
-                          : "review"
-                        : state?.outbox.length
-                          ? "pending"
-                          : "ready",
+                      : reviewCount > 0
+                        ? "review"
+                        : connectionError
+                          ? verifiedArrival || isUnreachable(connectionError)
+                            ? "offlineWorking"
+                            : "review"
+                          : state?.outbox.length
+                            ? "pending"
+                            : "ready",
                   )}
                 </Text>
               </Pressable>
