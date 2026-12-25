@@ -454,14 +454,15 @@ function Till() {
     setCheckingQr(true);
     if (cancel) setQr(null);
     try {
+      const cancelling = await repo.prepareUpiPoll(draft.id, cancel);
       const response = await new PosnicApi(shop.baseUrl).collectUpi(
         draft,
-        cancel,
+        cancelling,
       );
       retryQr.current = { failures: 0, after: 0 };
       setQrError(false);
       if ("status" in response) {
-        setQr(response.status === "waiting" ? response : null);
+        setQr(!cancelling && response.status === "waiting" ? response : null);
         if (response.status === "cancelled") {
           await repo.resolveUpi(draft, null);
           setScreen("payment");
@@ -5248,6 +5249,12 @@ function Till() {
                       ),
                     });
                     setPassword("");
+                    // Sign-in verified the same shop, branch and cashier. Refresh
+                    // suspended grants even if an older sync is still finishing.
+                    setConnectionError((reason) =>
+                      reason === "serverSignIn" ? "" : reason,
+                    );
+                    setSaleSyncPending(true);
                     setQrLogin(false);
                   }),
                 true,

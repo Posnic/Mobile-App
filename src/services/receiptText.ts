@@ -30,7 +30,7 @@ export function receiptText(
     "────────────────────",
     ...sale.cart.lines.map(
       (l) =>
-        `${clean(l.name)}${l.adjustment ? " (" + money(l.adjustment.original) + " → " + money(l.price) + ")" : ""} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
+        `${clean(l.name)}${l.adjustment ? " (" + money(l.adjustment.original) + " → " + money(l.price) + ")" : ""} × ${l.quantity}${l.unit ? " " + clean(l.unit) : ""}\n${money(lineAmounts(l).total)}`,
     ),
     "────────────────────",
     `${t("total")}: ${money(sale.total)}`,

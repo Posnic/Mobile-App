@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { trainingShop } from "../../src/data/training";
 const server = "http://192.168.50.4:5555/api";
-for (const [countryCode, currency, active, shown, provider] of [
+for (const [countryCode, currency, active, shown, provider, unpaid] of [
   ["IN", "INR", true, true],
   ["IN", "INR", false, true, true],
+  ["IN", "INR", false, true, true, true],
   ["US", "INR", false, false, true],
   ["IN", "INR", false, false],
   ["IN", "USD", true, false],
@@ -19,11 +20,13 @@ for (const [countryCode, currency, active, shown, provider] of [
       " active=" +
       active +
       " provider=" +
-      !!provider,
+      !!provider +
+      (unpaid ? " unpaid cancellation" : ""),
     async ({ page }) => {
       let confirmed = false;
       let unavailable = false;
       let attempts = 0;
+      const cancellations: boolean[] = [];
       let lifetime = 900;
       let refunds = 0;
       let identity = "",
@@ -165,12 +168,15 @@ for (const [countryCode, currency, active, shown, provider] of [
           identity = sale.id;
           localReceipt = sale.receipt;
           attempts++;
+          cancellations.push(route.request().postDataJSON().cancel);
           if (unavailable)
             return route.fulfill({
               status: 503,
               json: { error: "Unavailable" },
             });
           expect(sale.payment.status).toBe("awaiting-provider");
+          if (unpaid && cancellations.at(-1))
+            return route.fulfill({ json: { status: "cancelled" } });
           return route.fulfill({
             json: confirmed
               ? {
@@ -253,19 +259,52 @@ for (const [countryCode, currency, active, shown, provider] of [
         await expect(code).toBeVisible();
         lifetime = 900;
         await expect(code).toHaveCount(0);
-        await page.reload();
-        await page
-          .getByRole("textbox", { name: "Username", exact: true })
-          .fill("cashier");
-        await page
-          .getByRole("textbox", { name: "Password", exact: true })
-          .fill("test");
-        await page
-          .getByRole("button", { name: "Sign in", exact: true })
-          .click();
+        const reopen = async () => {
+          await page.reload();
+          await page
+            .getByRole("textbox", { name: "Username", exact: true })
+            .fill("cashier");
+          await page
+            .getByRole("textbox", { name: "Password", exact: true })
+            .fill("test");
+          await page
+            .getByRole("button", { name: "Sign in", exact: true })
+            .click();
+        };
+        await reopen();
         await expect(
           page.getByText("Waiting for payment confirmation"),
         ).toBeVisible();
+        await expect(code).toBeVisible();
+        expect(cancellations.at(-1)).toBe(false);
+        unavailable = true;
+        await page.getByRole("button", { name: "Cancel unpaid QR" }).click();
+        await expect(page.getByText(/Do not collect twice/)).toBeVisible();
+        expect(cancellations.at(-1)).toBe(true);
+        const cancelAttempt = attempts;
+        unavailable = false;
+        await reopen();
+        await expect.poll(() => attempts).toBeGreaterThan(cancelAttempt);
+        expect(cancellations.slice(cancelAttempt).every(Boolean)).toBe(true);
+        if (unpaid) {
+          await expect(
+            page.getByRole("button", { name: /^Cash/ }),
+          ).toBeVisible();
+          await expect(
+            page.getByText("Sign in again to this server"),
+          ).toHaveCount(0);
+          await expect(code).toHaveCount(0);
+          return;
+        }
+        await expect(
+          page.getByText(/Checking payment with Razorpay/),
+        ).toBeVisible();
+        await expect(code).toHaveCount(0);
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/cancel-restart.png",
+          });
+        // A payment that reached the provider before cancellation still wins.
         confirmed = true;
         await page.getByRole("button", { name: "Check payment" }).click();
         await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();
