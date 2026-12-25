@@ -723,10 +723,19 @@ for (const silent of [false, true])
     await expect(
       page.getByRole("button", { name: "Internet", exact: true }),
     ).toBeEnabled();
+    await expect(
+      page.getByText("Working offline", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Ready", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("recovery.png") });
     online = true;
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Working offline", { exact: true }),
+    ).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("reconnected.png") });
     expect(writes).toBe(0);
   });
 
@@ -1623,6 +1632,9 @@ test("offline count scans an exact alternate barcode after 201 partial matches",
   });
   await expect(page.locator("video")).toHaveCount(0, { timeout: 15000 });
   await expect(page.getByText(/only downloaded records/)).toBeVisible();
+  await expect(
+    page.getByText("Working offline", { exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: info.outputPath("offline-exact.png") });
   await expect(page.getByText(target.name, { exact: true })).toBeVisible();
   await expect(page.getByText(/^Similar /)).toHaveCount(0);
