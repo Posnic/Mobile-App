@@ -83,3 +83,38 @@ test("never reuse a different conversation or outlet", () => {
     [],
   );
 });
+
+test("Tamil reorder choices stay read-only and tied to the active conversation", () => {
+  const choices = [
+    "மறு ஆர்டர் அளவுக்குக் கீழே",
+    "மறு ஆர்டர் அளவில் அல்லது கீழே",
+  ];
+  const reply = {
+    intent: "clarification",
+    mode: "clarification",
+    conversation_id,
+    suggestions: choices,
+  };
+  const current = {
+    conversation_id,
+    reportChoices: reportChoices(reply),
+    scope: { branch_id: "local" },
+  };
+  assert.deepEqual(
+    currentReportChoices(current, conversation_id, "local"),
+    choices,
+  );
+  assert.deepEqual(currentReportChoices(current, "other", "local"), []);
+  assert.deepEqual(currentReportChoices(current, conversation_id, "away"), []);
+  for (const extra of [
+    { action: {} },
+    { proposal: {} },
+    { intent: "help" },
+    { mode: "report" },
+    { period_selection: true },
+    { suggestions: [choices[0], "Order stock"] },
+    { suggestions: [choices[0]] },
+  ]) {
+    assert.equal(reportChoices({ ...reply, ...extra }), undefined);
+  }
+});

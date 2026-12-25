@@ -15,6 +15,18 @@ export function reportChoices(
     data.cash_review
   )
     return;
+  if (
+    data.intent === "clarification" &&
+    data.mode === "clarification" &&
+    !data.proposal &&
+    !data.presentation &&
+    !data.sales_grouping &&
+    !data.period_selection &&
+    choices.length === 2 &&
+    choices[0] === "மறு ஆர்டர் அளவுக்குக் கீழே" &&
+    choices[1] === "மறு ஆர்டர் அளவில் அல்லது கீழே"
+  )
+    return choices;
   if (data.intent === "earnings_choice") {
     const period = data.period;
     if (
