@@ -373,6 +373,65 @@ test("manual recovery bypasses backoff and a restarted worker sends the durable 
   );
 });
 
+test("lost sale reply survives restart and concurrent retries reuse the held sale", async () => {
+  const { repo, storage } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  await repo.hold("Counter");
+  await repo.refreshCatalogue(
+    { ...shop, snapshotVersion: "updated" },
+    trainingItems.map((item) => ({ ...item, price: item.price + 100 })),
+  );
+  await repo.resume(cart.id);
+  const sale = await repo.checkout(cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  assert.equal(sale.cart.lines[0]?.price, trainingItems[0]!.price);
+  const uploads: (typeof sale)[] = [];
+  const connect = () => ({
+    upload: async (sent: typeof sale) => {
+      uploads.push(structuredClone(sent));
+      if (uploads.length === 1) throw new Error("connection reset");
+      return {
+        saleId: sent.id,
+        shopId: sent.shopId,
+        branchId: sent.branchId,
+        serverId: "original-sale",
+      };
+    },
+  });
+  await new SyncWorker(repo, connect).run();
+  const reopened = new Repository(
+    storage,
+    () => "next-cart",
+    () => 1000,
+  );
+  const pending = await reopened.load();
+  assert.equal(pending.outbox.length, 1);
+  assert.equal(pending.outbox[0]?.saleId, sale.id);
+  assert.equal(pending.outbox[0]?.attempts, 1);
+  assert.equal(pending.held.length, 0);
+  assert.equal(pending.cart.lines.length, 0);
+  const worker = new SyncWorker(reopened, connect);
+  await Promise.all([worker.run(true), worker.run(true)]);
+  await worker.run(true);
+  assert.deepEqual(uploads, [sale, sale]);
+  const saved = await reopened.load();
+  assert.equal(saved.outbox.length, 0);
+  assert.equal(saved.sales.length, 1);
+  assert.equal(saved.sales[0]?.serverId, "original-sale");
+  assert.equal(saved.sales[0]?.sync, "synced");
+});
+
 test("offline till print survives restart and sale acknowledgement", async () => {
   const { repo, storage } = setup();
   await repo.pair(
