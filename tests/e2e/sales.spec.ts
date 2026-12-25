@@ -361,3 +361,48 @@ test("unsupported camera permissions do not interrupt checkout or prompt on star
   ).toBeUndefined();
   expect(errors).toEqual([]);
 });
+
+test("blocked camera access explains recovery and keeps the basket", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByTestId("item-coffee").click();
+  const scan = page.getByRole("button", {
+    name: "Scan item barcode",
+    exact: true,
+  });
+  await scan.click();
+  const warning = page.getByText(/Allow camera access in settings/);
+  if (!(await warning.isVisible())) {
+    await page
+      .getByRole("button", { name: "Allow camera", exact: true })
+      .click();
+  }
+  try {
+    await expect(warning).toBeVisible();
+  } finally {
+    await page.screenshot({ path: "test-results/blocked-camera.png" });
+  }
+  await expect(page.locator("video")).toHaveCount(0);
+  await context.grantPermissions(["camera"]);
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const video = document.createElement("canvas");
+      video.width = 320;
+      video.height = 240;
+      const stream = video.captureStream(15);
+      video.getContext("2d")!.fillRect(0, 0, 320, 240);
+      return stream;
+    };
+  });
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.locator("video")).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(page.getByTestId("view-cart")).toContainText("35");
+  await page.reload();
+  await expect(page.getByTestId("view-cart")).toContainText("35");
+});

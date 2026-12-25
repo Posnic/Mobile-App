@@ -83,3 +83,52 @@ test("photo tools are separate and a recovered draft requires review before atom
     ),
   ).toBeVisible();
 });
+
+test("choosing a photo without camera access keeps a local draft", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          document.body.dataset.cameraRequested = "yes";
+          throw new DOMException("Camera blocked", "NotAllowedError");
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByRole("button", { name: "Photo tools", exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page
+    .getByRole("button", { name: "Choose a photo", exact: true })
+    .click();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 240;
+    canvas.height = 120;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 240, 120);
+    ctx.fillStyle = "black";
+    ctx.font = "24px sans-serif";
+    ctx.fillText("QA Tea 1", 20, 60);
+    return canvas.toDataURL().split(",")[1]!;
+  });
+  await (
+    await chooser
+  ).setFiles({
+    name: "qa.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(
+    page.getByRole("button", { name: "Rotate photo", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.body.dataset.cameraRequested),
+  ).toBeUndefined();
+  await page.screenshot({ path: "test-results/gallery-no-camera.png" });
+});

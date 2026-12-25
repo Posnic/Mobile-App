@@ -537,7 +537,8 @@
     "recordedReturns": "பதிவான திருப்பங்கள்",
     "returnableUnits": "திருப்பித் தரக்கூடிய அளவு",
     "paymentDisabled": "இந்தக் கட்டண முறை முடக்கப்பட்டுள்ளது. ரசீதைச் சரிபார்க்க மேலாளரிடம் கேளுங்கள். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
-    "splitDisabled": "பிரித்துப் பணம் செலுத்தும் வசதி முடக்கப்பட்டுள்ளது. தொகைகளை மேலாளருடன் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்."
+    "splitDisabled": "பிரித்துப் பணம் செலுத்தும் வசதி முடக்கப்பட்டுள்ளது. தொகைகளை மேலாளருடன் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
+    "cameraSettings": "அமைப்புகளில் கேமரா அணுகலை அனுமதித்து மீண்டும் முயலவும்."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1075,7 +1076,8 @@
     "recordedReturns": "दर्ज की गई वापसी",
     "returnableUnits": "वापसी के लिए उपलब्ध मात्रा",
     "paymentDisabled": "भुगतान का यह तरीका बंद है। मैनेजर से रसीद जाँचने को कहें। दोबारा पैसे न लें।",
-    "splitDisabled": "भुगतान बाँटने की सुविधा बंद है। मैनेजर के साथ रकम जाँचें। दोबारा पैसे न लें।"
+    "splitDisabled": "भुगतान बाँटने की सुविधा बंद है। मैनेजर के साथ रकम जाँचें। दोबारा पैसे न लें।",
+    "cameraSettings": "सेटिंग में कैमरे की अनुमति दें, फिर दोबारा कोशिश करें।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1613,7 +1615,8 @@
     "recordedReturns": "രേഖപ്പെടുത്തിയ മടക്കങ്ങൾ",
     "returnableUnits": "മടക്കാവുന്ന അളവ്",
     "paymentDisabled": "ഈ പേയ്‌മെന്റ് രീതി പ്രവർത്തനരഹിതമാണ്. രസീത് പരിശോധിക്കാൻ മാനേജരോട് ആവശ്യപ്പെടുക. വീണ്ടും പണം വാങ്ങരുത്.",
-    "splitDisabled": "പണം വിഭജിച്ച് അടയ്ക്കാനുള്ള സൗകര്യം പ്രവർത്തനരഹിതമാണ്. മാനേജരോടൊപ്പം തുകകൾ പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്."
+    "splitDisabled": "പണം വിഭജിച്ച് അടയ്ക്കാനുള്ള സൗകര്യം പ്രവർത്തനരഹിതമാണ്. മാനേജരോടൊപ്പം തുകകൾ പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്.",
+    "cameraSettings": "ക്രമീകരണങ്ങളിൽ ക്യാമറ ഉപയോഗിക്കാൻ അനുമതി നൽകി വീണ്ടും ശ്രമിക്കുക."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2151,7 +2154,8 @@
     "recordedReturns": "ದಾಖಲಾದ ಹಿಂತಿರುಗಿಸುವಿಕೆಗಳು",
     "returnableUnits": "ಹಿಂತಿರುಗಿಸಬಹುದಾದ ಪ್ರಮಾಣ",
     "paymentDisabled": "ಈ ಪಾವತಿ ವಿಧಾನವನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ರಸೀದಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ವ್ಯವಸ್ಥಾಪಕರನ್ನು ಕೇಳಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
-    "splitDisabled": "ಪಾವತಿಯನ್ನು ವಿಭಜಿಸುವ ಆಯ್ಕೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ವ್ಯವಸ್ಥಾಪಕರೊಂದಿಗೆ ಮೊತ್ತಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ."
+    "splitDisabled": "ಪಾವತಿಯನ್ನು ವಿಭಜಿಸುವ ಆಯ್ಕೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ವ್ಯವಸ್ಥಾಪಕರೊಂದಿಗೆ ಮೊತ್ತಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
+    "cameraSettings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಕ್ಯಾಮರಾ ಬಳಸಲು ಅನುಮತಿಸಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2689,7 +2693,8 @@
     "recordedReturns": "నమోదైన వాపసులు",
     "returnableUnits": "వాపసు చేయగల పరిమాణం",
     "paymentDisabled": "ఈ చెల్లింపు పద్ధతి నిలిపివేయబడింది. రసీదును తనిఖీ చేయమని మేనేజర్‌ని అడగండి. మళ్లీ డబ్బు వసూలు చేయవద్దు.",
-    "splitDisabled": "చెల్లింపును విభజించే సదుపాయం నిలిపివేయబడింది. మేనేజర్‌తో కలిసి మొత్తాలను తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు."
+    "splitDisabled": "చెల్లింపును విభజించే సదుపాయం నిలిపివేయబడింది. మేనేజర్‌తో కలిసి మొత్తాలను తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు.",
+    "cameraSettings": "సెట్టింగ్‌లలో కెమెరాకు అనుమతి ఇచ్చి మళ్లీ ప్రయత్నించండి."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3227,7 +3232,8 @@
     "recordedReturns": "සටහන් කළ ආපසු භාරදීම්",
     "returnableUnits": "ආපසු දිය හැකි ප්‍රමාණය",
     "paymentDisabled": "මෙම ගෙවීම් ක්‍රමය අක්‍රිය කර ඇත. රිසිට්පත පරීක්ෂා කරන ලෙස කළමනාකරුගෙන් ඉල්ලන්න. නැවත මුදල් අය නොකරන්න.",
-    "splitDisabled": "ගෙවීම කොටස්වලට බෙදීම අක්‍රියයි. කළමනාකරු සමඟ මුදල් ප්‍රමාණ පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න."
+    "splitDisabled": "ගෙවීම කොටස්වලට බෙදීම අක්‍රියයි. කළමනාකරු සමඟ මුදල් ප්‍රමාණ පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න.",
+    "cameraSettings": "සැකසීම් තුළ කැමරාවට ප්‍රවේශය ලබා දී නැවත උත්සාහ කරන්න."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3765,7 +3771,8 @@
     "recordedReturns": "दर्ता भएका फिर्ताहरू",
     "returnableUnits": "फिर्ता गर्न मिल्ने परिमाण",
     "paymentDisabled": "यो भुक्तानी विधि बन्द छ। व्यवस्थापकलाई रसिद जाँच्न भन्नुहोस्। फेरि पैसा नलिनुहोस्।",
-    "splitDisabled": "भुक्तानी विभाजन गर्ने सुविधा बन्द छ। प्रबन्धकसँग रकमहरू जाँच्नुहोस्। फेरि पैसा नलिनुहोस्।"
+    "splitDisabled": "भुक्तानी विभाजन गर्ने सुविधा बन्द छ। प्रबन्धकसँग रकमहरू जाँच्नुहोस्। फेरि पैसा नलिनुहोस्।",
+    "cameraSettings": "सेटिङमा क्यामेरा प्रयोग गर्न अनुमति दिनुहोस् र फेरि प्रयास गर्नुहोस्।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4304,7 +4311,8 @@
     "recordedReturns": "المرتجعات المسجلة",
     "returnableUnits": "الكمية المتاحة للإرجاع",
     "paymentDisabled": "طريقة الدفع هذه معطلة. اطلب من المدير مراجعة الإيصال. لا تحصّل المبلغ مرة أخرى.",
-    "splitDisabled": "الدفع المجزأ معطّل. راجع المبالغ مع المدير. لا تحصّل المبلغ مرة أخرى."
+    "splitDisabled": "الدفع المجزأ معطّل. راجع المبالغ مع المدير. لا تحصّل المبلغ مرة أخرى.",
+    "cameraSettings": "اسمح بالوصول إلى الكاميرا في الإعدادات، ثم حاول مرة أخرى."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4842,7 +4850,8 @@
     "recordedReturns": "Retours enregistrés",
     "returnableUnits": "Quantité encore retournable",
     "paymentDisabled": "Ce moyen de paiement est désactivé. Demandez au responsable de vérifier le ticket. N’encaissez pas une deuxième fois.",
-    "splitDisabled": "Le paiement fractionné est désactivé. Vérifiez les montants avec un responsable. N’encaissez pas une deuxième fois."
+    "splitDisabled": "Le paiement fractionné est désactivé. Vérifiez les montants avec un responsable. N’encaissez pas une deuxième fois.",
+    "cameraSettings": "Autorisez l’accès à la caméra dans les réglages, puis réessayez."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5380,7 +5389,8 @@
     "recordedReturns": "Devoluciones registradas",
     "returnableUnits": "Cantidad disponible para devolución",
     "paymentDisabled": "Este método de pago está desactivado. Pide al encargado que revise el recibo. No vuelvas a cobrar.",
-    "splitDisabled": "El pago dividido está desactivado. Revisa los importes con un responsable. No vuelvas a cobrar."
+    "splitDisabled": "El pago dividido está desactivado. Revisa los importes con un responsable. No vuelvas a cobrar.",
+    "cameraSettings": "Permite el acceso a la cámara en los ajustes y vuelve a intentarlo."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5918,7 +5928,8 @@
     "recordedReturns": "Devoluções registradas",
     "returnableUnits": "Quantidade disponível para devolução",
     "paymentDisabled": "Esta forma de pagamento está desativada. Peça ao gerente para verificar o recibo. Não cobre novamente.",
-    "splitDisabled": "O pagamento dividido está desativado. Confira os valores com um gerente. Não cobre novamente."
+    "splitDisabled": "O pagamento dividido está desativado. Confira os valores com um gerente. Não cobre novamente.",
+    "cameraSettings": "Permita o acesso à câmera nas configurações e tente novamente."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6456,7 +6467,8 @@
     "recordedReturns": "Retur tercatat",
     "returnableUnits": "Jumlah yang dapat dikembalikan",
     "paymentDisabled": "Metode pembayaran ini dinonaktifkan. Minta manajer memeriksa struk. Jangan menagih lagi.",
-    "splitDisabled": "Pembayaran terpisah dinonaktifkan. Periksa nominalnya bersama manajer. Jangan menagih lagi."
+    "splitDisabled": "Pembayaran terpisah dinonaktifkan. Periksa nominalnya bersama manajer. Jangan menagih lagi.",
+    "cameraSettings": "Izinkan akses kamera di pengaturan, lalu coba lagi."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6994,7 +7006,8 @@
     "recordedReturns": "รายการคืนที่บันทึกไว้",
     "returnableUnits": "จำนวนที่คืนได้",
     "paymentDisabled": "วิธีชำระเงินนี้ถูกปิดใช้งาน ขอให้ผู้จัดการตรวจสอบใบเสร็จ อย่าเก็บเงินซ้ำ",
-    "splitDisabled": "ปิดใช้งานการแบ่งชำระเงินแล้ว ตรวจสอบยอดเงินกับผู้จัดการ อย่าเรียกเก็บเงินซ้ำ"
+    "splitDisabled": "ปิดใช้งานการแบ่งชำระเงินแล้ว ตรวจสอบยอดเงินกับผู้จัดการ อย่าเรียกเก็บเงินซ้ำ",
+    "cameraSettings": "อนุญาตให้เข้าถึงกล้องในการตั้งค่า แล้วลองอีกครั้ง"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7532,7 +7545,8 @@
     "recordedReturns": "Erfasste Rückgaben",
     "returnableUnits": "Rückgabefähige Menge",
     "paymentDisabled": "Diese Zahlungsart ist deaktiviert. Die Filialleitung muss den Beleg prüfen. Nicht erneut kassieren.",
-    "splitDisabled": "Geteilte Zahlung ist deaktiviert. Prüfen Sie die Beträge mit der Filialleitung. Kassieren Sie nicht erneut."
+    "splitDisabled": "Geteilte Zahlung ist deaktiviert. Prüfen Sie die Beträge mit der Filialleitung. Kassieren Sie nicht erneut.",
+    "cameraSettings": "Erlaube den Kamerazugriff in den Einstellungen und versuche es erneut."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -8070,7 +8084,8 @@
     "recordedReturns": "Marejesho yaliyorekodiwa",
     "returnableUnits": "Kiasi kinachoweza kurudishwa",
     "paymentDisabled": "Njia hii ya malipo imezimwa. Mwombe meneja akague risiti. Usitoze tena.",
-    "splitDisabled": "Malipo yaliyogawanywa yamezimwa. Hakiki kiasi cha kila malipo na meneja. Usitoze tena."
+    "splitDisabled": "Malipo yaliyogawanywa yamezimwa. Hakiki kiasi cha kila malipo na meneja. Usitoze tena.",
+    "cameraSettings": "Ruhusu matumizi ya kamera kwenye mipangilio, kisha ujaribu tena."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8608,7 +8623,8 @@
     "recordedReturns": "Geregistreerde retouren",
     "returnableUnits": "Aantal dat nog retour kan",
     "paymentDisabled": "Deze betaalmethode is uitgeschakeld. Vraag de manager om de bon te controleren. Laat de klant niet opnieuw betalen.",
-    "splitDisabled": "Gesplitst betalen is uitgeschakeld. Controleer de bedragen met een manager. Reken niet opnieuw af."
+    "splitDisabled": "Gesplitst betalen is uitgeschakeld. Controleer de bedragen met een manager. Reken niet opnieuw af.",
+    "cameraSettings": "Geef in de instellingen toegang tot de camera en probeer het opnieuw."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9146,6 +9162,7 @@
     "recordedReturns": "Resi registrati",
     "returnableUnits": "Quantità restituibile",
     "paymentDisabled": "Questo metodo di pagamento è disattivato. Chiedi al responsabile di controllare la ricevuta. Non incassare di nuovo.",
-    "splitDisabled": "Il pagamento suddiviso è disattivato. Verifica gli importi con un responsabile. Non incassare di nuovo."
+    "splitDisabled": "Il pagamento suddiviso è disattivato. Verifica gli importi con un responsabile. Non incassare di nuovo.",
+    "cameraSettings": "Consenti l’accesso alla fotocamera nelle impostazioni, poi riprova."
   }
 }

@@ -72,7 +72,7 @@ export function QuickStock({
     return () => cancelAnimationFrame(frame);
   }, [item, page]);
   const quantityBurst = useRef({ time: 0, count: 0 });
-  const [permission, ask] = useScanPermission();
+  const [permission, ask] = useScanPermission(t);
   const lock = useRef(false),
     pending = useRef<{ id: string; body: string } | null>(null);
   const style = {
@@ -323,9 +323,16 @@ export function QuickStock({
                   return;
                 }
                 Keyboard.dismiss();
-                if (permission?.granted || (await ask()).granted)
+                const result = permission?.granted
+                  ? { granted: true, blocked: false }
+                  : await ask();
+                if (result.granted) {
+                  setMessage("");
                   setCamera(true);
-                else setMessage(t("cameraPermission"));
+                } else
+                  setMessage(
+                    t(result.blocked ? "cameraSettings" : "cameraPermission"),
+                  );
               }),
             )}
             {camera && (

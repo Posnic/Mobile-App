@@ -199,7 +199,7 @@ export function Inventory({
       active = false;
     };
   }, [api, view, resumedCount, selected, offline]);
-  const [permission, requestPermission] = useScanPermission();
+  const [permission, requestPermission] = useScanPermission(t);
   useEffect(
     () => setCanWrite(shop.permissions.inventoryWrite === true),
     [shop.permissions.inventoryWrite],
@@ -1280,10 +1280,15 @@ export function Inventory({
                 }
                 Keyboard.dismiss();
                 const p = permission?.granted
-                  ? permission
+                  ? { granted: true, blocked: false }
                   : await requestPermission();
-                if (p.granted) setScanning(true);
-                else setMessage(t("cameraPermission"));
+                if (p.granted) {
+                  setMessage("");
+                  setScanning(true);
+                } else
+                  setMessage(
+                    t(p.blocked ? "cameraSettings" : "cameraPermission"),
+                  );
               })}
           </View>
           {kind === "items" && (

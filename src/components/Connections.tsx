@@ -136,7 +136,7 @@ export function Connections({
   const [authorization, setAuthorization] = useState<CloudAuthorization>();
   const attempted = useRef("");
   const autoStarted = useRef(false);
-  const [permission, requestPermission] = useScanPermission();
+  const [permission, requestPermission, cameraRecovery] = useScanPermission(t);
   const operation = useRef<AbortController | null>(null),
     alive = useRef(true),
     scanLock = useRef(false);
@@ -1133,11 +1133,18 @@ export function Connections({
       {view === "scan" && (
         <>
           {!permission?.granted ? (
-            button(
-              t("cameraPermission"),
-              () => void requestPermission(),
-              "camera",
-            )
+            <>
+              {cameraRecovery && (
+                <Text accessibilityRole="alert" style={{ color: c.ink }}>
+                  {t("cameraSettings")}
+                </Text>
+              )}
+              {button(
+                t(cameraRecovery ?? "cameraPermission"),
+                () => void requestPermission(cameraRecovery === "settings"),
+                "camera",
+              )}
+            </>
           ) : (
             <CameraView
               style={{ minHeight: 300, maxHeight: 300, borderRadius: 16 }}

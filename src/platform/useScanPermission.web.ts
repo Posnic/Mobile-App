@@ -1,6 +1,4 @@
 import { BarcodeDetector, prepareZXingModule } from "barcode-detector/ponyfill";
-import { useCameraPermissions } from "expo-camera";
-import { useEffect } from "react";
 
 // Expo uses the platform detector where available. Keep its fallback local.
 if (typeof window !== "undefined" && !("BarcodeDetector" in window)) {
@@ -25,21 +23,4 @@ if (typeof window !== "undefined" && !("BarcodeDetector" in window)) {
   Object.assign(window, { BarcodeDetector: LocalDetector });
 }
 
-// WebKit may expose Permissions but reject the camera query. Reading status
-// must never request access or interrupt an unrelated sale.
-export function useScanPermission() {
-  const [permission, request, read] = useCameraPermissions({ get: false });
-  useEffect(() => {
-    void read().catch(() => undefined);
-  }, [read]);
-  return [
-    permission,
-    async () => {
-      try {
-        return await request();
-      } catch {
-        return { granted: false };
-      }
-    },
-  ] as const;
-}
+export { useScanPermission } from "./useScanAccess";

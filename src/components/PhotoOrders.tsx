@@ -1,3 +1,4 @@
+import { requirePhotoCamera } from "../platform/cameraSettings";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -100,8 +101,7 @@ export function PhotoOrders({ repo, shop, t, back, imported, money }: Props) {
     }
   }
   async function capture(camera: boolean) {
-    if (camera && !(await Picker.requestCameraPermissionsAsync()).granted)
-      throw Error("cameraPermission");
+    if (camera) await requirePhotoCamera(t);
     const result = await (
       camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync
     )({
