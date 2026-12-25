@@ -555,6 +555,8 @@ export function Inventory({
     const next = Math.max(0, Math.round(Number(raw) * 1000) + delta * 1000);
     if (next <= 999999999) changeQuantity(String(next / 1000));
   }
+  const checkpointVersion = useRef(0);
+  const [savingQuantity, setSavingQuantity] = useState(false);
   function changeQuantity(text: string) {
     if (
       draft?.mode === "count" &&
@@ -565,7 +567,27 @@ export function Inventory({
       try {
         const next = checkpointCount(draft, selected, text);
         setDraft(next);
-        void store.save(next).catch(() => setMessage(t("inventoryUncertain")));
+        // A reload can interrupt the read that precedes the draft write. Install
+        // the web guard immediately, keeping it until this queued save settles.
+        const version = ++checkpointVersion.current;
+        const warn = (event: BeforeUnloadEvent) => {
+          event.preventDefault();
+          event.returnValue = true;
+        };
+        if (Platform.OS === "web")
+          window.addEventListener("beforeunload", warn);
+        setSavingQuantity(true);
+        void store
+          .save(next)
+          .catch(() => {
+            if (alive.current) setMessage(t("inventoryUncertain"));
+          })
+          .finally(() => {
+            if (Platform.OS === "web")
+              window.removeEventListener("beforeunload", warn);
+            if (alive.current && version === checkpointVersion.current)
+              setSavingQuantity(false);
+          });
       } catch {
         setMessage(t("inventoryLineLimit"));
         return;
@@ -1701,6 +1723,8 @@ export function Inventory({
                 </Text>
                 <View
                   ref={quantityCard}
+                  testID="count-quantity-card"
+                  aria-busy={savingQuantity}
                   style={[s.card, { gap: 10, padding: 12 }]}
                 >
                   <View style={[s.row, { flexWrap: "nowrap" }]}>
