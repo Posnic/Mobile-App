@@ -535,7 +535,8 @@
     "refundAtTill": "இந்த ரசீதுக்கான பணத்தை இந்தத் தொலைபேசியில் திருப்பித் தர முடியாது. பில்லிங் கவுண்டரில் சரிபார்க்க மேலாளரிடம் கேளுங்கள்.",
     "recordedReturns": "பதிவான திருப்பங்கள்",
     "returnableUnits": "திருப்பித் தரக்கூடிய அளவு",
-    "paymentDisabled": "இந்தக் கட்டண முறை முடக்கப்பட்டுள்ளது. ரசீதைச் சரிபார்க்க மேலாளரிடம் கேளுங்கள். மீண்டும் பணம் வசூலிக்க வேண்டாம்."
+    "paymentDisabled": "இந்தக் கட்டண முறை முடக்கப்பட்டுள்ளது. ரசீதைச் சரிபார்க்க மேலாளரிடம் கேளுங்கள். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
+    "splitDisabled": "பிரித்துப் பணம் செலுத்தும் வசதி முடக்கப்பட்டுள்ளது. தொகைகளை மேலாளருடன் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1071,7 +1072,8 @@
     "refundAtTill": "इस फ़ोन से इस रसीद का रिफ़ंड नहीं हो सकता। मैनेजर से काउंटर पर जाँच करने को कहें।",
     "recordedReturns": "दर्ज की गई वापसी",
     "returnableUnits": "वापसी के लिए उपलब्ध मात्रा",
-    "paymentDisabled": "भुगतान का यह तरीका बंद है। मैनेजर से रसीद जाँचने को कहें। दोबारा पैसे न लें।"
+    "paymentDisabled": "भुगतान का यह तरीका बंद है। मैनेजर से रसीद जाँचने को कहें। दोबारा पैसे न लें।",
+    "splitDisabled": "भुगतान बाँटने की सुविधा बंद है। मैनेजर के साथ रकम जाँचें। दोबारा पैसे न लें।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1607,7 +1609,8 @@
     "refundAtTill": "ഈ ഫോണിൽ ഈ രസീതിന്റെ തുക തിരികെ നൽകാനാവില്ല. കൗണ്ടറിൽ പരിശോധിക്കാൻ മാനേജരോട് ആവശ്യപ്പെടുക.",
     "recordedReturns": "രേഖപ്പെടുത്തിയ മടക്കങ്ങൾ",
     "returnableUnits": "മടക്കാവുന്ന അളവ്",
-    "paymentDisabled": "ഈ പേയ്‌മെന്റ് രീതി പ്രവർത്തനരഹിതമാണ്. രസീത് പരിശോധിക്കാൻ മാനേജരോട് ആവശ്യപ്പെടുക. വീണ്ടും പണം വാങ്ങരുത്."
+    "paymentDisabled": "ഈ പേയ്‌മെന്റ് രീതി പ്രവർത്തനരഹിതമാണ്. രസീത് പരിശോധിക്കാൻ മാനേജരോട് ആവശ്യപ്പെടുക. വീണ്ടും പണം വാങ്ങരുത്.",
+    "splitDisabled": "പണം വിഭജിച്ച് അടയ്ക്കാനുള്ള സൗകര്യം പ്രവർത്തനരഹിതമാണ്. മാനേജരോടൊപ്പം തുകകൾ പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2143,7 +2146,8 @@
     "refundAtTill": "ಈ ಫೋನ್‌ನಲ್ಲಿ ಈ ರಸೀದಿಗೆ ಹಣ ಹಿಂದಿರುಗಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಕೌಂಟರ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಲು ವ್ಯವಸ್ಥಾಪಕರನ್ನು ಕೇಳಿ.",
     "recordedReturns": "ದಾಖಲಾದ ಹಿಂತಿರುಗಿಸುವಿಕೆಗಳು",
     "returnableUnits": "ಹಿಂತಿರುಗಿಸಬಹುದಾದ ಪ್ರಮಾಣ",
-    "paymentDisabled": "ಈ ಪಾವತಿ ವಿಧಾನವನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ರಸೀದಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ವ್ಯವಸ್ಥಾಪಕರನ್ನು ಕೇಳಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ."
+    "paymentDisabled": "ಈ ಪಾವತಿ ವಿಧಾನವನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ರಸೀದಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ವ್ಯವಸ್ಥಾಪಕರನ್ನು ಕೇಳಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
+    "splitDisabled": "ಪಾವತಿಯನ್ನು ವಿಭಜಿಸುವ ಆಯ್ಕೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ವ್ಯವಸ್ಥಾಪಕರೊಂದಿಗೆ ಮೊತ್ತಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2679,7 +2683,8 @@
     "refundAtTill": "ఈ ఫోన్‌లో ఈ రసీదుకు డబ్బు తిరిగి ఇవ్వలేరు. కౌంటర్‌లో తనిఖీ చేయమని మేనేజర్‌ను అడగండి.",
     "recordedReturns": "నమోదైన వాపసులు",
     "returnableUnits": "వాపసు చేయగల పరిమాణం",
-    "paymentDisabled": "ఈ చెల్లింపు పద్ధతి నిలిపివేయబడింది. రసీదును తనిఖీ చేయమని మేనేజర్‌ని అడగండి. మళ్లీ డబ్బు వసూలు చేయవద్దు."
+    "paymentDisabled": "ఈ చెల్లింపు పద్ధతి నిలిపివేయబడింది. రసీదును తనిఖీ చేయమని మేనేజర్‌ని అడగండి. మళ్లీ డబ్బు వసూలు చేయవద్దు.",
+    "splitDisabled": "చెల్లింపును విభజించే సదుపాయం నిలిపివేయబడింది. మేనేజర్‌తో కలిసి మొత్తాలను తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3215,7 +3220,8 @@
     "refundAtTill": "මෙම දුරකථනයෙන් මෙම රිසිට්පත සඳහා මුදල් ආපසු ගෙවිය නොහැක. කවුන්ටරයේදී පරීක්ෂා කරන ලෙස කළමනාකරුගෙන් ඉල්ලන්න.",
     "recordedReturns": "සටහන් කළ ආපසු භාරදීම්",
     "returnableUnits": "ආපසු දිය හැකි ප්‍රමාණය",
-    "paymentDisabled": "මෙම ගෙවීම් ක්‍රමය අක්‍රිය කර ඇත. රිසිට්පත පරීක්ෂා කරන ලෙස කළමනාකරුගෙන් ඉල්ලන්න. නැවත මුදල් අය නොකරන්න."
+    "paymentDisabled": "මෙම ගෙවීම් ක්‍රමය අක්‍රිය කර ඇත. රිසිට්පත පරීක්ෂා කරන ලෙස කළමනාකරුගෙන් ඉල්ලන්න. නැවත මුදල් අය නොකරන්න.",
+    "splitDisabled": "ගෙවීම කොටස්වලට බෙදීම අක්‍රියයි. කළමනාකරු සමඟ මුදල් ප්‍රමාණ පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3751,7 +3757,8 @@
     "refundAtTill": "यो फोनबाट यस रसिदको रकम फिर्ता गर्न सकिँदैन। काउन्टरमा जाँच गर्न प्रबन्धकलाई भन्नुहोस्।",
     "recordedReturns": "दर्ता भएका फिर्ताहरू",
     "returnableUnits": "फिर्ता गर्न मिल्ने परिमाण",
-    "paymentDisabled": "यो भुक्तानी विधि बन्द छ। व्यवस्थापकलाई रसिद जाँच्न भन्नुहोस्। फेरि पैसा नलिनुहोस्।"
+    "paymentDisabled": "यो भुक्तानी विधि बन्द छ। व्यवस्थापकलाई रसिद जाँच्न भन्नुहोस्। फेरि पैसा नलिनुहोस्।",
+    "splitDisabled": "भुक्तानी विभाजन गर्ने सुविधा बन्द छ। प्रबन्धकसँग रकमहरू जाँच्नुहोस्। फेरि पैसा नलिनुहोस्।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4288,7 +4295,8 @@
     "refundAtTill": "لا يمكن ردّ مبلغ هذا الإيصال من هذا الهاتف. اطلب من المدير مراجعته عند نقطة البيع.",
     "recordedReturns": "المرتجعات المسجلة",
     "returnableUnits": "الكمية المتاحة للإرجاع",
-    "paymentDisabled": "طريقة الدفع هذه معطلة. اطلب من المدير مراجعة الإيصال. لا تحصّل المبلغ مرة أخرى."
+    "paymentDisabled": "طريقة الدفع هذه معطلة. اطلب من المدير مراجعة الإيصال. لا تحصّل المبلغ مرة أخرى.",
+    "splitDisabled": "الدفع المجزأ معطّل. راجع المبالغ مع المدير. لا تحصّل المبلغ مرة أخرى."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4824,7 +4832,8 @@
     "refundAtTill": "Ce téléphone ne permet pas de rembourser ce ticket. Demandez à un responsable de le vérifier en caisse.",
     "recordedReturns": "Retours enregistrés",
     "returnableUnits": "Quantité encore retournable",
-    "paymentDisabled": "Ce moyen de paiement est désactivé. Demandez au responsable de vérifier le ticket. N’encaissez pas une deuxième fois."
+    "paymentDisabled": "Ce moyen de paiement est désactivé. Demandez au responsable de vérifier le ticket. N’encaissez pas une deuxième fois.",
+    "splitDisabled": "Le paiement fractionné est désactivé. Vérifiez les montants avec un responsable. N’encaissez pas une deuxième fois."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5360,7 +5369,8 @@
     "refundAtTill": "No se puede reembolsar este recibo desde este teléfono. Pide al encargado que lo revise en caja.",
     "recordedReturns": "Devoluciones registradas",
     "returnableUnits": "Cantidad disponible para devolución",
-    "paymentDisabled": "Este método de pago está desactivado. Pide al encargado que revise el recibo. No vuelvas a cobrar."
+    "paymentDisabled": "Este método de pago está desactivado. Pide al encargado que revise el recibo. No vuelvas a cobrar.",
+    "splitDisabled": "El pago dividido está desactivado. Revisa los importes con un responsable. No vuelvas a cobrar."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5896,7 +5906,8 @@
     "refundAtTill": "Não é possível reembolsar este recibo neste telefone. Peça ao gerente para o verificar na caixa.",
     "recordedReturns": "Devoluções registradas",
     "returnableUnits": "Quantidade disponível para devolução",
-    "paymentDisabled": "Esta forma de pagamento está desativada. Peça ao gerente para verificar o recibo. Não cobre novamente."
+    "paymentDisabled": "Esta forma de pagamento está desativada. Peça ao gerente para verificar o recibo. Não cobre novamente.",
+    "splitDisabled": "O pagamento dividido está desativado. Confira os valores com um gerente. Não cobre novamente."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6432,7 +6443,8 @@
     "refundAtTill": "Pengembalian dana untuk struk ini tidak tersedia di ponsel ini. Minta manajer memeriksanya di kasir.",
     "recordedReturns": "Retur tercatat",
     "returnableUnits": "Jumlah yang dapat dikembalikan",
-    "paymentDisabled": "Metode pembayaran ini dinonaktifkan. Minta manajer memeriksa struk. Jangan menagih lagi."
+    "paymentDisabled": "Metode pembayaran ini dinonaktifkan. Minta manajer memeriksa struk. Jangan menagih lagi.",
+    "splitDisabled": "Pembayaran terpisah dinonaktifkan. Periksa nominalnya bersama manajer. Jangan menagih lagi."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6968,7 +6980,8 @@
     "refundAtTill": "ไม่สามารถคืนเงินตามใบเสร็จนี้บนโทรศัพท์เครื่องนี้ได้ โปรดให้ผู้จัดการตรวจสอบที่จุดขาย",
     "recordedReturns": "รายการคืนที่บันทึกไว้",
     "returnableUnits": "จำนวนที่คืนได้",
-    "paymentDisabled": "วิธีชำระเงินนี้ถูกปิดใช้งาน ขอให้ผู้จัดการตรวจสอบใบเสร็จ อย่าเก็บเงินซ้ำ"
+    "paymentDisabled": "วิธีชำระเงินนี้ถูกปิดใช้งาน ขอให้ผู้จัดการตรวจสอบใบเสร็จ อย่าเก็บเงินซ้ำ",
+    "splitDisabled": "ปิดใช้งานการแบ่งชำระเงินแล้ว ตรวจสอบยอดเงินกับผู้จัดการ อย่าเรียกเก็บเงินซ้ำ"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7504,7 +7517,8 @@
     "refundAtTill": "Dieser Beleg kann auf diesem Telefon nicht erstattet werden. Bitte die Filialleitung um Prüfung an der Kasse.",
     "recordedReturns": "Erfasste Rückgaben",
     "returnableUnits": "Rückgabefähige Menge",
-    "paymentDisabled": "Diese Zahlungsart ist deaktiviert. Die Filialleitung muss den Beleg prüfen. Nicht erneut kassieren."
+    "paymentDisabled": "Diese Zahlungsart ist deaktiviert. Die Filialleitung muss den Beleg prüfen. Nicht erneut kassieren.",
+    "splitDisabled": "Geteilte Zahlung ist deaktiviert. Prüfen Sie die Beträge mit der Filialleitung. Kassieren Sie nicht erneut."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -8040,7 +8054,8 @@
     "refundAtTill": "Huwezi kurejesha pesa za risiti hii kwa simu hii. Mwombe meneja aikague kwenye kaunta.",
     "recordedReturns": "Marejesho yaliyorekodiwa",
     "returnableUnits": "Kiasi kinachoweza kurudishwa",
-    "paymentDisabled": "Njia hii ya malipo imezimwa. Mwombe meneja akague risiti. Usitoze tena."
+    "paymentDisabled": "Njia hii ya malipo imezimwa. Mwombe meneja akague risiti. Usitoze tena.",
+    "splitDisabled": "Malipo yaliyogawanywa yamezimwa. Hakiki kiasi cha kila malipo na meneja. Usitoze tena."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8576,7 +8591,8 @@
     "refundAtTill": "Terugbetalen voor deze bon kan niet op deze telefoon. Vraag de manager om de bon bij de kassa te controleren.",
     "recordedReturns": "Geregistreerde retouren",
     "returnableUnits": "Aantal dat nog retour kan",
-    "paymentDisabled": "Deze betaalmethode is uitgeschakeld. Vraag de manager om de bon te controleren. Laat de klant niet opnieuw betalen."
+    "paymentDisabled": "Deze betaalmethode is uitgeschakeld. Vraag de manager om de bon te controleren. Laat de klant niet opnieuw betalen.",
+    "splitDisabled": "Gesplitst betalen is uitgeschakeld. Controleer de bedragen met een manager. Reken niet opnieuw af."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9112,6 +9128,7 @@
     "refundAtTill": "Non puoi rimborsare questo scontrino da questo telefono. Chiedi al responsabile di verificarlo in cassa.",
     "recordedReturns": "Resi registrati",
     "returnableUnits": "Quantità restituibile",
-    "paymentDisabled": "Questo metodo di pagamento è disattivato. Chiedi al responsabile di controllare la ricevuta. Non incassare di nuovo."
+    "paymentDisabled": "Questo metodo di pagamento è disattivato. Chiedi al responsabile di controllare la ricevuta. Non incassare di nuovo.",
+    "splitDisabled": "Il pagamento suddiviso è disattivato. Verifica gli importi con un responsabile. Non incassare di nuovo."
   }
 }

@@ -255,9 +255,34 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
       await expect(page.getByRole("button", { name: /^Cash/ })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Card/ })).toBeVisible();
       await expect(page.getByText(/UPI/i)).toHaveCount(shown ? 1 : 0);
+      const revokeSplit = async () => {
+        const cash = page.getByTestId("split-cash");
+        await cash.fill("1");
+        await expect(page.getByText("₹4", { exact: true })).toBeVisible();
+        shop.permissions.splitUpi = false;
+        await page.context().setOffline(true);
+        await page.context().setOffline(false);
+        await expect(cash).toHaveCount(0);
+        await page.screenshot({
+          path: test.info().outputPath("split-revoked.png"),
+          fullPage: true,
+        });
+        await expect(page.getByText(/Do not collect again/)).toBeVisible();
+        await expect(page.getByTestId("create-upi")).toHaveCount(0);
+        await expect(
+          page.getByLabel("I checked the merchant account"),
+        ).toHaveCount(0);
+        await expect(page.getByText("₹1", { exact: true })).toBeVisible();
+        shop.permissions.splitUpi = true;
+        await page.context().setOffline(true);
+        await page.context().setOffline(false);
+        await expect(cash).toHaveValue("1");
+        await expect(page.getByText("₹4", { exact: true })).toBeVisible();
+      };
       if (provider && shown) {
         await page.route("https://rzp.io/**", (r) => r.abort());
         await page.getByText(/Automatic verification/).click();
+        if (!unpaid) await revokeSplit();
         await page.getByTestId("split-cash").fill("1");
         await page.getByTestId("create-upi").click();
         await expect(
@@ -534,6 +559,7 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         await check.click();
         await expect(submit).toBeEnabled();
         if (!card) {
+          await revokeSplit();
           await page.getByRole("textbox", { name: /Cash received/i }).fill("1");
           await expect(ref).toHaveValue("");
           await expect(submit).toBeDisabled();

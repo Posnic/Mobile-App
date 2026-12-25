@@ -405,7 +405,8 @@ function Till() {
     shop.paymentMethods?.includes("cash") &&
     shop.paymentMethods.includes("upi")
   );
-  const splitActive = splitEnabled && !!splitCash.trim();
+  // A permissions refresh must never convert a part-paid sale to full UPI.
+  const splitActive = !!splitCash.trim();
   let part = 0;
   if (splitActive) {
     try {
@@ -415,7 +416,9 @@ function Till() {
     }
   }
   const upiDue =
-    splitActive && (part <= 0 || part >= sum.total) ? 0 : sum.total - part;
+    splitActive && (!splitEnabled || part <= 0 || part >= sum.total)
+      ? 0
+      : sum.total - part;
   const account = shop ? selectedAccount(shop, accountId) : null;
   const gateway =
     shop?.mode === "live" &&
@@ -3359,6 +3362,15 @@ function Till() {
           </>
         );
       case "upi": {
+        if (splitActive && !splitEnabled)
+          return (
+            <>
+              {back("payment")}
+              {message(t("splitDisabled"))}
+              {row(t("total"), money(sum.total))}
+              {part > 0 && row(t("cashReceived"), money(part))}
+            </>
+          );
         if (gateway)
           return (
             <>

@@ -570,5 +570,6 @@
   "refundAtTill": "This receipt can’t be refunded on this phone. Ask a manager to review it at the till.",
   "recordedReturns": "Returns recorded",
   "returnableUnits": "Available to return",
-  "paymentDisabled": "This payment method is disabled. Ask a manager to check the receipt. Do not collect again."
+  "paymentDisabled": "This payment method is disabled. Ask a manager to check the receipt. Do not collect again.",
+  "splitDisabled": "Split payment is disabled. Check the amounts with a manager. Do not collect again."
 }
