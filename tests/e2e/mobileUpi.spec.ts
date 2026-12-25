@@ -24,6 +24,7 @@ for (const [countryCode, currency, active, shown, provider] of [
       let confirmed = false;
       let unavailable = false;
       let attempts = 0;
+      const cancellations: boolean[] = [];
       let lifetime = 900;
       let refunds = 0;
       let identity = "",
@@ -165,6 +166,7 @@ for (const [countryCode, currency, active, shown, provider] of [
           identity = sale.id;
           localReceipt = sale.receipt;
           attempts++;
+          cancellations.push(route.request().postDataJSON().cancel);
           if (unavailable)
             return route.fulfill({
               status: 503,
@@ -253,19 +255,42 @@ for (const [countryCode, currency, active, shown, provider] of [
         await expect(code).toBeVisible();
         lifetime = 900;
         await expect(code).toHaveCount(0);
-        await page.reload();
-        await page
-          .getByRole("textbox", { name: "Username", exact: true })
-          .fill("cashier");
-        await page
-          .getByRole("textbox", { name: "Password", exact: true })
-          .fill("test");
-        await page
-          .getByRole("button", { name: "Sign in", exact: true })
-          .click();
+        const reopen = async () => {
+          await page.reload();
+          await page
+            .getByRole("textbox", { name: "Username", exact: true })
+            .fill("cashier");
+          await page
+            .getByRole("textbox", { name: "Password", exact: true })
+            .fill("test");
+          await page
+            .getByRole("button", { name: "Sign in", exact: true })
+            .click();
+        };
+        await reopen();
         await expect(
           page.getByText("Waiting for payment confirmation"),
         ).toBeVisible();
+        await expect(code).toBeVisible();
+        expect(cancellations.at(-1)).toBe(false);
+        unavailable = true;
+        await page.getByRole("button", { name: "Cancel unpaid QR" }).click();
+        await expect(page.getByText(/Do not collect twice/)).toBeVisible();
+        expect(cancellations.at(-1)).toBe(true);
+        const cancelAttempt = attempts;
+        unavailable = false;
+        await reopen();
+        await expect.poll(() => attempts).toBeGreaterThan(cancelAttempt);
+        expect(cancellations.slice(cancelAttempt).every(Boolean)).toBe(true);
+        await expect(
+          page.getByText(/Checking payment with Razorpay/),
+        ).toBeVisible();
+        await expect(code).toHaveCount(0);
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/cancel-restart.png",
+          });
+        // A payment that reached the provider before cancellation still wins.
         confirmed = true;
         await page.getByRole("button", { name: "Check payment" }).click();
         await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();

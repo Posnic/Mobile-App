@@ -1275,3 +1275,89 @@ test("price review keeps a reason, enforces the granted cap and survives recall"
     /₹35 → ₹31.50/,
   );
 });
+
+for (const outcome of ["paid", "cancelled"] as const) {
+  test(
+    "UPI cancellation survives failed writes and restart before " + outcome,
+    async () => {
+      const { repo, storage } = setup();
+      const gatewayId = "a".repeat(64);
+      await repo.pair(
+        {
+          ...trainingShop,
+          mode: "live",
+          baseUrl: "https://shop.example/api",
+          countryCode: "IN",
+          currency: "INR",
+          paymentMethods: ["cash", "upi"],
+          razorpay: { id: gatewayId, test: true },
+          capabilities: { ...trainingShop.capabilities, saleSync: true },
+        },
+        trainingItems,
+      );
+      await repo.addItem(trainingItems[0]!);
+      const cart = (await repo.load()).cart;
+      const payment = {
+        method: "upi",
+        status: "awaiting-provider",
+        gatewayId,
+      } as const;
+      const draft = await repo.checkout(cart.id, payment);
+      assert.equal(await repo.prepareUpiPoll(cart.id), false);
+      storage.fail = true;
+      await assert.rejects(repo.prepareUpiPoll(cart.id, true), /disk full/);
+      await assert.rejects(repo.prepareUpiPoll(cart.id), /disk full/);
+      storage.fail = false;
+      assert.equal(await repo.prepareUpiPoll(cart.id), true);
+      const restarted = new Repository(
+        storage,
+        () => "fresh-cart",
+        () => 1001,
+      );
+      assert.equal(await restarted.prepareUpiPoll(cart.id), true);
+      assert.deepEqual((await restarted.load()).upiDraft, draft);
+      await assert.rejects(
+        restarted.checkBranchSwitch(true),
+        /connectionPending/,
+      );
+      await assert.rejects(
+        restarted.checkout(cart.id, {
+          method: "cash",
+          received: 5000,
+          change: 0,
+        }),
+        /connectionPending/,
+      );
+      const ack =
+        outcome === "paid"
+          ? {
+              serverId: "server",
+              payment: { gatewayId, reference: "pay_Sandbox1" },
+            }
+          : null;
+      storage.fail = true;
+      await assert.rejects(restarted.resolveUpi(draft, ack), /disk full/);
+      storage.fail = false;
+      assert.equal(await restarted.prepareUpiPoll(cart.id), true);
+      const result = await restarted.resolveUpi(draft, ack);
+      await assert.rejects(restarted.resolveUpi(draft, ack), /invalidServer/);
+      await assert.rejects(restarted.prepareUpiPoll(cart.id), /invalidServer/);
+      const state = await restarted.load();
+      assert.equal(state.upiDraft, null);
+      assert.equal(await storage.get("upi-cancel"), null);
+      assert.equal(state.outbox.length, 0);
+      assert.notEqual(state.cart.id, cart.id);
+      if (outcome === "paid") {
+        assert.equal(result?.sync, "synced");
+        assert.equal(state.sales.length, 1);
+        assert.equal(state.cart.lines.length, 0);
+      } else {
+        assert.equal(result, null);
+        assert.equal(state.sales.length, 0);
+        assert.deepEqual(state.cart.lines, cart.lines);
+        const next = await restarted.checkout(state.cart.id, payment);
+        assert.equal(await restarted.prepareUpiPoll(next.id), false);
+      }
+    },
+  );
+}

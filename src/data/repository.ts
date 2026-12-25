@@ -1291,6 +1291,21 @@ export class Repository {
       return sale;
     });
   }
+  // Cancellation belongs to this draft only. Keep it separate from the
+  // immutable sale payload used by the server for idempotency.
+  private cancellingUpi: string | null = null;
+  async prepareUpiPoll(draftId: string, cancel = false): Promise<boolean> {
+    return this.serial(async () => {
+      if (cancel) this.cancellingUpi = draftId;
+      const draft = await this.store.get<Sale>("upi-draft");
+      if (!draft || draft.id !== draftId) throw Error("invalidServer");
+      if ((await this.store.get<string>("upi-cancel")) === draftId) return true;
+      if (this.cancellingUpi !== draftId) return false;
+      // If storage fails, retry this write before making any network request.
+      await this.store.batch([{ key: "upi-cancel", value: draftId }]);
+      return true;
+    });
+  }
   async resolveUpi(
     draft: Sale,
     ack: null | {
@@ -1317,12 +1332,16 @@ export class Repository {
         p.status !== "awaiting-provider"
       )
         throw Error("invalidServer");
-      const changes: Change[] = [{ key: "upi-draft", value: null }];
+      const changes: Change[] = [
+        { key: "upi-draft", value: null },
+        { key: "upi-cancel", value: null },
+      ];
       if (!ack) {
         await this.store.batch([
           ...changes,
           { key: "cart", value: { ...cart, id: this.uuid() } },
         ]);
+        this.cancellingUpi = null;
         return null;
       }
       if (ack.payment.gatewayId !== p.gatewayId) throw Error("invalidServer");
@@ -1356,6 +1375,7 @@ export class Repository {
         { key: "receipt-sequence", value: sequence },
         { key: "cart", value: this.newCart() },
       ]);
+      this.cancellingUpi = null;
       return sale;
     });
   }
