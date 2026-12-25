@@ -66,6 +66,7 @@ export function CashReturnPanel({
   const [done, setDone] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [pending, setPending] = useState(receipt.pendingRefund);
+  const [missingReference, setMissingReference] = useState(false);
   const digital = receipt.method !== "cash";
   if (!receipt.returnJournal || !receipt.returnIds)
     return !receipt.pendingRefund &&
@@ -107,6 +108,12 @@ export function CashReturnPanel({
     // A confirm may have posted even when the provider is still settling.
     // Keep the outcome visible but never reopen the stale search result.
     invalidateResults();
+    // A payment ID is not a refund receipt. Keep the same review available
+    // for status checks without directing staff to pay cash prematurely.
+    const unverified =
+      outcome.status === "processed" &&
+      !!outcome.digital &&
+      !/^rfnd_[a-zA-Z0-9]+$/.test(outcome.reference ?? "");
     if (review.replacement || outcome.replacement) {
       if (
         !review.replacement ||
@@ -116,9 +123,8 @@ export function CashReturnPanel({
         outcome.digital !== (review.digital ?? 0)
       )
         throw Error("invalidServer");
-      if (outcome.status === "processed") {
+      if (outcome.status === "processed" && !unverified) {
         setPending(undefined);
-        if (outcome.digital && !outcome.reference) throw Error("invalidServer");
         setExchangeSaved(true);
         setDone(
           [
@@ -149,7 +155,8 @@ export function CashReturnPanel({
         !outcome.status
       )
         throw Error("invalidServer");
-      if (outcome.status !== "processed") {
+      if (outcome.status !== "processed" || unverified) {
+        setMissingReference(unverified);
         setPending({
           review: review.review,
           replacement: review.replacement,
@@ -178,13 +185,13 @@ export function CashReturnPanel({
   if (pending)
     return (
       <>
-        {help(
-          pending.replacement
-            ? t("exchangeWait")
-            : uncertain
-              ? t("refundFailed")
-              : t("refundWait") + " · " + money(pending.digital),
-        )}
+        {pending.replacement && help(t("exchangeWait"))}
+        {missingReference
+          ? help(t("refundCheckWarning"))
+          : uncertain
+            ? help(t("refundFailed"))
+            : !pending.replacement &&
+              help(t("refundWait") + " · " + money(pending.digital))}
         {digital && help(t("refundSafety"))}
         {button(
           pending.replacement ? t("exchangeCheck") : t("refundCheck"),
