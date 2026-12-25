@@ -197,6 +197,12 @@ test("rejected sale stays visibly distinct from automatic retries after reopenin
   await expect(page.getByTestId("receipt-number")).toBeVisible();
   await expect.poll(() => uploads).toBe(1);
   await expect(
+    page.getByRole("heading", { name: "Needs attention", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sale saved", exact: true }),
+  ).toHaveCount(0);
+  await expect(
     page.getByText("Saved on this phone · Needs attention", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/Needs attention · 1/)).toBeVisible();
