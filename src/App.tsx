@@ -3545,7 +3545,11 @@ function Till() {
                 {reviewReason &&
                   reviewReason !== connectionError &&
                   help(t(reviewReason))}
-                <Text selectable style={styles.body} testID="receipt-number">
+                <Text
+                  selectable
+                  style={[styles.body, styles.reference]}
+                  testID="receipt-number"
+                >
                   {lastSale.receipt}
                 </Text>
                 {receiptDetails && (
@@ -3881,7 +3885,9 @@ function Till() {
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.body}>{sale.receipt}</Text>
+                    <Text style={[styles.body, styles.reference]}>
+                      {sale.receipt}
+                    </Text>
                     <Text style={styles.small}>
                       {new Date(sale.createdAt).toLocaleString(locale, {
                         day: "numeric",
@@ -4096,8 +4102,22 @@ function Till() {
             )}
             {serverReceipt ? (
               <>
-                {heading(serverReceipt.receipt)}
-                {!!serverReceipt.billNumber && help(serverReceipt.billNumber)}
+                <Text
+                  selectable
+                  accessibilityRole="header"
+                  style={[styles.heading, styles.reference]}
+                >
+                  {serverReceipt.receipt}
+                </Text>
+                {!!serverReceipt.billNumber && (
+                  <Text
+                    selectable
+                    testID="bill-reference"
+                    style={[styles.help, styles.reference]}
+                  >
+                    {serverReceipt.billNumber}
+                  </Text>
+                )}
                 {help(
                   new Date(serverReceipt.createdAt).toLocaleString(locale, {
                     dateStyle: "medium",
@@ -4290,8 +4310,14 @@ function Till() {
                     onPress={() => setServerReceipt(receipt)}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.body}>{receipt.receipt}</Text>
-                      {!!receipt.billNumber && help(receipt.billNumber)}
+                      <Text style={[styles.body, styles.reference]}>
+                        {receipt.receipt}
+                      </Text>
+                      {!!receipt.billNumber && (
+                        <Text style={[styles.help, styles.reference]}>
+                          {receipt.billNumber}
+                        </Text>
+                      )}
                       {!!receipt.returnIds?.length &&
                         help(
                           t("recordedReturns") +
@@ -4411,7 +4437,9 @@ function Till() {
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.body}>{sale.receipt}</Text>
+                    <Text style={[styles.body, styles.reference]}>
+                      {sale.receipt}
+                    </Text>
                     <Text style={styles.small}>
                       {job.printer.name} ·{" "}
                       {new Date(job.updatedAt).toLocaleString(locale)}
@@ -5889,6 +5917,10 @@ function makeStyles(p: {
       color: p.ink,
       letterSpacing: -0.6,
       marginVertical: 8,
+    },
+    reference: {
+      fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+      writingDirection: "ltr",
     },
     help: { fontSize: 14, lineHeight: 21, color: p.muted, marginVertical: 4 },
     body: { fontSize: 16, lineHeight: 23, color: p.ink },

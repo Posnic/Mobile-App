@@ -100,6 +100,7 @@ for (const [countryCode, currency, active, shown, provider] of [
                         ? receipt
                         : localReceipt,
                       verifiedUpi: "pay_Sandbox1",
+                      billNumber: "S-4I87-000019",
                       returnJournal: tillOnly ? undefined : journal,
                       returnIds: url.includes("M-VERIFY-01") ? ["R0"] : [],
                       createdAt: new Date().toISOString(),
@@ -304,6 +305,14 @@ for (const [countryCode, currency, active, shown, provider] of [
           .click();
         await page.getByTestId("receipt-returns").click();
         await expect(page.getByTestId("return-open")).toBeVisible();
+        const bill = page.getByTestId("bill-reference");
+        await expect(bill).toHaveText("S-4I87-000019");
+        await expect(bill).toHaveCSS("font-family", /monospace/);
+        await expect(bill).toHaveCSS("user-select", "text");
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/bill-reference.png",
+          });
         await page.screenshot({ path: "test-results/receipt-direct.png" });
         await page.getByRole("tab", { name: "Receipts", exact: true }).click();
         await page.getByText("Find an older receipt", { exact: true }).click();
