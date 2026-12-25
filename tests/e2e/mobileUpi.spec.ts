@@ -333,6 +333,7 @@ for (const [countryCode, currency, active, shown, provider] of [
         await page.getByTestId("return-preview").click();
         await page.getByTestId("return-confirm").click();
         await expect(page.getByText(/UPI refund pending/)).toBeVisible();
+        await expect(page.getByText(/Available to return/)).toHaveCount(0);
         await page.screenshot({ path: "test-results/upi-refund-wait.png" });
         await page.getByTestId("refund-status").click();
         await expect(

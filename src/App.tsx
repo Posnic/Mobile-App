@@ -197,9 +197,9 @@ function Till() {
   const [serverQuery, setServerQuery] = useState("");
   const [searchedQuery, setSearchedQuery] = useState("");
   const [serverSearched, setServerSearched] = useState(false);
-  const [serverReceipt, setServerReceipt] = useState<ServerReceipt | null>(
-    null,
-  );
+  const [serverReceipt, setServerReceipt] = useState<
+    (ServerReceipt & { availabilityStale?: boolean }) | null
+  >(null);
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [managerPin, setManagerPin] = useState("");
   const [priceEdit, setPriceEdit] = useState<{
@@ -4121,7 +4121,8 @@ function Till() {
                         locale,
                       ),
                     )}
-                    {!!serverReceipt.returnIds?.length &&
+                    {!serverReceipt.availabilityStale &&
+                      !!serverReceipt.returnIds?.length &&
                       line.returnableQuantity !== undefined &&
                       Number.isSafeInteger(line.quantity) &&
                       line.returnableQuantity <= line.quantity &&
@@ -4228,6 +4229,13 @@ function Till() {
                     ])}
                     receipt={serverReceipt}
                     invalidateResults={() => {
+                      // A confirmation may have committed even if the reply was lost.
+                      // Keep the receipt and retry details, but hide the old balance.
+                      setServerReceipt((current) =>
+                        current === serverReceipt
+                          ? { ...current, availabilityStale: true }
+                          : current,
+                      );
                       setServerReceipts([]);
                       setServerCursor(null);
                       setServerSearched(false);
