@@ -238,6 +238,20 @@ test("quick amount, hold and resume keep correct amount", async ({ page }) => {
   await page.getByRole("button", { name: "0", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await page.getByTestId("hold-label").fill(" Table 7 ");
+  // Check every rendered total, including the first frame before storage settles.
+  const watch = await page.evaluateHandle(() => {
+    const totals = new Set<string>();
+    const observer = new MutationObserver(() => {
+      const charge = document.querySelector('[data-testid="take-payment"]');
+      if (charge) totals.add(charge.textContent ?? "");
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    return { observer, totals };
+  });
   await page.getByRole("button", { name: "Hold sale", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Held sales", exact: true }),
@@ -245,6 +259,13 @@ test("quick amount, hold and resume keep correct amount", async ({ page }) => {
   await expect(page.getByText("Table 7", { exact: true })).toBeVisible();
   await page.getByText("₹150", { exact: true }).click();
   await expect(page.getByTestId("hold-label")).toHaveValue("Table 7");
+  expect(
+    await watch.evaluate(({ observer, totals }) => {
+      observer.disconnect();
+      return [...totals];
+    }),
+  ).toEqual(["Charge · ₹150"]);
+  await watch.dispose();
   await expect(
     page.getByRole("button", { name: "Charge · ₹150", exact: true }),
   ).toBeVisible();
