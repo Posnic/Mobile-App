@@ -172,7 +172,12 @@ export class PosnicApi {
     return { shop, items: data.items, token: result.token };
   }
   async collectUpi(sale: Sale, cancel = false) {
-    const { receiptWording: _words, tillPrint: _print, ...payload } = sale;
+    const {
+      receiptWording: _words,
+      timeZone: _zone,
+      tillPrint: _print,
+      ...payload
+    } = sale;
     const result = z
       .union([
         z.object({ status: z.enum(["creating", "checking", "cancelled"]) }),
@@ -209,6 +214,7 @@ export class PosnicApi {
       tillPrint: _print,
       cloudReceivedAt: _cloud,
       receiptWording: _wording,
+      timeZone: _zone,
       ...payload
     } = sale;
     const response = z
@@ -638,6 +644,7 @@ export const bootstrap = z.object({
     branchId: z.string().min(1),
     name: z.string(),
     branchName: z.string(),
+    timeZone: z.string().optional(),
     currency: z
       .string()
       .regex(/^[A-Z]{3}$/)
@@ -758,6 +765,7 @@ const receiptPage = z.object({
         received: minor.optional(),
         change: minor.optional(),
         createdAt: z.string(),
+        timeZone: z.string().optional(),
         total: minor,
         tax: minor,
         currency: z.string(),

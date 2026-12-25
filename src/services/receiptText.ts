@@ -1,3 +1,4 @@
+import { receiptTime } from "../domain/receiptTime";
 import { receiptStatus } from "./receipt";
 import { lineAmounts } from "../domain/money";
 import type { Sale } from "../domain/types";
@@ -26,7 +27,7 @@ export function receiptText(
     clean(shop),
     clean(receiptStatus(sale, t)),
     clean(sale.receipt),
-    new Date(sale.createdAt).toLocaleString(locale),
+    receiptTime(sale, locale),
     "────────────────────",
     ...sale.cart.lines.map(
       (l) =>

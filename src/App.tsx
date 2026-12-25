@@ -1,3 +1,4 @@
+import { receiptTime } from "./domain/receiptTime";
 import { itemBarcodeTypes } from "./domain/scanning";
 import {
   verifiedToken,
@@ -3615,7 +3616,7 @@ function Till() {
                 {receiptDetails && (
                   <View testID="sale-lines">
                     {help(
-                      new Date(lastSale.createdAt).toLocaleString(locale, {
+                      receiptTime(lastSale, locale, {
                         dateStyle: "medium",
                         timeStyle: "long",
                       }),
@@ -3945,7 +3946,7 @@ function Till() {
                       {sale.receipt}
                     </Text>
                     <Text style={styles.small}>
-                      {new Date(sale.createdAt).toLocaleString(locale, {
+                      {receiptTime(sale, locale, {
                         day: "numeric",
                         month: "short",
                         hour: "2-digit",
@@ -4193,7 +4194,7 @@ function Till() {
                   </Text>
                 )}
                 {help(
-                  new Date(serverReceipt.createdAt).toLocaleString(locale, {
+                  receiptTime(serverReceipt, locale, {
                     dateStyle: "medium",
                     timeStyle: "long",
                   }),
@@ -4402,7 +4403,7 @@ function Till() {
                         )}
                       <Text style={styles.small}>
                         {detailLabel(
-                          new Date(receipt.createdAt).toLocaleString(locale),
+                          receiptTime(receipt, locale),
                           receipt.customer,
                         )}
                       </Text>

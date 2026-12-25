@@ -444,3 +444,52 @@ test("reconnection during a pending upload retries after the failed request sett
   });
   expect(attempts).toEqual([attempts[0], attempts[0]]);
 });
+
+test.describe("receipts across time zones", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("a branch sale after midnight retains its date on a phone a day behind", async ({
+    page,
+  }) => {
+    const instant = "2026-10-18T18:45:00.000Z";
+    await page.clock.setFixedTime(new Date(instant));
+    await signInToTestTill(
+      page,
+      async () => trainingItems,
+      undefined,
+      "Asia/Kolkata",
+    );
+    await page.route("**/mobile/v1/sales", async (route) => {
+      const { sale } = route.request().postDataJSON();
+      expect(sale.createdAt).toBe(instant);
+      expect(sale).not.toHaveProperty("timeZone");
+      await route.fulfill({
+        json: {
+          saleId: sale.id,
+          serverId: "one",
+          shopId: sale.shopId,
+          branchId: sale.branchId,
+        },
+      });
+    });
+    await page.getByTestId("item-coffee").click();
+    await page.getByTestId("view-cart").click();
+    await page.getByTestId("take-payment").click();
+    await page.getByRole("button", { name: /^Cash / }).click();
+    await page.getByTestId("cash-received").fill("200");
+    await page.getByTestId("finish-cash").click();
+    await expect(
+      page.getByText("Saved to shop", { exact: true }),
+    ).toBeVisible();
+    const id = (await page.getByTestId("receipt-number").innerText()).trim();
+    await page.reload();
+    await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+    const row = page.getByRole("button", { name: id, exact: true });
+    await expect(row).toContainText("Oct 19");
+    await expect(row).toContainText("12:15");
+    await page.screenshot({ path: "test-results/branch-clock-list.png" });
+    await row.click();
+    await expect(page.getByTestId("sale-lines")).toContainText("Oct 19, 2026");
+    await expect(page.getByTestId("sale-lines")).toContainText("12:15");
+    await page.screenshot({ path: "test-results/branch-clock-detail.png" });
+  });
+});
