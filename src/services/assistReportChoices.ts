@@ -1,0 +1,63 @@
+// Only offer read-only report prompts the API supplied for this turn.
+export function reportChoices(
+  data: Record<string, unknown>,
+): string[] | undefined {
+  const choices = data.suggestions;
+  if (
+    !Array.isArray(choices) ||
+    !choices.length ||
+    choices.length > 4 ||
+    !choices.every((s) => typeof s === "string" && s.length < 60) ||
+    new Set(choices).size !== choices.length ||
+    !data.conversation_id ||
+    data.action ||
+    data.refund_request ||
+    data.cash_review
+  )
+    return;
+  if (data.intent === "earnings_choice") {
+    const period = data.period;
+    if (
+      typeof period !== "string" ||
+      !/^(today|yesterday|(?:last_)?(?:week|month|year))$/.test(period)
+    )
+      return;
+    const when = ["week", "month", "year"].includes(period)
+      ? "this " + period
+      : period.replace("_", " ");
+    if (
+      choices.every(
+        (s) =>
+          s === "Show total sales " + when || s === "Show net profit " + when,
+      )
+    )
+      return choices;
+  }
+  if (data.intent === "clarification" && data.sales_grouping === true) {
+    const groups = choices.map((s) =>
+      /^Show sales by (category|customer|employee|branch)( today| yesterday| (?:this|last) (?:week|month|year))?$/.exec(
+        s,
+      ),
+    );
+    if (groups.every((m) => m && m[2] === groups[0]?.[2])) return choices;
+  }
+}
+
+export function currentReportChoices(
+  reply: {
+    reportChoices?: string[];
+    conversation_id?: string;
+    scope?: { branch_id: string };
+  },
+  conversation?: string,
+  branch?: string,
+) {
+  if (
+    !branch ||
+    !conversation ||
+    conversation !== reply.conversation_id ||
+    (reply.scope && branch !== reply.scope.branch_id)
+  )
+    return [];
+  return reply.reportChoices ?? [];
+}

@@ -373,39 +373,73 @@ for (const edition of [
               lines_text:
                 type === "purchase_order" ? "2 x 0007 @ 45" : "2 x 0007",
             });
+            const expires = Date.now() + 600000;
+            const payloadBody =
+              type === "sale_draft"
+                ? {
+                    customer_name: "Walk-in",
+                    lines: [
+                      {
+                        item_id: sale,
+                        qty: 2,
+                        item_name: "Cola",
+                        unit_price: 70,
+                        tax_type: "inclusive",
+                        tax_value: 0,
+                      },
+                    ],
+                    total: 140,
+                    tax_total: 0,
+                  }
+                : {
+                    orders: [
+                      {
+                        supplier_name: "City Drinks",
+                        items: [
+                          { item_name: "Cola", qty_ordered: 2, unit_cost: 45 },
+                        ],
+                        order_total_cents: 9000,
+                        line_totals_cents: [9000],
+                      },
+                    ],
+                  };
+            const body = {
+              type,
+              draft_id: sale,
+              payload: payloadBody,
+              expires,
+              branch_id: trainingShop.branchId,
+              user_id: trainingShop.staffId,
+            };
             data = {
               data: {
-                token: type,
-                payload:
-                  type === "purchase_order"
-                    ? {
-                        orders: [
-                          {
-                            supplier_name: "City Drinks",
-                            items: [
-                              {
-                                item_name: "Cola",
-                                qty_ordered: 2,
-                                unit_cost: 45,
-                              },
-                            ],
-                          },
-                        ],
-                      }
-                    : {
-                        lines: [{ qty: 2, item_name: "Cola", unit_price: 70 }],
-                        total: 140,
-                      },
+                id: sale,
+                type,
+                payload: payloadBody,
+                expires_at: new Date(expires).toISOString(),
+                token:
+                  Buffer.from(JSON.stringify(body)).toString("base64url") +
+                  "." +
+                  "a".repeat(43),
               },
             };
           } else if (path.endsWith("/actions/confirm")) {
-            savedDrafts.push(req.postDataJSON().token);
+            const quote =
+              JSON.parse(
+                Buffer.from(
+                  req.postDataJSON().token.split(".")[0],
+                  "base64url",
+                ).toString(),
+              ).type === "sale_draft";
+            savedDrafts.push(quote ? "sale_draft" : "purchase_order");
             data = {
               data: {
-                output:
-                  req.postDataJSON().token === "sale_draft"
-                    ? { quotation: { quote_id: "Q-104" } }
-                    : { purchase_orders: [{ po_id: "PO-115" }] },
+                id: sale,
+                type: quote ? "sale_draft" : "purchase_order",
+                status: "completed",
+                output: quote
+                  ? { quotation: { id: sale, quote_id: "Q-104" } }
+                  : { purchase_orders: [{ id: sale, po_id: "PO-115" }] },
               },
             };
           } else if (path.endsWith("/cash-sales/preview")) {
@@ -421,7 +455,8 @@ for (const edition of [
             };
           } else if (path.endsWith("/cash-sales/" + orderReview + "/confirm")) {
             orderWrites++;
-            data = { data: { sale_number: "TEXT-101" } };
+            expect(req.postDataJSON()).toEqual({ revision: 0 });
+            data = { data: { sale_number: "TEXT-101", sales_id: sale } };
           } else if (path.endsWith("/cash-sales/" + sale + "/confirm")) {
             confirms++;
             data = { data: { sale_number: "S-101", sales_id: sale } };
@@ -467,6 +502,18 @@ for (const edition of [
                   kind: "import",
                   review: sale,
                   answer: "Validated 1 row. Create 1 item.",
+                  changes: [
+                    {
+                      row: 2,
+                      sku: "0007",
+                      name: "Cola",
+                      action: "create",
+                      priceBefore: null,
+                      priceAfter: 70,
+                      stockBefore: null,
+                      stockAfter: 3,
+                    },
+                  ],
                 },
               };
             } else {
@@ -479,10 +526,16 @@ for (const edition of [
                 data: {
                   kind: "prices",
                   review: item,
-                  answer:
-                    previews === 1
-                      ? "0007 · Cola · 65 → 70.50"
-                      : "0007 · Cola · 65 → 70",
+                  answer: "Review 1 selling price at this outlet.",
+                  priceRows: [
+                    {
+                      row: 2,
+                      name: "Cola",
+                      sku: previews === 2 ? "7" : "0007",
+                      before: 65,
+                      after: previews === 1 ? 70.5 : 70,
+                    },
+                  ],
                 },
               };
             }
@@ -864,11 +917,18 @@ for (const edition of [
             page.getByText(new RegExp("Total.*" + total)),
           ).toBeVisible();
           expect(savedDrafts).not.toContain(type);
-          await page.getByRole("button", { name: "Save", exact: true }).click();
+          await page
+            .getByRole("button", {
+              name: type === "purchase_order" ? "Save purchase drafts" : "Save",
+              exact: true,
+            })
+            .click();
           await expect.poll(() => savedDrafts.includes(type)).toBe(true);
           await expect(
             page.getByText(
-              type === "sale_draft" ? "Done · Q-104" : "Done · PO-115",
+              type === "sale_draft"
+                ? "Done · Q-104"
+                : "Purchase drafts saved · PO-115",
               { exact: true },
             ),
           ).toBeVisible();
@@ -893,7 +953,10 @@ for (const edition of [
         await page
           .getByRole("button", { name: /Review SKU and selling price/ })
           .click();
-        await expect(page.getByText("0007 · Cola · 65 → 70.50")).toBeVisible();
+        await expect(page.getByText("#2 · 0007")).toBeVisible();
+        await expect(
+          page.getByText("65 → 70.5", { exact: true }),
+        ).toBeVisible();
         expect(priceWrites).toBe(0);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         const workbook = page.waitForEvent("filechooser");
@@ -906,13 +969,38 @@ for (const edition of [
         await page
           .getByRole("button", { name: /Review SKU and selling price/ })
           .click();
-        await expect(page.getByText("0007 · Cola · 65 → 70")).toBeVisible();
+        await expect(
+          page.getByText(
+            "The item list is incomplete. Cancel and request a new review.",
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Save", exact: true }),
+        ).toHaveCount(0);
+        expect(priceWrites).toBe(0);
+        await page
+          .getByRole("button", { name: /Review SKU and selling price/ })
+          .click();
+        await expect(page.getByText("#2 · 0007")).toBeVisible();
+        await expect(page.getByText("65 → 70", { exact: true })).toBeVisible();
+        if (process.env.BOOK_CAPTURE) {
+          await page
+            .getByRole("button", { name: "Save", exact: true })
+            .scrollIntoViewIfNeeded();
+          await page.screenshot({
+            path: process.env.BOOK_CAPTURE + "/MobileExcel-review.png",
+          });
+        }
         expect(priceWrites).toBe(0);
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(
           page.getByText("Selling prices updated: 1."),
         ).toBeVisible();
         expect(priceWrites).toBe(1);
+        if (process.env.BOOK_CAPTURE)
+          await page.screenshot({
+            path: process.env.BOOK_CAPTURE + "/MobileExcel-saved.png",
+          });
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         const catalogue = page.waitForEvent("filechooser");
         await attach.click();
@@ -939,6 +1027,15 @@ for (const edition of [
           page.getByText("Validated 1 row. Create 1 item."),
         ).toBeVisible();
         expect(imported).toBe(0);
+        await expect(page.getByText("#2 · 0007")).toBeVisible();
+        if (process.env.BOOK_CAPTURE) {
+          await page
+            .getByRole("button", { name: "Save", exact: true })
+            .scrollIntoViewIfNeeded();
+          await page.screenshot({
+            path: process.env.BOOK_CAPTURE + "/MobileExcel-catalog.png",
+          });
+        }
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.getByText("Imported 1 item.")).toBeVisible();
         expect(imported).toBe(1);
@@ -1097,6 +1194,9 @@ for (const edition of [
       await page
         .getByLabel("Description", { exact: true })
         .fill("Please check this answer.");
+      await expect(page.getByTestId("support-include-chat")).not.toBeChecked();
+      await page.getByTestId("support-include-chat").click();
+      await expect(page.getByTestId("support-transcript")).toBeVisible();
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(page.getByText("Support reference · AB1234")).toBeVisible();
       await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -1383,6 +1483,9 @@ for (const edition of [
       await page
         .getByLabel("Description", { exact: true })
         .fill("Please check this answer.");
+      await expect(page.getByTestId("support-include-chat")).not.toBeChecked();
+      await page.getByTestId("support-include-chat").click();
+      await expect(page.getByTestId("support-transcript")).toBeVisible();
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect.poll(() => tickets).toBe(2);
       if (edition === "Community") {

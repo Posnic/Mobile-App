@@ -84,6 +84,19 @@ export function documentExcerpt(
   hasDocumentContext = true,
 ) {
   const reading = localReading(question);
+  // Numbered POS result pages are separate from pages of a local document.
+  // Keep file references and standalone page requests on the device.
+  if (
+    !reading &&
+    !hasDocumentContext &&
+    /\b(?:invoices?|sales|quotes|quotations|purchases|customers|suppliers|items|products|orders|transactions|receipts|reports|employees)\b.*\bpage\s+\d+[.!?]?\s*$/i.test(
+      question,
+    ) &&
+    !/\b(?:uploaded|attached|file|attachment|document|note|pdf|this|that|above|my)\b/i.test(
+      question,
+    )
+  )
+    return;
   if (
     !hasDocumentContext &&
     !reading &&

@@ -1,4 +1,9 @@
 import { test } from "node:test";
+import { trainingShop } from "../src/data/training";
+import {
+  checkoutScope,
+  needsCheckoutReview,
+} from "../src/services/assistCheckoutMarker";
 import assert from "node:assert/strict";
 import { randomBytes, pbkdf2Sync } from "node:crypto";
 import {
@@ -19,6 +24,36 @@ function setup() {
   };
   return { data, store, vault: new SessionVault(store, randomBytes) };
 }
+test("checkout markers survive reopening and cannot cross a shop, operator, server or outlet", async () => {
+  const { vault, store, data } = setup();
+  const scope = ["shop.example", "shop", "till", "employee"];
+  const key = JSON.stringify(scope);
+  await vault.checkoutMarker(key, { expected: null, next: "review-a" });
+  const restarted = new SessionVault(store, randomBytes);
+  assert.equal(await restarted.checkoutMarker(key), "review-a");
+  for (let i = 0; i < scope.length; i++) {
+    const other = [...scope];
+    other[i] = "different";
+    assert.equal(await restarted.checkoutMarker(JSON.stringify(other)), null);
+  }
+  assert.ok([...data.keys()].every((k) => !k.includes("employee")));
+});
+test("a second checkout and a delayed response cannot replace or clear a newer review", async () => {
+  const { vault } = setup();
+  const save = (next: string) =>
+    vault.checkoutMarker("scope", { expected: null, next });
+  const clear = (expected: string) =>
+    vault.checkoutMarker("scope", { expected, next: null });
+  const outcomes = await Promise.allSettled([save("one"), save("two")]);
+  assert.deepEqual(
+    outcomes.map((v) => v.status),
+    ["fulfilled", "rejected"],
+  );
+  await clear("one");
+  await save("two");
+  await assert.rejects(clear("one"));
+  assert.equal(await vault.checkoutMarker("scope"), "two");
+});
 const account = {
   username: "cashier",
   password: "password-to-remember",
@@ -190,4 +225,42 @@ test("account cipher keeps the pre-CryptoKit ciphertext and rejects tampering", 
   assert.deepEqual(Buffer.from(await openAccount(key, nonce, legacy)), data);
   legacy[0] = legacy.readUInt8(0) ^ 1;
   await assert.rejects(openAccount(key, nonce, legacy));
+});
+
+test("only a live authorized shop resumes the same cashier's interrupted checkout", async () => {
+  const { vault, store } = setup();
+  const shop = {
+    ...trainingShop,
+    baseUrl: "https://shop.example/api",
+    mode: "live" as const,
+    capabilities: { ...trainingShop.capabilities, aiAssist: true },
+  };
+  const scope = checkoutScope(shop);
+  assert.equal(await needsCheckoutReview(shop, vault), false);
+  const raw = JSON.stringify({
+    cash_review: "000000000000000000000001",
+    revision: 1,
+  });
+  await vault.checkoutMarker(scope, { expected: null, next: raw });
+  const reopened = new SessionVault(store, randomBytes);
+  assert.equal(await needsCheckoutReview(shop, reopened), true);
+  for (const field of ["staffId", "branchId", "id", "baseUrl"])
+    assert.equal(
+      await needsCheckoutReview({ ...shop, [field]: "different" }, reopened),
+      false,
+    );
+  assert.equal(
+    await needsCheckoutReview({ ...shop, mode: "training" }, reopened),
+    false,
+  );
+  assert.equal(
+    await needsCheckoutReview(
+      { ...shop, capabilities: { ...shop.capabilities, aiAssist: false } },
+      reopened,
+    ),
+    false,
+  );
+  assert.equal(await reopened.checkoutMarker(scope), raw);
+  await reopened.checkoutMarker(scope, { expected: raw, next: null });
+  assert.equal(await needsCheckoutReview(shop, reopened), false);
 });

@@ -17,6 +17,7 @@ import {
 import { horizontalGesture } from "../domain/gestures";
 
 type Props = ScrollViewProps & {
+  managesScroll?: boolean;
   scrollRef: React.RefObject<ScrollView | null>;
   revealFields?: boolean;
   width: number;
@@ -30,6 +31,7 @@ type Props = ScrollViewProps & {
 export function GestureScroll({
   scrollRef,
   revealFields = false,
+  managesScroll,
   width,
   rtl,
   canGoBack,
@@ -152,45 +154,49 @@ export function GestureScroll({
       style={{ flex: 1 }}
       {...responder.panHandlers}
     >
-      <ScrollView
-        {...props}
-        ref={scrollRef}
-        onFocus={follow ? () => requestAnimationFrame(reveal) : props.onFocus}
-        onScroll={
-          follow
-            ? (e) => {
-                offset.current = e.nativeEvent.contentOffset.y;
-                props.onScroll?.(e);
-              }
-            : props.onScroll
-        }
-        scrollEventThrottle={follow ? 16 : props.scrollEventThrottle}
-        onContentSizeChange={
-          follow
-            ? (w, h) => {
-                props.onContentSizeChange?.(w, h);
-                if (inset) reveal();
-              }
-            : props.onContentSizeChange
-        }
-        contentContainerStyle={
-          follow && inset
-            ? [props.contentContainerStyle, { paddingBottom: inset + 32 }]
-            : props.contentContainerStyle
-        }
-        alwaysBounceVertical
-        scrollsToTop
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode={
-          props.keyboardDismissMode ??
-          // Web treats focus-driven scrolling as a drag and blurs the field.
-          (Platform.OS === "web" && revealFields
-            ? "none"
-            : Platform.OS === "ios"
-              ? "interactive"
-              : "on-drag")
-        }
-      />
+      {managesScroll ? (
+        props.children
+      ) : (
+        <ScrollView
+          {...props}
+          ref={scrollRef}
+          onFocus={follow ? () => requestAnimationFrame(reveal) : props.onFocus}
+          onScroll={
+            follow
+              ? (e) => {
+                  offset.current = e.nativeEvent.contentOffset.y;
+                  props.onScroll?.(e);
+                }
+              : props.onScroll
+          }
+          scrollEventThrottle={follow ? 16 : props.scrollEventThrottle}
+          onContentSizeChange={
+            follow
+              ? (w, h) => {
+                  props.onContentSizeChange?.(w, h);
+                  if (inset) reveal();
+                }
+              : props.onContentSizeChange
+          }
+          contentContainerStyle={
+            follow && inset
+              ? [props.contentContainerStyle, { paddingBottom: inset + 32 }]
+              : props.contentContainerStyle
+          }
+          alwaysBounceVertical
+          scrollsToTop
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={
+            props.keyboardDismissMode ??
+            // Web treats focus-driven scrolling as a drag and blurs the field.
+            (Platform.OS === "web" && revealFields
+              ? "none"
+              : Platform.OS === "ios"
+                ? "interactive"
+                : "on-drag")
+          }
+        />
+      )}
     </View>
   );
 }

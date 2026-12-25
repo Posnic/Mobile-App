@@ -95,5 +95,27 @@ export function readAssistCsv(text: string) {
       raw += String.fromCharCode(...bytes.subarray(i, i + 4096));
     return btoa(raw);
   }
-  return { count: rows.length - 1, kinds, encode };
+  function matchesReview(
+    changes: { row: number; sku: string; after: number; stockAfter?: number }[],
+    rowNumbers?: number[],
+  ) {
+    return (
+      changes.length === rows.length - 1 &&
+      changes.every((change, i) => {
+        const source = rows[i + 1]!;
+        const sku = source[headers.indexOf("itemid")]!.trim();
+        const price = source[headers.indexOf("selling_price")]!.trim();
+        return (
+          change.row === (rowNumbers?.[i] ?? i + 2) &&
+          (!sku || change.sku === sku) &&
+          price !== "" &&
+          change.after === Number(price) &&
+          (change.stockAfter === undefined ||
+            change.stockAfter ===
+              Number(source[headers.indexOf("available_quantity")]))
+        );
+      })
+    );
+  }
+  return { count: rows.length - 1, kinds, encode, matchesReview };
 }

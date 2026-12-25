@@ -1,4 +1,9 @@
-export function cashReply(text: string, t: (key: string) => string) {
+export function cashReply(
+  text: string,
+  t: (key: string) => string,
+  method?: string,
+  credit = false,
+) {
   const normalize = (value: string) =>
     value
       .normalize("NFC")
@@ -10,13 +15,22 @@ export function cashReply(text: string, t: (key: string) => string) {
   const value = normalize(text);
   if (!value) return undefined;
   const aliases = {
-    yes: [
-      "yes",
-      "cash received",
-      "yes, cash received",
-      t("yes"),
-      t("cashReceived"),
-    ],
+    yes: credit
+      ? ["yes", t("yes"), "record credit sale", t("assistCreditSave")]
+      : method
+        ? [
+            "yes",
+            t("yes"),
+            method + " received",
+            "confirm " + method + " received",
+          ]
+        : [
+            "yes",
+            "cash received",
+            "yes, cash received",
+            t("yes"),
+            t("cashReceived"),
+          ],
     no: ["no", "not yet", t("no"), t("assistNotYet")],
     cancel: ["cancel", t("cancel")],
   };
