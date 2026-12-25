@@ -911,12 +911,18 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await page.waitForFunction(
     () => (document.querySelector("video")?.currentTime ?? 0) > 0,
   );
-  await expect(page.locator("video")).toBeInViewport({ ratio: 0.8 });
-  await expect(page.locator("video")).toHaveCSS("height", "220px");
+
   if (process.env.QS_EVIDENCE)
     await page.screenshot({
       path: process.env.QS_EVIDENCE + "/quick-stock-camera.png",
     });
+  const originalSize = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(close).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator("video")).toBeInViewport({ ratio: 0.99 });
+  if (originalSize) await page.setViewportSize(originalSize);
+  await expect(page.locator("video")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator("video")).toHaveCSS("height", "220px");
   await close.click();
   await expect(page.locator("video")).toHaveCount(0);
   await expect(open).toBeVisible();
@@ -956,7 +962,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   ).toBeInViewport();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(390);
+  ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
   if (process.env.QS_EVIDENCE)
     await page.screenshot({
       path: process.env.QS_EVIDENCE + "/mobile-pos.png",
