@@ -4208,6 +4208,8 @@ function Till() {
                       ),
                     )}
                     {!serverReceipt.availabilityStale &&
+                      !serverReceipt.pendingRefund &&
+                      !!serverReceipt.returnJournal &&
                       !!serverReceipt.returnIds?.length &&
                       line.returnableQuantity !== undefined &&
                       Number.isSafeInteger(line.quantity) &&

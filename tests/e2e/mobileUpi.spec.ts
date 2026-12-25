@@ -27,8 +27,9 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
       let unavailable = false;
       let attempts = 0;
       const cancellations: boolean[] = [];
-      let lifetime = 900;
+      let qrExpires = Math.floor(Date.now() / 1000) + 900;
       let refunds = 0;
+      let restrictedPending = false;
       let identity = "",
         localReceipt = "",
         wrongSale = true,
@@ -104,8 +105,16 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
                         : localReceipt,
                       verifiedUpi: "pay_Sandbox1",
                       billNumber: "S-4I87-000019",
-                      returnJournal: tillOnly ? undefined : journal,
-                      returnIds: url.includes("M-VERIFY-01") ? ["R0"] : [],
+                      pendingRefund: restrictedPending
+                        ? { review, amount, digital, cash }
+                        : undefined,
+                      returnJournal:
+                        tillOnly || restrictedPending ? undefined : journal,
+                      returnIds: restrictedPending
+                        ? undefined
+                        : url.includes("M-VERIFY-01")
+                          ? ["R0"]
+                          : [],
                       createdAt: new Date().toISOString(),
                       total: url.includes("M-VERIFY-01") ? amount * 2 : amount,
                       tax: 0,
@@ -218,7 +227,7 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
               : {
                   status: "waiting",
                   image: "https://rzp.io/i/sample",
-                  expires: Math.floor(Date.now() / 1000) + lifetime,
+                  expires: qrExpires,
                 },
           });
         }
@@ -332,11 +341,13 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         expect(attempts).toBe(failedAt);
         await page.screenshot({ path: "test-results/upi-recovery.png" });
         unavailable = false;
-        lifetime = 2;
+        // The provider keeps one close_by timestamp across status polls.
+        // A poll while the code is visible must not extend this deadline.
+        qrExpires = Math.floor(Date.now() / 1000) + 3;
         await page.getByRole("button", { name: "Check payment" }).click();
         await expect(code).toBeVisible();
-        lifetime = 900;
         await expect(code).toHaveCount(0);
+        qrExpires = Math.floor(Date.now() / 1000) + 900;
         const reopen = async () => {
           await page.reload();
           await page
@@ -551,6 +562,28 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         await expect(
           page.getByText("Replacement", { exact: true }),
         ).toBeVisible();
+        // The till may still report a pending review when the original
+        // gateway or the staff member's return permission is no longer active.
+        restrictedPending = true;
+        await page
+          .getByRole("button", { name: "Back", exact: true })
+          .last()
+          .click();
+        await page.getByRole("textbox").fill("M-VERIFY-01");
+        await page
+          .getByRole("button", { name: "Find an older receipt", exact: true })
+          .click();
+        await page
+          .getByRole("button", { name: "M-VERIFY-01", exact: true })
+          .click();
+        await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();
+        await page.screenshot({ path: "test-results/restricted-pending.png" });
+        await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+        await expect(page.getByText(/Do not pay the UPI portion/)).toBeVisible();
+        await expect(page.getByTestId("return-open")).toHaveCount(0);
+        await expect(page.getByTestId("refund-status")).toHaveCount(0);
+        await expect(page.getByText(/Available to return/)).toHaveCount(0);
+        expect(refunds).toBe(4);
       }
       await page.screenshot({
         path:
