@@ -292,9 +292,8 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
       ).toHaveCount(0);
       expect(writes).toBe(1);
     });
-test("count requires explicit quantity and a saved zero survives app restart", async ({
-  page,
-}) => {
+async function startCountBeforeStockChange(page: Page) {
+  let balance = product.quantity;
   await page.route("http://192.168.50.4:5555/api/**", async (route) => {
     const url = route.request().url();
     await route.fulfill({
@@ -313,7 +312,16 @@ test("count requires explicit quantity and a saved zero survives app restart", a
                 staffId: shop.staffId,
                 asOf: new Date().toISOString(),
                 permissions: { read: true, write: true, approvalActions: [] },
-                rows: [product],
+                rows: [
+                  {
+                    ...product,
+                    quantity: balance,
+                    revision:
+                      balance === product.quantity
+                        ? product.revision
+                        : "e".repeat(64),
+                  },
+                ],
                 next: null,
               }
             : { token: "test-token" },
@@ -325,10 +333,18 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   await expect(
     page.getByRole("textbox", { name: "Quantity", exact: true }),
   ).toHaveValue("");
-  // A local checkpoint survives a cold start without becoming a saved line.
   const quantity = page.getByRole("textbox", { name: "Quantity", exact: true });
   await quantity.fill("7");
   await quantity.blur();
+  balance = 12000;
+  return quantity;
+}
+
+test("count requires explicit quantity and a saved zero survives app restart", async ({
+  page,
+}) => {
+  const quantity = await startCountBeforeStockChange(page);
+  // The browser does not persist credentials across a cold start.
   await page.reload();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
   const resume = page.getByRole("button", {
@@ -351,6 +367,8 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   ).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(quantity).toHaveValue("7");
+  await expect(page.getByText("Stock at start: 10 piece")).toBeVisible();
+  await expect(page.getByText("On hand: —")).toBeVisible();
   await page.getByRole("textbox", { name: "Quantity", exact: true }).fill("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
@@ -368,6 +386,38 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   await expect(
     page.getByText("Warehouse beans · 0 piece", { exact: true }),
   ).toBeVisible();
+});
+
+test("resumed count shows fresh stock but retains its original revision for conflict detection", async ({
+  page,
+}) => {
+  const quantity = await startCountBeforeStockChange(page);
+  const review = page.getByRole("button", { name: "Review · 1", exact: true });
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await review.click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByText("Stock at start: 10 piece")).toBeVisible();
+  await expect(page.getByText("On hand: 12 piece")).toBeVisible();
+  await page.screenshot({ path: "test-results/inventory-changed-count.png" });
+  await expect(quantity).toHaveValue("7");
+  await quantity.fill("0");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await review.click();
+  await page
+    .getByRole("textbox", { name: "Reason / reference" })
+    .fill("Stock changed during count");
+  await page.route("**/inventory/operations", (route) =>
+    route.fulfill({ status: 409, json: { message: "inventoryConflict" } }),
+  );
+  const prepared = page.waitForRequest(
+    (r) => r.url().endsWith("/inventory/operations") && r.method() === "POST",
+  );
+  await page
+    .getByRole("button", { name: "Submit for review", exact: true })
+    .click();
+  expect((await prepared).postDataJSON().lines).toEqual([
+    { itemId: product.id, quantity: 0, revision: product.revision },
+  ]);
 });
 
 test("supplier selection filters later catalogue pages and preserves the receiving draft", async ({
