@@ -1,4 +1,4 @@
-import { transferReview } from "../services/assistTransfer";
+import { stockReview, transferReview } from "../services/assistTransfer";
 import { catalogReviews } from "../services/assistCatalogCsv";
 import { currentReportChoices } from "../services/assistReportChoices";
 import { PurchaseHistory } from "./PurchaseHistory";
@@ -2148,16 +2148,28 @@ export function AssistChat({
     );
   }
 
-  function transferPanel(i: number, entry: Entry) {
-    const review = branchId && transferReview(entry.reply, branchId);
+  function stockPanel(i: number, entry: Entry) {
+    const review =
+      branchId &&
+      (entry.reply.stock_review
+        ? stockReview(entry.reply, branchId)
+        : transferReview(entry.reply, branchId));
     if (!review)
       return (
         <Text accessibilityRole="alert" style={{ color: p.danger }}>
           {t("assistUnverifiedDraft")}
         </Text>
       );
-    const { source, destination, quantity, unit, name, sku } =
-      review.snapshot.plan;
+    const adjustment = "manager" in review;
+    const kind = adjustment ? "adjustment" : "transfer";
+    const manager = adjustment && review.manager;
+    const scale = adjustment ? 1000 : 1;
+    const { quantity, unit, name, sku } = adjustment
+      ? review.snapshot
+      : review.snapshot.plan;
+    const legs = adjustment
+      ? [review.snapshot]
+      : [review.snapshot.plan.source, review.snapshot.plan.destination];
     const state = entry.transferState;
     const latest = i === entries.length - 1;
     const locked =
@@ -2171,7 +2183,9 @@ export function AssistChat({
       void run(async () => {
         if (locked) return;
         try {
-          const saved = await api.decideTransfer(entry.reply, branchId, cancel);
+          const saved = adjustment
+            ? await api.decideStock(entry.reply, branchId, cancel)
+            : await api.decideTransfer(entry.reply, branchId, cancel);
           update(i, { transferState: saved });
         } catch (error) {
           const refused =
@@ -2192,7 +2206,7 @@ export function AssistChat({
               : "inventoryDraftHelp";
     return (
       <View
-        testID="assist-transfer"
+        testID={"assist-" + kind}
         style={{
           backgroundColor: p.paper,
           borderRadius: 14,
@@ -2209,10 +2223,11 @@ export function AssistChat({
           {name} · {sku}
         </Text>
         <Text style={{ color: p.ink, fontWeight: "600" }}>
-          {quantity} {unit}
+          {adjustment ? t(`inventory${review.snapshot.mode}`) + " · " : ""}
+          {quantity / scale} {unit}
         </Text>
         {state !== "cancelled" &&
-          [source, destination].map((leg) => (
+          legs.map((leg) => (
             <View
               key={leg.branch}
               style={{
@@ -2227,7 +2242,7 @@ export function AssistChat({
             >
               <Text style={{ color: p.ink, flexShrink: 1 }}>{leg.outlet}</Text>
               <Text style={{ color: p.ink, fontWeight: "600" }}>
-                {leg.before} → {leg.after}
+                {leg.before / scale} → {leg.after / scale}
               </Text>
             </View>
           ))}
@@ -2239,15 +2254,19 @@ export function AssistChat({
               state === "unknown" || state === "refused" ? p.danger : p.muted,
           }}
         >
-          {t(message)}
-          {state === "saved" || state === "already" ? " · " + review.id : ""}
+          {manager && message === "inventoryDraftHelp"
+            ? entry.reply.answer
+            : t(message)}
+          {!adjustment && (state === "saved" || state === "already")
+            ? " · " + review.id
+            : ""}
         </Text>
         {!state && latest && canApplyChanges && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {[false, true].map((cancel) => (
+            {(manager ? [true] : [false, true]).map((cancel) => (
               <Pressable
                 key={String(cancel)}
-                testID={cancel ? "transfer-cancel" : "transfer-confirm"}
+                testID={kind + (cancel ? "-cancel" : "-confirm")}
                 accessibilityRole="button"
                 disabled={locked}
                 onPress={() => decide(cancel)}
@@ -7115,8 +7134,8 @@ export function AssistChat({
                     {question}
                   </Text>
                 )}
-                {reply.transfer_review ? (
-                  transferPanel(i, entries[i]!)
+                {reply.transfer_review || reply.stock_review ? (
+                  stockPanel(i, entries[i]!)
                 ) : reply.intent === "purchase_receive" &&
                   !!reply.deliveries?.length &&
                   !!branchId &&
@@ -7526,6 +7545,7 @@ export function AssistChat({
                   )}
                 {!reply.recent_sales &&
                   !reply.transfer_review &&
+                  !reply.stock_review &&
                   !reply.invoice_review &&
                   reply.intent !== "invoice_payment_review" &&
                   validCataloguePreview(reply) &&

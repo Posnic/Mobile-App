@@ -1,6 +1,10 @@
 import {
   transferId,
   transferSnapshot,
+  stockReview,
+  stockSnapshot,
+  stockResult,
+  stockId,
   transferReview,
   transferResult,
 } from "./assistTransfer";
@@ -537,8 +541,10 @@ function checkTurn(raw: unknown) {
   if (!reply || typeof reply !== "object") return reply;
   const data = reply as Record<string, unknown>;
   if (
-    (data.transfer_review != null || data.transfer_snapshot != null) &&
-    !transferReview(data)
+    ((data.stock_review != null || data.stock_snapshot != null) &&
+      !stockReview(data)) ||
+    ((data.transfer_review != null || data.transfer_snapshot != null) &&
+      !transferReview(data))
   )
     throw new ApiError("assistUnverifiedDraft", 409);
   const plan =
@@ -601,6 +607,9 @@ const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
 export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
 
 const turn = z.object({
+  stock_review: stockId.optional(),
+  stock_snapshot: stockSnapshot.optional(),
+  manager: z.boolean().optional(),
   transfer_review: transferId.optional(),
   transfer_snapshot: transferSnapshot.optional(),
   workflow_history: purchasePage.optional().catch(undefined),
@@ -1621,6 +1630,18 @@ export class MobileAssist {
     )
       throw new ApiError("supplierReviewMismatch");
     return data;
+  }
+  async decideStock(reply: AssistTurn, branch: string, cancel: boolean) {
+    const review = branch && stockReview(reply, branch);
+    if (!review || (!cancel && review.manager))
+      throw new ApiError("assistUnverifiedDraft", 409);
+    const raw = await this.request(
+      "/physical-stock/" + review.id + (cancel ? "/cancel" : "/confirm"),
+      cancel ? {} : { stock_snapshot: review.snapshot },
+    );
+    const state = stockResult(raw, review, cancel);
+    if (!state) throw new ApiError("inventoryUncertain");
+    return state;
   }
   async decideTransfer(reply: AssistTurn, branch: string, cancel: boolean) {
     const review = branch && transferReview(reply, branch);
