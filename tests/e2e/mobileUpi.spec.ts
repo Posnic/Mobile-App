@@ -578,10 +578,12 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
           .click();
         await expect(page.getByText(/pay_Sandbox1/)).toBeVisible();
         await page.screenshot({ path: "test-results/restricted-pending.png" });
-        await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+        await expect(page.getByText(/Confirmation uncertain/)).toBeInViewport({
+          ratio: 1,
+        });
         await expect(
           page.getByText(/Do not pay the UPI portion/),
-        ).toBeVisible();
+        ).toBeInViewport({ ratio: 1 });
         await expect(page.getByTestId("return-open")).toHaveCount(0);
         await expect(page.getByTestId("refund-status")).toHaveCount(0);
         await expect(page.getByText(/Available to return/)).toHaveCount(0);
