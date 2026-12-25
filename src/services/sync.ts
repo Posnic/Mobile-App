@@ -84,11 +84,12 @@ export class SyncWorker {
         const review =
           error instanceof ApiError &&
           [400, 403, 409, 422].includes(error.status);
-        await this.repository.retry(
+        const recorded = await this.repository.retry(
           entry,
           error instanceof Error ? error.message : "networkError",
           review,
         );
+        if (!recorded) continue;
         this.lastError =
           error instanceof Error ? error.message : "networkError";
         if (!review) break;

@@ -5375,7 +5375,9 @@ function Till() {
     ["cart", "payment", "cash", "card", "upi", "serverReceipts"].includes(
       screen,
     ) &&
-    (!connectionError || isUnreachable(connectionError));
+    (!connectionError ||
+      connectionError === "savedLocally" ||
+      isUnreachable(connectionError));
   const connectionBanner = shop?.mode === "live" &&
     (connectionError ||
       (!!state?.outbox.length &&
@@ -5581,7 +5583,7 @@ function Till() {
                       ? "training"
                       : reviewCount > 0
                         ? "review"
-                        : connectionError
+                        : connectionError && connectionError !== "savedLocally"
                           ? verifiedArrival || isUnreachable(connectionError)
                             ? "offlineWorking"
                             : "review"
