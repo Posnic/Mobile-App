@@ -98,6 +98,7 @@ export interface Shop {
   branchId: string;
   name: string;
   branchName: string;
+  timeZone?: string;
   currency: string;
   countryCode?: string;
   staffId: string;
@@ -173,6 +174,7 @@ export type Payment =
       reference: string;
     };
 export interface Sale {
+  timeZone?: string;
   /** Device receipt wording captured at checkout; never a server command. */
   receiptWording?: {
     locale: Locale;

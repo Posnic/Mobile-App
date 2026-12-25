@@ -1201,6 +1201,7 @@ export class Repository {
         payment,
         createdAt: new Date(this.now()).toISOString(),
         currency: shop.currency,
+        ...(shop.timeZone ? { timeZone: shop.timeZone } : {}),
         receipt: `${shop.mode === "training" ? "TRAIN" : "M"}-${cart.id.slice(0, 8)}-${sequence}`,
         training: shop.mode === "training",
         sync: shop.mode === "training" ? "synced" : "pending",

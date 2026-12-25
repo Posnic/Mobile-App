@@ -82,6 +82,25 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
     tax: 0,
     payment: { method: "cash", received: 13000, change: 0 },
   };
+  const zoned = {
+    ...sale,
+    timeZone: "Asia/Kolkata",
+    createdAt: "2026-10-18T18:45:00Z",
+  };
+  const expected = new Date(zoned.createdAt).toLocaleString("en", {
+    timeZone: zoned.timeZone,
+  });
+  for (const output of [
+    receiptText(zoned, "Shop", "en", (k) => k),
+    receiptHtml(zoned, "Shop", (k) => k),
+    ...(["58", "80"] as const).map((width) =>
+      designedReceipt(zoned, shop, (k) => k, "en", width)!,
+    ),
+  ])
+    assert.ok(
+      output.replace(/<[^>]*>/g, "").includes(expected),
+      "reprints must preserve branch date and time",
+    );
   const rejected: Sale = {
     ...sale,
     sync: "review",

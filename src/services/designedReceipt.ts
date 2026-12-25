@@ -1,3 +1,4 @@
+import { receiptTime } from "../domain/receiptTime";
 import { receiptStatus } from "./receipt";
 import type { Sale, Shop } from "../domain/types";
 import { lineAmounts } from "../domain/money";
@@ -72,7 +73,15 @@ export function designedReceipt(
     ...profile.data,
     receipt_designs: design,
     sales_id: sale.receipt,
-    receipt_date: new Date(sale.createdAt).toLocaleString(locale),
+    receipt_date: receiptTime(sale, locale),
+    // Custom layouts parse slash dates as day-first unless the locale is month-first.
+    receipt_date_order:
+      new Intl.DateTimeFormat(locale)
+        .formatToParts(new Date(sale.createdAt))
+        .find((part) => part.type === "day" || part.type === "month")?.type ===
+      "month"
+        ? "mdy"
+        : "dmy",
     currency_type: sale.currency,
     customer_name: sale.cart.customer?.name || "",
     customer_phone: sale.cart.customer?.phone || "",
