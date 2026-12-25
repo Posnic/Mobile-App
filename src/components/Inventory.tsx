@@ -11,7 +11,12 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { isItemScan } from "../domain/scanning";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
 import Feather from "@expo/vector-icons/Feather";
@@ -135,6 +140,7 @@ export function Inventory({
     [kind, setKind] = useState("items"),
     [query, setQuery] = useState("");
   const [barcodeFilter, setBarcodeFilter] = useState("");
+  const scannedFormat = useRef<string | undefined>(undefined);
   const [filter, setFilter] = useState<InventoryFilter | undefined>();
   const [rows, setRows] = useState<(InventoryItem | InventoryReference)[]>([]),
     [next, setNext] = useState<string | null>(null);
@@ -301,10 +307,14 @@ export function Inventory({
       searchInput.current?.focus();
       return;
     }
+    const alternate =
+      catalogue === "items"
+        ? cameraAlternate(exactBarcode, scannedFormat.current)
+        : "";
     const cachedPage = async (offset: number) => {
       if (!(Date.parse(shop.offlineUntil) > Date.now()))
         throw Error("grantExpired");
-      const found = await store.cached(
+      let found = await store.cached(
         catalogue,
         search,
         offset,
@@ -312,6 +322,19 @@ export function Inventory({
         catalogue === "items" ? selectedFilter || undefined : undefined,
         exactBarcode,
       );
+      if (alternate && !offset && request === sequence.current) {
+        found = combineScans(
+          found,
+          await store.cached(
+            catalogue,
+            alternate,
+            0,
+            201,
+            selectedFilter || undefined,
+            alternate,
+          ),
+        );
+      }
       if (request !== sequence.current) return;
       setRows((old) =>
         offset ? [...old, ...found.slice(0, 200)] : found.slice(0, 200),
@@ -339,6 +362,18 @@ export function Inventory({
           exactBarcode,
         );
         if (request !== sequence.current) return;
+        if (alternate && !cursor) {
+          const other = await api.catalogue(
+            catalogue,
+            alternate,
+            "",
+            alternate,
+          );
+          if (request !== sequence.current) return;
+          page.rows = combineScans(page.rows, other.rows);
+          page.permissions.write =
+            page.permissions.write && other.permissions.write;
+        }
         await store.cache(
           catalogue,
           search + ":" + cursor,
@@ -1295,19 +1330,8 @@ export function Inventory({
           {scanning && (
             <CameraView
               style={{ minHeight: 240, maxHeight: 240 }}
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  "ean13",
-                  "ean8",
-                  "code128",
-                  "code39",
-                  "qr",
-                  "upc_a",
-                  "upc_e",
-                  "itf14",
-                ],
-              }}
-              onBarcodeScanned={({ data }) => {
+              barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+              onBarcodeScanned={({ data, type }) => {
                 setScanning(false);
                 if (!isItemScan(data)) {
                   setMessage(t("invalidScan"));
@@ -1315,6 +1339,7 @@ export function Inventory({
                   return;
                 }
                 setQuery(data);
+                scannedFormat.current = type;
                 setBarcodeFilter(data);
                 void run(async () => {
                   await load(data, "", "items", filter || null, data);

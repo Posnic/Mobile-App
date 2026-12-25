@@ -1420,3 +1420,33 @@ for (const outcome of ["paid", "cancelled"] as const) {
     },
   );
 }
+
+test("UPC camera lookup preserves exact codes and refuses two different items", async () => {
+  const upc = "012345678905";
+  const ean = "0" + upc;
+  const product = { ...trainingItems[0]!, barcode: upc };
+  const other = { ...trainingItems[1]!, barcode: ean };
+  let { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+  };
+  await repo.pair(shop, [product]);
+  assert.equal((await repo.scanItem(ean, "ean13")).id, product.id);
+  for (const format of [undefined, "code128", "qr", "datamatrix"])
+    await assert.rejects(repo.scanItem(ean, format), /noMatch/);
+  repo = setup().repo;
+  await repo.pair(shop, [other]);
+  assert.equal((await repo.scanItem(upc, "upc_a")).id, other.id);
+  repo = setup().repo;
+  await repo.pair(shop, [{ ...product, barcodes: [ean] }]);
+  assert.equal((await repo.scanItem(ean, "ean13")).id, product.id);
+  repo = setup().repo;
+  await repo.pair(shop, [product, other]);
+  await assert.rejects(repo.scanItem(ean, "ean13"), /multipleMatches/);
+  await assert.rejects(repo.scanItem(upc, "upc_a"), /multipleMatches/);
+  assert.equal((await repo.scanItem(ean)).id, other.id);
+  assert.equal((await repo.scanItem(upc)).id, product.id);
+  assert.equal((await repo.load()).cart.lines.length, 0);
+});

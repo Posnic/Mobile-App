@@ -241,7 +241,6 @@ test("rejected sale stays visibly distinct from automatic retries after reopenin
 test("sale survives restart during refresh and reuses its identity after a lost reply", async ({
   page,
 }) => {
-  await page.clock.install();
   let unblock!: () => void;
   const gate = new Promise<void>((resolve) => {
     unblock = resolve;
@@ -325,7 +324,10 @@ test("sale survives restart during refresh and reuses its identity after a lost 
   await expect(page.getByText(/1 waiting to send/).first()).toBeVisible();
   await resume();
   await expect(refresh).toBeEnabled();
-  await page.clock.fastForward(31000);
+  // Real offline/online events trigger the retry. A large clock jump
+  // can expire a live bootstrap request before its response is delivered.
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
   await expect.poll(() => uploads.length).toBe(2);
   expect(uploads[0]).toMatchObject({
     id: expect.stringMatching(/.+/),
@@ -346,4 +348,85 @@ test("sale survives restart during refresh and reuses its identity after a lost 
   await nextRefresh;
   await expect(refresh).toBeEnabled();
   expect(uploads).toHaveLength(2);
+});
+
+test("connection loss updates checkout before the next sync timer", async ({
+  page,
+  context,
+}) => {
+  await signInToTestTill(page, async () => trainingItems);
+  await page.getByTestId("item-coffee").click();
+  await page.getByTestId("view-cart").click();
+  await page.getByTestId("take-payment").click();
+  await page.getByRole("button", { name: /^Cash / }).click();
+  const cash = page.getByTestId("cash-received");
+  await cash.fill("200");
+  const finish = page.getByTestId("finish-cash");
+  await expect(finish).toBeEnabled();
+  const chip = page.getByRole("button", {
+    name: "Connection & sync",
+    exact: true,
+  });
+  await expect(chip).toHaveText(/Ready/);
+  const before = await finish.boundingBox();
+  await context.setOffline(true);
+  try {
+    await expect(chip).toContainText("Working offline", { timeout: 3000 });
+  } finally {
+    await page.screenshot({ path: test.info().outputPath("network-drop.png") });
+  }
+  await expect(cash).toHaveValue("200");
+  expect((await finish.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  await context.setOffline(false);
+  await expect(chip).toContainText("Ready");
+  await expect(cash).toHaveValue("200");
+  await expect(page.getByTestId("receipt-number")).toHaveCount(0);
+});
+
+test("reconnection during a pending upload retries after the failed request settles", async ({
+  page,
+  context,
+}) => {
+  await signInToTestTill(page, async () => trainingItems);
+  let unblock!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  const attempts: string[] = [];
+  await page.route("**/mobile/v1/sales", async (route) => {
+    const { sale } = route.request().postDataJSON();
+    attempts.push(sale.id);
+    if (attempts.length === 1) {
+      await gate;
+      return route.abort("connectionreset");
+    }
+    await route.fulfill({
+      json: {
+        saleId: sale.id,
+        serverId: "recovered",
+        shopId: sale.shopId,
+        branchId: sale.branchId,
+      },
+    });
+  });
+  try {
+    await page.getByTestId("item-coffee").click();
+    await page.getByTestId("view-cart").click();
+    await page.getByTestId("take-payment").click();
+    await page.getByRole("button", { name: /^Cash / }).click();
+    await page.getByTestId("cash-received").fill("200");
+    await page.getByTestId("finish-cash").click();
+    await expect.poll(() => attempts.length).toBe(1);
+    await context.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    await context.setOffline(false);
+    await page.waitForFunction(() => navigator.onLine);
+  } finally {
+    unblock();
+  }
+  await expect.poll(() => attempts.length, { timeout: 7000 }).toBe(2);
+  await expect(page.getByText("Saved to shop", { exact: true })).toBeVisible({
+    timeout: 7000,
+  });
+  expect(attempts).toEqual([attempts[0], attempts[0]]);
 });
