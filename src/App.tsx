@@ -4165,6 +4165,24 @@ function Till() {
                 >
                   {serverReceipt.receipt}
                 </Text>
+                {serverReceipt.pendingRefund &&
+                  (!serverReceipt.returnJournal ||
+                    !serverReceipt.returnIds) && (
+                    <View
+                      accessibilityRole="alert"
+                      style={styles.refundWarning}
+                    >
+                      {serverReceipt.pendingRefund.replacement && (
+                        <Text style={styles.body}>{t("exchangeWait")}</Text>
+                      )}
+                      <Text style={[styles.body, { color: palette.danger }]}>
+                        {t("refundCheckWarning")}
+                      </Text>
+                      {serverReceipt.method !== "cash" && (
+                        <Text style={styles.body}>{t("refundSafety")}</Text>
+                      )}
+                    </View>
+                  )}
                 {!!serverReceipt.billNumber && (
                   <Text
                     selectable
@@ -6080,6 +6098,12 @@ function makeStyles(p: {
       padding: 14,
       borderRadius: 12,
       marginVertical: 4,
+    },
+    refundWarning: {
+      gap: 6,
+      paddingVertical: 10,
+      borderBottomColor: p.line,
+      borderBottomWidth: 1,
     },
     error: {
       padding: 12,

@@ -69,16 +69,8 @@ export function CashReturnPanel({
   const [missingReference, setMissingReference] = useState(false);
   const digital = receipt.method !== "cash";
   if (!receipt.returnJournal || !receipt.returnIds) {
-    // A review can outlive return access or a change of gateway. Keep the
-    // warning visible without granting any action on the old review.
-    if (receipt.pendingRefund)
-      return (
-        <>
-          {receipt.pendingRefund.replacement && help(t("exchangeWait"))}
-          {help(t("refundCheckWarning"))}
-          {digital && help(t("refundSafety"))}
-        </>
-      );
+    // The receipt header already warns about a restricted pending review.
+    if (receipt.pendingRefund) return null;
     return receipt.method === "cash" || receipt.verifiedUpi
       ? help(t("refundAtTill"))
       : null;
