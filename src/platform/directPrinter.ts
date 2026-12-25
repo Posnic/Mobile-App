@@ -117,7 +117,10 @@ export async function printDirect(
   let result: "submitted" | "unknown" | "failed" = "unknown";
   let claimed = false;
   try {
-    const job = await repo.prepareDirectPrint(sale.id, reprint);
+    const job = await repo.prepareDirectPrint(sale.id, reprint, {
+      printer,
+      attempts: previous?.attempts ?? 0,
+    });
     claimed = true;
     result = pdf
       ? (
@@ -137,12 +140,12 @@ export async function printDirect(
           )
         ).state;
   } finally {
-    if (claimed) await repo.completeDirectPrint(sale.id, result);
     if (pdf) {
       try {
         new File(pdf.uri).delete();
       } catch {}
     }
+    if (claimed) await repo.completeDirectPrint(sale.id, result);
   }
   if (result === "failed") throw new Error("deviceUnavailable");
   return result;

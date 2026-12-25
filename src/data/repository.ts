@@ -1371,6 +1371,7 @@ export class Repository {
   async prepareDirectPrint(
     saleId: string,
     reprint = false,
+    prepared?: Pick<DirectPrintJob, "printer" | "attempts">,
   ): Promise<DirectPrintJob> {
     return this.serial(async () => {
       const shop = await this.authorized("receiptPrint");
@@ -1389,10 +1390,25 @@ export class Repository {
       if (prior && !reprint && !["queued", "failed"].includes(prior.state))
         throw new Error("printCheckPaper");
       if (prior?.state === "sending") throw new Error("printCheckPaper");
+      // Permissions and PDF rendering happen before this serialized claim.
+      // A later printer choice or an intervening copy needs a fresh request.
+      const printer =
+        prior && !reprint ? prior.printer : settings.directPrinter;
+      if (prepared) {
+        if (prepared.attempts !== (prior?.attempts ?? 0))
+          throw new Error("printCheckPaper");
+        if (
+          settings.printer !== "bluetooth" ||
+          printer.address !== prepared.printer.address ||
+          printer.width !== prepared.printer.width ||
+          printer.cashDrawer !== prepared.printer.cashDrawer
+        )
+          throw new Error("printUnknown");
+      }
       const job: DirectPrintJob = {
         id: saleId,
         saleId,
-        printer: prior && !reprint ? prior.printer : settings.directPrinter,
+        printer,
         state: "sending",
         attempts: (prior?.attempts ?? 0) + 1,
         ...(!reprint &&
