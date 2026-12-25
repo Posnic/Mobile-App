@@ -53,6 +53,7 @@ import { openStorage } from "./data/openStorage";
 import { Repository } from "./data/repository";
 import { useShopWording } from "./i18n/useShopWording";
 import {
+  cashShortcuts,
   lineAmounts,
   formatMoney,
   normalizeDigits,
@@ -3300,15 +3301,7 @@ function Till() {
               testID: "cash-received",
             })}
             <View style={styles.categories}>
-              {[
-                sum.total,
-                ...(currency === "INR"
-                  ? [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
-                  : [10000, 20000, 50000, 100000]
-                )
-                  .filter((n) => n > sum.total)
-                  .slice(0, 3),
-              ].map((value) => (
+              {cashShortcuts(sum.total, currency).map((value) => (
                 <Pressable
                   key={value}
                   style={styles.chip}

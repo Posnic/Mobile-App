@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  cashShortcuts,
   parseMoney,
   parseQuantity,
   quickCode,
@@ -149,4 +150,11 @@ test("mobile UPI requires an Indian INR branch, enabled method and active manual
     }),
     null,
   );
+});
+
+test("cash shortcuts keep exact change and suggest US notes for a dollar sale", () => {
+  assert.deepEqual(cashShortcuts(700, "USD"), [700, 1000, 2000, 5000]);
+  assert.deepEqual(cashShortcuts(2000, "USD"), [2000, 5000, 10000]);
+  assert.deepEqual(cashShortcuts(12001, "USD"), [12001]);
+  assert.deepEqual(cashShortcuts(700, "INR"), [700, 1000, 2000, 5000]);
 });

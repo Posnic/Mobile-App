@@ -233,7 +233,7 @@ export function CashReturnPanel({
     !lines.length ||
     new Set(lines.map((l) => l.returnKey)).size !== lines.length
   )
-    return <>{linked}</>;
+    return <>{linked ?? help(t("refundAtTill"))}</>;
   if (!open)
     return (
       <>

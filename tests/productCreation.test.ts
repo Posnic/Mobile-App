@@ -109,6 +109,15 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
   }
   for (const format of ["58", "80"] as const) {
     const html = designedReceipt(sale, shop, (k) => k, "en", format)!;
+    const legacy = designedReceipt(
+      sale,
+      shop,
+      (k) => (k === "quantity" ? "Quantity" : k),
+      "en",
+      format,
+    )!;
+    assert.match(legacy, />Qty<\/th>/);
+    assert.match(legacy, /thead th.rd-number\{white-space:normal/);
     assert.match(html, /My supermarket/);
     assert.match(html, /Market road/);
     assert.match(html, /Custom footer/);
@@ -122,7 +131,11 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
     sale.receiptWording = {
       locale: "en",
       values: { offlineReceipt: "Saved receipt", cash: "Saved cash" },
-      sources: { Total: "Saved total", "Item name": "Saved item" },
+      sources: {
+        Total: "Saved total",
+        "Item name": "Saved item",
+        Qty: "Menge",
+      },
     };
     const reprint = designedReceipt(
       sale,
@@ -131,6 +144,7 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
       "en",
       format,
     )!;
+    assert.match(reprint, />Menge<\/th>/);
     assert.match(reprint, /Saved total/);
     assert.match(reprint, /Saved receipt/);
     assert.match(reprint, /Custom footer/);

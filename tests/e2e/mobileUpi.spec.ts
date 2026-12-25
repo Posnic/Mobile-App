@@ -29,6 +29,7 @@ for (const [countryCode, currency, active, shown, provider] of [
       let identity = "",
         localReceipt = "",
         wrongSale = true,
+        noEligibleLines = false,
         tillOnly = false;
       const gatewayId = "a".repeat(64);
       const shop = {
@@ -116,8 +117,8 @@ for (const [countryCode, currency, active, shown, provider] of [
                           name: "Tea",
                           quantity: url.includes("M-VERIFY-01") ? 2 : 1,
                           price: amount,
-                          returnKey: "tea",
-                          returnableQuantity: 1,
+                          returnKey: noEligibleLines ? undefined : "tea",
+                          returnableQuantity: noEligibleLines ? undefined : 1,
                         },
                       ],
                     },
@@ -286,6 +287,21 @@ for (const [countryCode, currency, active, shown, provider] of [
             path: process.env.QS_EVIDENCE + "/refund-at-till.png",
           });
         tillOnly = false;
+        noEligibleLines = true;
+        await page.getByTestId("receipt-returns").click();
+        await expect(
+          page.getByText(/Ask a manager to review it at the till/),
+        ).toBeVisible();
+        await expect(page.getByTestId("return-open")).toHaveCount(0);
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/no-return-lines.png",
+          });
+        noEligibleLines = false;
+        await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+        await page
+          .getByRole("button", { name: localReceipt, exact: true })
+          .click();
         await page.getByTestId("receipt-returns").click();
         await expect(page.getByTestId("return-open")).toBeVisible();
         await page.screenshot({ path: "test-results/receipt-direct.png" });
