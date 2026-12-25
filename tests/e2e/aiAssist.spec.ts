@@ -1098,11 +1098,14 @@ for (const edition of [
         await page.route(endpoint, async (route) => {
           const { question, conversation_id } = route.request().postDataJSON();
           setup.push(question);
-          if (question === prompt) {
+          if (question === prompt || question === "equally") {
             await route.fulfill({
               json: {
                 data: {
-                  answer: "Choose an item for 10% off.",
+                  answer:
+                    question === prompt
+                      ? "Choose an item for 10% off."
+                      : "Choose a product for the equal split.",
                   intent: "receipt_help",
                   conversation_id: sale,
                   item_picker: {
@@ -1112,7 +1115,15 @@ for (const edition of [
                     lines: [""],
                     choices: [],
                     query: "",
-                    discountPercent: 10,
+                    discountPercent: question === prompt ? 10 : 0,
+                    ...(question === "equally"
+                      ? {
+                          tender: {
+                            even: true,
+                            split: [{ method: "Cash" }, { method: "Card" }],
+                          },
+                        }
+                      : {}),
                   },
                 },
               },
@@ -1122,7 +1133,10 @@ for (const edition of [
             await route.fulfill({
               json: {
                 data: {
-                  answer: "Bill setup cancelled.",
+                  answer:
+                    question === "Cancel bill setup"
+                      ? "Bill setup cancelled."
+                      : "Split preview ready.",
                   intent: "receipt_help",
                   conversation_id: sale,
                 },
@@ -1142,6 +1156,24 @@ for (const edition of [
         ).toBeVisible();
         await expect(page.getByTestId("assist-item-search")).toHaveCount(0);
         expect(setup).toEqual([prompt, "Cancel bill setup"]);
+
+        const search = "**/ask-posnic/cash-sales/search";
+        await page.route(search, (route) =>
+          route.fulfill({
+            json: { data: { choices: [{ id: item, name: "Oats" }] } },
+          }),
+        );
+        await page.getByTestId("assist-question").fill("equally");
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await page.getByTestId("assist-item-search").fill("Oat");
+        await page.getByRole("button", { name: "Oats", exact: true }).click();
+        await expect(
+          page.getByText("Split preview ready.", { exact: true }),
+        ).toBeVisible();
+        expect(setup.at(-1)).toBe(
+          "Sell 1 x " + item + " split evenly between Cash and Card",
+        );
+        await page.unroute(search);
         await page.unroute(endpoint);
         await page
           .getByRole("button", { name: "New chat", exact: true })

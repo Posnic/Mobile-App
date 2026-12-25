@@ -160,6 +160,18 @@ const picker = z
     tender: z
       .union([
         payment.strict(),
+        z
+          .object({
+            even: z.literal(true),
+            split: z
+              .array(
+                z
+                  .object({ method: z.string().regex(/^[\p{L}][\p{L} -]*$/u) })
+                  .strict(),
+              )
+              .min(2),
+          })
+          .strict(),
         z.object({ method: z.enum(["Card", "Upi"]) }).strict(),
         z.object({ creditCustomer: id }).strict(),
         z
@@ -203,10 +215,13 @@ export function saleSelection(p: SalePicker, selected: string) {
       ? " by " + t.method
       : "creditCustomer" in t
         ? " on credit to customer #" + t.creditCustomer
-        : "split" in t
-          ? " split " +
-            t.split.map((v) => money(v) + " " + v.method).join(" and ")
-          : " and receive " + money(t) + " cash";
+        : "even" in t
+          ? " split evenly between " +
+            t.split.map((v) => v.method).join(" and ")
+          : "split" in t
+            ? " split " +
+              t.split.map((v) => money(v) + " " + v.method).join(" and ")
+            : " and receive " + money(t) + " cash";
   return (
     "Sell " +
     lines.join("\n") +
