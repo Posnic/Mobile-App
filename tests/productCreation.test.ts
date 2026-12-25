@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { productPayload, emptyProduct } from "../src/domain/product";
+import { receiptHtml, receiptStatus } from "../src/services/receipt";
+import { receiptText } from "../src/services/receiptText";
 import { designedReceipt } from "../src/services/designedReceipt";
 import { trainingShop } from "../src/data/training";
 import contract from "../src/vendor/receiptContract";
@@ -80,6 +82,31 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
     tax: 0,
     payment: { method: "cash", received: 13000, change: 0 },
   };
+  const rejected: Sale = {
+    ...sale,
+    sync: "review",
+    receiptWording: {
+      locale: "en",
+      values: { review: "Manager check", receipt: "Receipt" },
+    },
+  };
+  const key = (k: string) => k;
+  assert.equal(
+    receiptStatus({ ...rejected, training: true }, key),
+    "trainingReceipt",
+  );
+  assert.equal(receiptStatus({ ...sale, sync: "synced" }, key), "receipt");
+  const outputs = [
+    receiptText(rejected, "Shop", "en", key),
+    receiptHtml(rejected, "Shop", key),
+    ...(["58", "80"] as const).map((width) =>
+      designedReceipt(rejected, shop, key, "en", width)!,
+    ),
+  ];
+  for (const output of outputs) {
+    assert.match(output, /Receipt · Manager check/);
+    assert.doesNotMatch(output, /offlineReceipt/);
+  }
   for (const format of ["58", "80"] as const) {
     const html = designedReceipt(sale, shop, (k) => k, "en", format)!;
     assert.match(html, /My supermarket/);

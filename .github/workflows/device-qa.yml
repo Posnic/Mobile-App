@@ -29,16 +29,16 @@ jobs:
           ditto "$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/PosnicPOS.app" Payload/PosnicPOS.app
           app=Payload/PosnicPOS.app
           test -s "$app/main.jsbundle"
-          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 104968
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 104969
           lipo "$app/PosnicPOS" -verify_arch arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
-          ditto -c -k --keepParent Payload Posnic-QA-104968.ipa
-          shasum -a 256 Posnic-QA-104968.ipa > SHA256SUMS
+          ditto -c -k --keepParent Payload Posnic-QA-104969.ipa
+          shasum -a 256 Posnic-QA-104969.ipa > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: ios-device-qa
           retention-days: 1
           path: |
-            Posnic-QA-104968.ipa
+            Posnic-QA-104969.ipa
             SHA256SUMS
