@@ -280,11 +280,39 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         await expect(page.getByText("₹4", { exact: true })).toBeVisible();
       };
       if (provider && shown) {
-        await page.route("https://rzp.io/**", (r) => r.abort());
+        let imageFails = !!unpaid;
+        const imageRequests: string[] = [];
+        await page.route("https://rzp.io/**", (route) => {
+          imageRequests.push(route.request().url());
+          if (imageFails) return route.abort();
+          // A local image fixture exercises download and decode without a payment.
+          return route.fulfill({
+            contentType: "image/svg+xml",
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="white"/><text x="5" y="60">QA image only</text></svg>',
+          });
+        });
         await page.getByText(/Automatic verification/).click();
         if (!unpaid) await revokeSplit();
         await page.getByTestId("split-cash").fill("1");
         await page.getByTestId("create-upi").click();
+        if (unpaid) {
+          await expect.poll(() => imageRequests.length).toBeGreaterThan(0);
+          const warning = page.getByText(/Could not load the QR code/);
+          try {
+            await expect(warning).toBeVisible();
+          } finally {
+            await page.screenshot({ path: "test-results/upi-image-error.png" });
+          }
+          await expect(
+            page.getByText("Waiting for payment confirmation"),
+          ).toHaveCount(0);
+          imageFails = false;
+          await page.getByRole("button", { name: "Check payment" }).click();
+          await expect(warning).toHaveCount(0);
+          expect(imageRequests.length).toBeGreaterThan(1);
+          expect(new Set(imageRequests).size).toBe(1);
+          expect(cancellations.every((cancel) => !cancel)).toBe(true);
+        }
         await expect(
           page.getByText("Waiting for payment confirmation"),
         ).toBeVisible();

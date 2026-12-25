@@ -521,6 +521,7 @@
   "qrOnline": "The receipt is issued after Razorpay confirms payment. Keep this phone online.",
   "upiCreate": "Create UPI QR",
   "providerVerified": "Verified by Razorpay",
+  "qrImageError": "Could not load the QR code. Tap Check payment to retry. Do not collect twice.",
   "qrUnknown": "Unable to confirm payment. Keep this sale open and check again. Do not collect twice.",
   "qrWaiting": "Waiting for payment confirmation",
   "qrChecking": "Checking payment with Razorpay…",

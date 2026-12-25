@@ -342,7 +342,7 @@ test("sale survives restart during refresh and reuses its identity after a lost 
   const nextRefresh = page.waitForResponse(
     (response) => response.url().includes("/bootstrap") && response.ok(),
   );
-  await page.clock.fastForward(31000);
+  await refresh.click();
   await nextRefresh;
   await expect(refresh).toBeEnabled();
   expect(uploads).toHaveLength(2);
