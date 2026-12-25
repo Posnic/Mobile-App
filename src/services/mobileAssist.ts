@@ -2109,6 +2109,7 @@ export class MobileAssist {
     model?: ModelChoice,
     check?: BasketCheck,
     movementItemId?: string,
+    checkoutDraft?: { branch_id: string; lines_text: string },
   ) {
     const reply = z.object({ data: z.preprocess(checkTurn, turn) }).parse(
       await this.request("/ask", {
@@ -2116,6 +2117,7 @@ export class MobileAssist {
         conversation_id: conversation,
         receipt_context: receiptContext,
         cart_review: check || movementItemId ? undefined : cartReview,
+        checkout_draft: check || movementItemId || cartReview ? undefined : checkoutDraft,
         movement_item_id: movementItemId,
         basket_selection: check,
         ...modelFields(model),

@@ -3190,6 +3190,14 @@ export function AssistChat({
             entry.model,
             entry.selection?.check,
             entry.selection?.movementItemId,
+            pending?.basket?.lines && branchId
+              ? {
+                  branch_id: branchId,
+                  lines_text: pending.basket.lines
+                    .map((line) => line.qty + " x " + line.item_id)
+                    .join("\n"),
+                }
+              : undefined,
           )
           .finally(async () => {
             await refreshOpenReports();
