@@ -1,3 +1,4 @@
+import { counterScope } from "../domain/counters";
 import type { Repository } from "../data/repository";
 import { ApiError, PosnicApi } from "./api";
 import { ShopConnection } from "./routes";
@@ -142,7 +143,15 @@ export class SyncWorker {
     for (const sale of updated.sales) {
       if (sale.tillPrint !== "pending" || sale.sync !== "synced") continue;
       try {
-        await new PosnicApi(state.shop.baseUrl!).printReceipt(sale.id);
+        if (
+          sale.receiptCounter &&
+          sale.receiptCounter.scope !== counterScope(state.shop)
+        )
+          throw Error("selectCounter");
+        await new PosnicApi(state.shop.baseUrl!).printReceipt(
+          sale.id,
+          sale.receiptCounter?.id,
+        );
         await this.repository.queueTillPrint(sale.id, true);
       } catch (error) {
         this.lastError =

@@ -424,7 +424,7 @@
     "productSavePending": "சேமிக்கவும் இன்னும் உறுதிப்படுத்தப்படவில்லை. நகலை உருவாக்காமல் முடிவைச் சரிபார்க்க அதே விவரங்களை மீண்டும் முயற்சிக்கவும்.",
     "productReview": "புதிய தயாரிப்பை மதிப்பாய்வு செய்யுங்கள்",
     "receiptDesignReady": "கடை ரசீது வடிவமைப்பு பதிவிறக்கப்பட்டது நேரடி அச்சிடுதல் அதை ஆஃப்லைனில் பயன்படுத்தலாம்.",
-    "receiptDesignMissing": "கடை ரசீது வடிவமைப்பு பதிவிறக்கப்படவில்லை. நேரடி அச்சிடுதல் நிலையான மொபைல் ரசீதைப் பயன்படுத்துகிறது.",
+    "receiptDesignMissing": "ரசீது வடிவம் இல்லை. கிளையின் வடிவத்தை கவுண்டரில் சேமித்து இந்தப் போனை ஒத்திசைக்கவும்.",
     "receiptDesignAssets": "கடை வடிவமைப்பு பதிவிறக்கம் செய்யப்பட்டுள்ளது, ஆனால் அதன் லோகோ ஆஃப்லைனில் கிடைக்காது. டெஸ்க்டாப் ரசீது அமைப்புகளில் லோகோவைப் புதுப்பித்து மீண்டும் ஒத்த",
     "none": "எதுவும் இல்லை",
     "suppliers": "சப்ளையர்கள்",
@@ -546,7 +546,11 @@
     "otherPayment": "வேறு கட்டண முறை",
     "multiple": "பிரித்துச் செலுத்து",
     "addPayment": "கட்டணத்தைச் சேர்",
-    "remaining": "மீதம்"
+    "remaining": "மீதம்",
+    "selectCounter": "கவுண்டரைத் தேர்ந்தெடுக்கவும்",
+    "counterUnavailable": "கவுண்டர் தயாராக இல்லை. அச்சுப்பொறியைச் சரிபார்த்து புதுப்பிக்கவும்.",
+    "checkCounter": "சரிபார்த்துச் சேமி",
+    "counterSearch": "கவுண்டர்களைத் தேடு"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -931,7 +935,7 @@
     "productSavePending": "सेव की अभी पुष्टि नहीं हुई है। डुप्लिकेट बनाए बिना परिणाम की जांच करने के लिए समान विवरण को फिर से आज़माएं।",
     "productReview": "नए उत्पाद की समीक्षा करें",
     "receiptDesignReady": "दुकान की रसीद का डिज़ाइन डाउनलोड किया गया। डायरेक्ट प्रिंटिंग इसे ऑफलाइन इस्तेमाल कर सकती है।",
-    "receiptDesignMissing": "कोई दुकान रसीद डिज़ाइन डाउनलोड नहीं किया गया। डायरेक्ट प्रिंटिंग मानक मोबाइल रसीद का उपयोग करती है।",
+    "receiptDesignMissing": "रसीद का डिज़ाइन नहीं मिला। काउंटर पर शाखा का डिज़ाइन सहेजें और फ़ोन सिंक करें।",
     "receiptDesignAssets": "दुकान का डिज़ाइन डाउनलोड किया गया है, लेकिन इसका लोगो ऑफ़लाइन उपलब्ध नहीं है। डेस्कटॉप रसीद सेटिंग में लोगो को अपडेट करें और फिर से सिंक करें।",
     "none": "कोई नहीं",
     "suppliers": "सप्लायर्स",
@@ -1093,7 +1097,11 @@
     "otherPayment": "अन्य भुगतान",
     "multiple": "विभाजित भुगतान",
     "addPayment": "भुगतान जोड़ें",
-    "remaining": "शेष"
+    "remaining": "शेष",
+    "selectCounter": "काउंटर चुनें",
+    "counterUnavailable": "काउंटर तैयार नहीं है। प्रिंटर जाँचें और रीफ़्रेश करें।",
+    "checkCounter": "जाँचें और सहेजें",
+    "counterSearch": "काउंटर खोजें"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1478,7 +1486,7 @@
     "productSavePending": "സംരക്ഷിക്കുക ഇതുവരെ സ്ഥിരീകരിച്ചിട്ടില്ല. ഒരു തനിപ്പകർപ്പ് സൃഷ്ടിക്കാതെ ഫലം പരിശോധിക്കാൻ അതേ വിശദാംശങ്ങൾ വീണ്ടും ശ്രമിക്കുക.",
     "productReview": "പുതിയ ഉൽപ്പന്നം അവലോകനം ചെയ്യുക",
     "receiptDesignReady": "ഷോപ്പ് രസീത് ഡിസൈൻ ഡൗൺലോഡ് ചെയ്തു. നേരിട്ടുള്ള പ്രിന്റിംഗിന് ഇത് ഓഫ്ലൈനിൽ ഉപയോഗിക്കാൻ കഴിയും.",
-    "receiptDesignMissing": "ഷോപ്പ് രസീത് ഡിസൈൻ ഡൗൺലോഡ് ചെയ്തിട്ടില്ല. നേരിട്ടുള്ള പ്രിന്റിംഗ് സ്റ്റാൻഡേർഡ് മൊബൈൽ രസീത് ഉപയോഗിക്കുന്നു.",
+    "receiptDesignMissing": "രസീത് രൂപകൽപ്പനയില്ല. കൗണ്ടറിൽ സേവ് ചെയ്ത് ഫോൺ സമന്വയിപ്പിക്കുക.",
     "receiptDesignAssets": "ഷോപ്പ് ഡിസൈന് ഡൗണ്ലോഡ് ചെയ്തെങ്കിലും അതിന്റെ ലോഗോ ഓഫ്ലൈനില് ലഭ്യമല്ല. ഡെസ്ക്ടോപ്പ് രസീത് ക്രമീകരണങ്ങളിൽ ലോഗോ അപ്ഡേറ്റ് ചെയ്ത് വീണ്ടും സമന്വയിപ്പിക്കുക.",
     "none": "ഒന്നുമില്ല",
     "suppliers": "വിതരണക്കാർ",
@@ -1640,7 +1648,11 @@
     "otherPayment": "മറ്റു പേയ്‌മെന്റ്",
     "multiple": "വിഭജിച്ച് അടയ്ക്കുക",
     "addPayment": "പേയ്മെന്റ് ചേർക്കുക",
-    "remaining": "ബാക്കി"
+    "remaining": "ബാക്കി",
+    "selectCounter": "കൗണ്ടർ തിരഞ്ഞെടുക്കുക",
+    "counterUnavailable": "കൗണ്ടർ തയ്യാറല്ല. പ്രിന്റർ പരിശോധിച്ച് പുതുക്കുക.",
+    "checkCounter": "പരിശോധിച്ച് സൂക്ഷിക്കുക",
+    "counterSearch": "കൗണ്ടർ തിരയുക"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2025,7 +2037,7 @@
     "productSavePending": "ಉಳಿಸಿ ಇನ್ನೂ ದೃಢೀಕರಿಸಿಲ್ಲ. ನಕಲಿ ರಚಿಸದೆ ಫಲಿತಾಂಶವನ್ನು ಪರೀಕ್ಷಿಸಲು ಅದೇ ವಿವರಗಳನ್ನು ಮರುಪ್ರಯತ್ನಿಸಿ.",
     "productReview": "ಹೊಸ ಉತ್ಪನ್ನವನ್ನು ಪರಿಶೀಲಿಸಿ",
     "receiptDesignReady": "ಅಂಗಡಿ ರಸೀದಿ ವಿನ್ಯಾಸ ಡೌನ್ಲೋಡ್ ಮಾಡಲಾಗಿದೆ. ನೇರ ಮುದ್ರಣವು ಇದನ್ನು ಆಫ್ಲೈನ್ನಲ್ಲಿ ಬಳಸಬಹುದು.",
-    "receiptDesignMissing": "ಅಂಗಡಿ ರಸೀದಿ ವಿನ್ಯಾಸವನ್ನು ಡೌನ್ಲೋಡ್ ಮಾಡಿಲ್ಲ. ನೇರ ಮುದ್ರಣ ಪ್ರಮಾಣಿತ ಮೊಬೈಲ್ ರಸೀದಿಯನ್ನು ಬಳಸುತ್ತದೆ.",
+    "receiptDesignMissing": "ರಸೀದಿ ವಿನ್ಯಾಸ ಇಲ್ಲ. ಕೌಂಟರ್‌ನಲ್ಲಿ ಉಳಿಸಿ ಫೋನ್ ಸಿಂಕ್ ಮಾಡಿ.",
     "receiptDesignAssets": "ಅಂಗಡಿ ವಿನ್ಯಾಸವನ್ನು ಡೌನ್ಲೋಡ್ ಮಾಡಲಾಗಿದೆ, ಆದರೆ ಅದರ ಲೋಗೋ ಆಫ್ಲೈನ್ನಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ. ಡೆಸ್ಕ್ಟಾಪ್ ರಸೀದಿ ಸೆಟ್ಟಿಂಗ್ಗಳಲ್ಲಿ ಲೋಗೋವನ್ನು ನವೀಕರಿಸಿ ಮತ್ತು ಮತ್ತೆ ಸಿಂಕ್ ಮಾಡಿ.",
     "none": "ಯಾವುದೂ ಇಲ್ಲ",
     "suppliers": "ಪೂರೈಕೆದಾರರು",
@@ -2187,7 +2199,11 @@
     "otherPayment": "ಇತರ ಪಾವತಿ",
     "multiple": "ವಿಭಜಿತ ಪಾವತಿ",
     "addPayment": "ಪಾವತಿ ಸೇರಿಸಿ",
-    "remaining": "ಬಾಕಿ"
+    "remaining": "ಬಾಕಿ",
+    "selectCounter": "ಕೌಂಟರ್ ಆಯ್ಕೆ ಮಾಡಿ",
+    "counterUnavailable": "ಕೌಂಟರ್ ಸಿದ್ಧವಿಲ್ಲ. ಪ್ರಿಂಟರ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ರಿಫ್ರೆಶ್ ಮಾಡಿ.",
+    "checkCounter": "ಪರಿಶೀಲಿಸಿ ಉಳಿಸಿ",
+    "counterSearch": "ಕೌಂಟರ್ ಹುಡುಕಿ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2572,7 +2588,7 @@
     "productSavePending": "సేవ్ ఇంకా ధృవీకరించబడలేదు. నకిలీని సృష్టించకుండా ఫలితాన్ని తనిఖీ చేయడానికి అదే వివరాలను తిరిగి ప్రయత్నించండి.",
     "productReview": "క్రొత్త ఉత్పత్తిని సమీక్షించండి",
     "receiptDesignReady": "షాప్ రసీదు రూపకల్పన డౌన్లోడ్ చేయబడింది. డైరెక్ట్ ప్రింటింగ్ దీన్ని ఆఫ్లైన్లో ఉపయోగించవచ్చు.",
-    "receiptDesignMissing": "షాప్ రసీదు రూపకల్పన డౌన్లోడ్ చేయబడలేదు. ప్రత్యక్ష ప్రింటింగ్ ప్రామాణిక మొబైల్ రసీదును ఉపయోగిస్తుంది.",
+    "receiptDesignMissing": "రసీదు డిజైన్ లేదు. కౌంటర్‌లో సేవ్ చేసి ఫోన్‌ను సింక్ చేయండి.",
     "receiptDesignAssets": "షాప్ డిజైన్ డౌన్లోడ్ చేయబడింది, కానీ దాని లోగో ఆఫ్లైన్లో అందుబాటులో లేదు. డెస్క్టాప్ రసీదు సెట్టింగులలో లోగోను నవీకరించండి మరియు మళ్లీ సమకాలీకరించండి.",
     "none": "ఏదీ లేదు",
     "suppliers": "సరఫరాదారులు",
@@ -2734,7 +2750,11 @@
     "otherPayment": "ఇతర చెల్లింపు",
     "multiple": "విడతల చెల్లింపు",
     "addPayment": "చెల్లింపు జోడించండి",
-    "remaining": "మిగిలినది"
+    "remaining": "మిగిలినది",
+    "selectCounter": "కౌంటర్ ఎంచుకోండి",
+    "counterUnavailable": "కౌంటర్ సిద్ధంగా లేదు. ప్రింటర్ తనిఖీ చేసి రిఫ్రెష్ చేయండి.",
+    "checkCounter": "తనిఖీ చేసి సేవ్ చేయండి",
+    "counterSearch": "కౌంటర్ శోధించండి"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3119,7 +3139,7 @@
     "productSavePending": "ඉතිරි කිරීම තවමත් තහවුරු කර නැත. අනුපිටපතක් නිර්මාණය නොකර ප්රතිඵලය පරීක්ෂා කිරීම සඳහා එම විස්තර නැවත උත්සාහ කරන්න.",
     "productReview": "නව නිෂ්පාදනය සමාලෝචනය කරන්න",
     "receiptDesignReady": "සාප්පු රිසිට් නිර්මාණය බාගත කර ඇත. සෘජු මුද්රණයට එය නොබැඳි ලෙස භාවිතා කළ හැකිය.",
-    "receiptDesignMissing": "සාප්පු රිසිට් නිර්මාණයක් බාගත කර නොමැත. සෘජු මුද්රණය සම්මත ජංගම රිසිට්පත භාවිතා කරයි.",
+    "receiptDesignMissing": "රිසිට්පත් සැලසුම නැත. කවුන්ටරයේ සුරකින්න. දුරකථනය සමමුහුර්ත කරන්න.",
     "receiptDesignAssets": "සාප්පු නිර්මාණය බාගත කර ඇති නමුත් එහි ලාංඡනය නොබැඳි ලෙස ලබා ගත නොහැක. ඩෙස්ක්ටොප් රිසිට්පත් සැකසුම් තුළ ලාංඡනය යාවත්කාලීන කර නැවත සමමුහු",
     "none": "කිසිවක් නැත",
     "suppliers": "සැපයුම්කරුවන්",
@@ -3281,7 +3301,11 @@
     "otherPayment": "වෙනත් ගෙවීමක්",
     "multiple": "ගෙවීම බෙදන්න",
     "addPayment": "ගෙවීම එක් කරන්න",
-    "remaining": "ඉතිරිය"
+    "remaining": "ඉතිරිය",
+    "selectCounter": "කවුන්ටරය තෝරන්න",
+    "counterUnavailable": "කවුන්ටරය සූදානම් නැත. මුද්‍රණ යන්ත්‍රය පරීක්ෂා කර නැවුම් කරන්න.",
+    "checkCounter": "පරීක්ෂා කර සුරකින්න",
+    "counterSearch": "කවුන්ටර සොයන්න"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3666,7 +3690,7 @@
     "productSavePending": "सुरक्षित भएको पुष्टि भएको छैन। दोहोरो उत्पादन नबनाई नतिजा जाँच्न उही विवरण फेरि पठाउनुहोस्।",
     "productReview": "नयाँ उत्पादन समीक्षा गर्नुहोस्",
     "receiptDesignReady": "पसलको रसिद डिजाइन डाउनलोड भएको छ। प्रत्यक्ष प्रिन्ट गर्दा अफलाइन पनि प्रयोग हुन्छ।",
-    "receiptDesignMissing": "पसलको रसिद डिजाइन डाउनलोड भएको छैन। प्रत्यक्ष प्रिन्टमा मोबाइलको सामान्य रसिद प्रयोग हुन्छ।",
+    "receiptDesignMissing": "रसिदको डिजाइन छैन। काउन्टरमा बचत गरेर फोन सिंक गर्नुहोस्।",
     "receiptDesignAssets": "पसलको डिजाइन डाउनलोड भएको छ तर लोगो अफलाइन उपलब्ध छैन। डेस्कटपको रसिद सेटिङमा लोगो अद्यावधिक गरी फेरि सिंक गर्नुहोस्।",
     "none": "कुनै पनि छैन",
     "suppliers": "आपूर्तिकर्ताहरू",
@@ -3828,7 +3852,11 @@
     "otherPayment": "अन्य भुक्तानी",
     "multiple": "भुक्तानी विभाजन",
     "addPayment": "भुक्तानी थप्नुहोस्",
-    "remaining": "बाँकी"
+    "remaining": "बाँकी",
+    "selectCounter": "काउन्टर छान्नुहोस्",
+    "counterUnavailable": "काउन्टर तयार छैन। प्रिन्टर जाँचेर रिफ्रेस गर्नुहोस्।",
+    "checkCounter": "जाँचेर बचत गर्नुहोस्",
+    "counterSearch": "काउन्टर खोज्नुहोस्"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4214,7 +4242,7 @@
     "productSavePending": "لم يتم تأكيد الحفظ بعد. أعد محاولة نفس التفاصيل للتحقق من النتيجة دون إنشاء نسخة مكررة.",
     "productReview": "مراجعة المنتج الجديد",
     "receiptDesignReady": "تم تنزيل تصميم إيصال المتجر. يمكن للطباعة المباشرة استخدامها دون اتصال بالإنترنت.",
-    "receiptDesignMissing": "لم يتم تنزيل تصميم إيصال المتجر. تستخدم الطباعة المباشرة الإيصال المحمول القياسي.",
+    "receiptDesignMissing": "تصميم الإيصال مفقود. احفظ تصميم الفرع في نقطة البيع ثم زامن الهاتف.",
     "receiptDesignAssets": "تم تنزيل تصميم المتجر، ولكن شعاره غير متاح في وضع عدم الاتصال. قم بتحديث الشعار في إعدادات إيصال سطح المكتب وقم بالمزامنة مرة أخرى.",
     "none": "لا شيء",
     "suppliers": "المورّدون",
@@ -4376,7 +4404,11 @@
     "otherPayment": "طريقة دفع أخرى",
     "multiple": "تقسيم الدفع",
     "addPayment": "إضافة دفعة",
-    "remaining": "المتبقي"
+    "remaining": "المتبقي",
+    "selectCounter": "اختر نقطة البيع",
+    "counterUnavailable": "لم تؤكد نقطة البيع الجاهزية. افحص الطابعة وحدّث القائمة.",
+    "checkCounter": "تحقق واحفظ",
+    "counterSearch": "ابحث عن نقطة بيع"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4761,7 +4793,7 @@
     "productSavePending": "La sauvegarde n'est pas encore confirmée. Réessayez avec les mêmes informations pour vérifier le résultat sans créer de doublon.",
     "productReview": "Donnez votre avis sur un nouveau produit",
     "receiptDesignReady": "Modèle de reçu de boutique téléchargé. L'impression directe peut l'utiliser hors ligne.",
-    "receiptDesignMissing": "Aucun modèle de reçu de boutique n'a été téléchargé. L'impression directe utilise le reçu mobile standard.",
+    "receiptDesignMissing": "Modèle de reçu absent. Enregistrez-le sur la caisse puis synchronisez le téléphone.",
     "receiptDesignAssets": "Le design de la boutique est téléchargé, mais son logo n'est pas disponible hors ligne. Mettez à jour le logo dans les paramètres des reçus de bureau et synchronisez-le à nouveau.",
     "none": "Aucune",
     "suppliers": "Fournisseurs",
@@ -4923,7 +4955,11 @@
     "otherPayment": "Autre paiement",
     "multiple": "Paiement fractionné",
     "addPayment": "Ajouter un paiement",
-    "remaining": "Reste à payer"
+    "remaining": "Reste à payer",
+    "selectCounter": "Choisir une caisse",
+    "counterUnavailable": "Caisse non confirmée. Vérifiez l’imprimante et actualisez.",
+    "checkCounter": "Vérifier et enregistrer",
+    "counterSearch": "Rechercher une caisse"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5308,7 +5344,7 @@
     "productSavePending": "Guardar aún no se ha confirmado. Vuelva a intentar utilizar los mismos datos para comprobar el resultado sin crear un duplicado.",
     "productReview": "Opina sobre el nuevo producto",
     "receiptDesignReady": "Diseño de recibo de tienda descargado. La impresión directa puede usarse sin conexión.",
-    "receiptDesignMissing": "No se descargó ningún diseño de recibo de tienda. La impresión directa utiliza el recibo móvil estándar.",
+    "receiptDesignMissing": "Falta el diseño del recibo. Guárdelo en la caja y sincronice el teléfono.",
     "receiptDesignAssets": "El diseño de la tienda está descargado, pero su logotipo no está disponible sin conexión a Internet. Actualiza el logotipo en la configuración de recibos del escritorio y vuelve a sincronizarlo.",
     "none": "Ninguna",
     "suppliers": "Proveedores",
@@ -5470,7 +5506,11 @@
     "otherPayment": "Otro pago",
     "multiple": "Dividir pago",
     "addPayment": "Añadir pago",
-    "remaining": "Pendiente"
+    "remaining": "Pendiente",
+    "selectCounter": "Elegir caja",
+    "counterUnavailable": "La caja no ha confirmado que esté lista. Revise la impresora y actualice.",
+    "checkCounter": "Verificar y guardar",
+    "counterSearch": "Buscar cajas"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5855,7 +5895,7 @@
     "productSavePending": "Salvar ainda não confirmado. Tente novamente os mesmos detalhes para verificar o resultado sem criar uma duplicata.",
     "productReview": "Avalie o novo produto",
     "receiptDesignReady": "Design de recibo de loja baixado. A impressão direta pode usá-la off-line.",
-    "receiptDesignMissing": "Nenhum design de recibo de loja foi baixado. A impressão direta usa o recibo móvel padrão.",
+    "receiptDesignMissing": "Falta o modelo de recibo. Guarde-o na caixa e sincronize o telefone.",
     "receiptDesignAssets": "O design da loja foi baixado, mas seu logotipo não está disponível offline. Atualize o logotipo nas configurações de recibo do desktop e sincronize novamente.",
     "none": "Nenhum",
     "suppliers": "Fornecedores",
@@ -6017,7 +6057,11 @@
     "otherPayment": "Outro pagamento",
     "multiple": "Dividir pagamento",
     "addPayment": "Adicionar pagamento",
-    "remaining": "Restante"
+    "remaining": "Restante",
+    "selectCounter": "Escolher caixa",
+    "counterUnavailable": "Caixa sem confirmação. Verifique a impressora e atualize.",
+    "checkCounter": "Verificar e guardar",
+    "counterSearch": "Pesquisar caixas"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6402,7 +6446,7 @@
     "productSavePending": "Simpan belum dikonfirmasi. Coba lagi detail yang sama untuk memeriksa hasilnya tanpa membuat duplikat.",
     "productReview": "Tinjau produk baru",
     "receiptDesignReady": "Desain tanda terima toko diunduh. Pencetakan langsung dapat menggunakannya secara offline.",
-    "receiptDesignMissing": "Tidak ada desain tanda terima toko yang diunduh. Pencetakan langsung menggunakan tanda terima ponsel standar.",
+    "receiptDesignMissing": "Desain struk tidak ada. Simpan di kasir lalu sinkronkan ponsel.",
     "receiptDesignAssets": "Desain toko diunduh, tetapi logonya tidak tersedia secara offline. Perbarui logo di pengaturan tanda terima desktop dan sinkronkan lagi.",
     "none": "Tidak ada",
     "suppliers": "Pemasok",
@@ -6564,7 +6608,11 @@
     "otherPayment": "Pembayaran lain",
     "multiple": "Bagi pembayaran",
     "addPayment": "Tambah pembayaran",
-    "remaining": "Sisa"
+    "remaining": "Sisa",
+    "selectCounter": "Pilih kasir",
+    "counterUnavailable": "Kasir belum siap. Periksa printer dan muat ulang.",
+    "checkCounter": "Periksa dan simpan",
+    "counterSearch": "Cari kasir"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6949,7 +6997,7 @@
     "productSavePending": "บันทึกยังไม่ได้รับการยืนยันลองใช้รายละเอียดเดียวกันอีกครั้งเพื่อตรวจสอบผลลัพธ์โดยไม่ต้องสร้างรายการที่ซ้ำกัน",
     "productReview": "รีวิวผลิตภัณฑ์ใหม่",
     "receiptDesignReady": "ดาวน์โหลดการออกแบบใบเสร็จรับเงินของร้านค้าการพิมพ์โดยตรงสามารถใช้แบบออฟไลน์ได้",
-    "receiptDesignMissing": "ไม่มีการดาวน์โหลดแบบใบเสร็จรับเงินของร้านค้าการพิมพ์โดยตรงใช้ใบเสร็จรับเงินมือถือมาตรฐาน",
+    "receiptDesignMissing": "ไม่มีรูปแบบใบเสร็จ บันทึกที่เครื่องขายแล้วซิงค์โทรศัพท์",
     "receiptDesignAssets": "การออกแบบร้านค้าถูกดาวน์โหลดแล้ว แต่โลโก้ไม่สามารถใช้งานได้แบบออฟไลน์อัปเดตโลโก้ในการตั้งค่าใบเสร็จรับเงินเดสก์ท็อปและซิงค์อีกครั้ง",
     "none": "ไม่มี",
     "suppliers": "ผู้จัดจำหน่าย",
@@ -7111,7 +7159,11 @@
     "otherPayment": "วิธีชำระอื่น",
     "multiple": "แบ่งชำระ",
     "addPayment": "เพิ่มการชำระเงิน",
-    "remaining": "คงเหลือ"
+    "remaining": "คงเหลือ",
+    "selectCounter": "เลือกเคาน์เตอร์",
+    "counterUnavailable": "เคาน์เตอร์ยังไม่ยืนยัน ตรวจสอบเครื่องพิมพ์แล้วรีเฟรช",
+    "checkCounter": "ตรวจสอบและบันทึก",
+    "counterSearch": "ค้นหาเคาน์เตอร์"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7496,7 +7548,7 @@
     "productSavePending": "Speichern noch nicht bestätigt. Versuchen Sie es erneut mit den gleichen Angaben, um das Ergebnis zu überprüfen, ohne ein Duplikat zu erstellen.",
     "productReview": "Neues Produkt bewerten",
     "receiptDesignReady": "Das Design des Kaufbelegs wurde heruntergeladen. Beim Direktdruck kann es offline verwendet werden.",
-    "receiptDesignMissing": "Es wurde kein Ladenquittungsdesign heruntergeladen. Beim Direktdruck wird der mobile Standardbeleg verwendet.",
+    "receiptDesignMissing": "Bonvorlage fehlt. An der Kasse speichern und das Telefon synchronisieren.",
     "receiptDesignAssets": "Das Shop-Design wurde heruntergeladen, aber das Logo ist offline nicht verfügbar. Aktualisiere das Logo in den Einstellungen für Desktop-Quittungen und synchronisiere es erneut.",
     "none": "Keine",
     "suppliers": "Lieferanten",
@@ -7658,7 +7710,11 @@
     "otherPayment": "Andere Zahlungsart",
     "multiple": "Zahlung aufteilen",
     "addPayment": "Zahlung hinzufügen",
-    "remaining": "Restbetrag"
+    "remaining": "Restbetrag",
+    "selectCounter": "Kasse auswählen",
+    "counterUnavailable": "Keine Bestätigung. Drucker prüfen und aktualisieren.",
+    "checkCounter": "Prüfen und speichern",
+    "counterSearch": "Kassen suchen"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -8043,7 +8099,7 @@
     "productSavePending": "Hifadhi bado haijathibitishwa. Jaribu tena maelezo sawa ili kuangalia matokeo bila kuunda nakala.",
     "productReview": "Tathmini bidhaa mpya",
     "receiptDesignReady": "Muundo wa risiti ya duka ilipakuliwa. Uchapishaji wa moja kwa moja unaweza kuitumia mtandao.",
-    "receiptDesignMissing": "Hakuna muundo wa risiti ya duka uliopakuliwa. Uchapishaji wa moja kwa moja hutumia risiti ya kawaida ya simu.",
+    "receiptDesignMissing": "Muundo wa risiti haupo. Hifadhi kwenye kaunta kisha ulandanishe simu.",
     "receiptDesignAssets": "Ubunifu wa duka umepakuliwa, lakini nembo yake haipatikani nje ya mtandao. Sasisha nembo katika mipangilio ya risiti ya desktop na usawazishe tena.",
     "none": "Hakuna",
     "suppliers": "Wauzaji",
@@ -8205,7 +8261,11 @@
     "otherPayment": "Malipo mengine",
     "multiple": "Gawanya malipo",
     "addPayment": "Ongeza malipo",
-    "remaining": "Salio"
+    "remaining": "Salio",
+    "selectCounter": "Chagua kaunta",
+    "counterUnavailable": "Kaunta haijathibitisha. Angalia kichapishi na uonyeshe upya.",
+    "checkCounter": "Kagua na uhifadhi",
+    "counterSearch": "Tafuta kaunta"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8590,7 +8650,7 @@
     "productSavePending": "Opslaan nog niet bevestigd. Probeer dezelfde gegevens opnieuw om het resultaat te controleren zonder een duplicaat te maken.",
     "productReview": "Nieuw product beoordelen",
     "receiptDesignReady": "Ontwerp van winkelbonnen gedownload. Direct printen kan offline worden gebruikt.",
-    "receiptDesignMissing": "Geen ontwerp voor winkelbonnen gedownload. Direct printen maakt gebruik van de standaard mobiele bon.",
+    "receiptDesignMissing": "Bonontwerp ontbreekt. Sla het op bij de kassa en synchroniseer de telefoon.",
     "receiptDesignAssets": "Het winkelontwerp is gedownload, maar het logo is offline niet beschikbaar. Update het logo in de instellingen voor de ontvangstbevestiging op het bureaublad en synchroniseer opnieuw.",
     "none": "Geen",
     "suppliers": "Leveranciers",
@@ -8752,7 +8812,11 @@
     "otherPayment": "Andere betaalwijze",
     "multiple": "Betaling splitsen",
     "addPayment": "Betaling toevoegen",
-    "remaining": "Resterend"
+    "remaining": "Resterend",
+    "selectCounter": "Kassa kiezen",
+    "counterUnavailable": "Geen bevestiging. Controleer de printer en vernieuw.",
+    "checkCounter": "Controleren en opslaan",
+    "counterSearch": "Kassa zoeken"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9137,7 +9201,7 @@
     "productSavePending": "Salva non ancora confermato. Riprova con gli stessi dettagli per verificare il risultato senza creare un duplicato.",
     "productReview": "Recensisci un nuovo prodotto",
     "receiptDesignReady": "Scaricato il design della ricevuta del negozio. La stampa diretta può essere utilizzata offline.",
-    "receiptDesignMissing": "Nessun modello di ricevuta del negozio scaricato. La stampa diretta utilizza la ricevuta mobile standard.",
+    "receiptDesignMissing": "Modello ricevuta mancante. Salvalo sulla cassa e sincronizza il telefono.",
     "receiptDesignAssets": "Il design del negozio viene scaricato, ma il logo non è disponibile offline. Aggiorna il logo nelle impostazioni delle ricevute sul desktop e sincronizza nuovamente.",
     "none": "Nessuna",
     "suppliers": "Fornitori",
@@ -9299,6 +9363,10 @@
     "otherPayment": "Altro pagamento",
     "multiple": "Dividi pagamento",
     "addPayment": "Aggiungi pagamento",
-    "remaining": "Residuo"
+    "remaining": "Residuo",
+    "selectCounter": "Scegli cassa",
+    "counterUnavailable": "Conferma non ricevuta. Controlla la stampante e aggiorna.",
+    "checkCounter": "Verifica e salva",
+    "counterSearch": "Cerca casse"
   }
 }

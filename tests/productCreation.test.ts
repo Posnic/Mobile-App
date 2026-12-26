@@ -82,6 +82,28 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
     tax: 0,
     payment: { method: "cash", received: 13000, change: 0 },
   };
+  assert.throws(
+    () =>
+      designedReceipt(
+        sale,
+        { ...shop, mode: "live", receiptProfile: undefined },
+        (k) => k,
+      ),
+    /receiptDesignMissing/,
+  );
+  assert.throws(
+    () =>
+      designedReceipt(
+        sale,
+        {
+          ...shop,
+          mode: "live",
+          receiptProfile: { ...shop.receiptProfile, assetsComplete: false },
+        },
+        (k) => k,
+      ),
+    /receiptDesignAssets/,
+  );
   const zoned = {
     ...sale,
     timeZone: "Asia/Kolkata",

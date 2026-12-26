@@ -53,7 +53,11 @@ export function designedReceipt(
   locale = "en",
   requested?: "58" | "80",
 ): string | null {
-  if (!shop.receiptProfile) return null;
+  if (!shop.receiptProfile) {
+    if (shop.mode === "training" && sale.training) return null;
+    throw Error("receiptDesignMissing");
+  }
+  if (!shop.receiptProfile.assetsComplete) throw Error("receiptDesignAssets");
   if (sale.receiptWording) {
     const original = t,
       saved = sale.receiptWording;

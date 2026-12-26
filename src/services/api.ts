@@ -1,3 +1,4 @@
+import { printPath } from "../domain/counters";
 import { responseReason } from "./connectionFailure";
 import type { CatalogueInput } from "../data/storage";
 import { z } from "zod";
@@ -176,6 +177,7 @@ export class PosnicApi {
       receiptWording: _words,
       timeZone: _zone,
       tillPrint: _print,
+      receiptCounter: _counter,
       ...payload
     } = sale;
     const result = z
@@ -212,6 +214,7 @@ export class PosnicApi {
   async upload(sale: Sale) {
     const {
       tillPrint: _print,
+      receiptCounter: _counter,
       cloudReceivedAt: _cloud,
       receiptWording: _wording,
       timeZone: _zone,
@@ -550,9 +553,61 @@ export class PosnicApi {
       throw new ApiError("invalidServer", 409);
     return result;
   }
-  async printReceipt(saleId: string) {
+  async receiptCounters(branchId: string) {
+    const result = z
+      .object({
+        branchId: z.literal(branchId),
+        counters: z.array(
+          z.object({
+            id: z.string().regex(/^[0-9a-f]{64}$/),
+            name: z.string().min(1).max(80),
+          }),
+        ),
+      })
+      .parse(
+        await this.request(
+          "/mobile/v1/receipt-counters",
+          undefined,
+          await credentials.get(this.base),
+        ),
+      );
+    return [...new Map(result.counters.map((c) => [c.id, c])).values()];
+  }
+  async checkCounter(counter: string, active: () => boolean) {
+    const token = await credentials.get(this.base);
+    const { id } = z
+      .object({ id: z.string().uuid() })
+      .parse(
+        await this.request(
+          "/mobile/v1/receipt-counters/check",
+          { counter },
+          token,
+        ),
+      );
+    for (let n = 0; n < 45 && active(); n++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (!active()) return false;
+      const { state } = z
+        .object({ state: z.enum(["waiting", "ready", "failed", "expired"]) })
+        .parse(
+          await this.request(
+            "/mobile/v1/receipt-counters/" +
+              encodeURIComponent(counter) +
+              "/" +
+              id,
+            undefined,
+            token,
+          ),
+        );
+      if (state === "ready") return active();
+      if (state !== "waiting") break;
+    }
+    if (!active()) return false;
+    throw Error("counterUnavailable");
+  }
+  async printReceipt(saleId: string, counter?: string) {
     return this.request(
-      "/mobile/v1/print-jobs",
+      printPath(counter),
       { id: "receipt:" + saleId, saleId, document: "receipt" },
       await credentials.get(this.base),
     );
@@ -731,6 +786,7 @@ export const bootstrap = z.object({
       tillProof: z.boolean().optional(),
       devicePairing: z.boolean(),
       tillPrint: z.boolean(),
+      receiptCounters: z.boolean().optional(),
       printStatus: z.boolean().default(false),
       cloudDelivery: z.boolean().default(false),
       terminal: z.boolean(),

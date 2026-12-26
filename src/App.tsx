@@ -1,3 +1,7 @@
+import { localPhotoReading, readLocalPhoto } from "./platform/photoRecognition";
+import { itemLabel } from "./platform/itemLabel";
+import { Choice as CounterChoice } from "./components/QuickStock";
+import { counterScope, selectedCounter } from "./domain/counters";
 import { tenderBalance } from "./domain/tenders";
 import { receiptTime } from "./domain/receiptTime";
 import { itemBarcodeTypes } from "./domain/scanning";
@@ -377,6 +381,54 @@ function Till() {
     amount: string;
   } | null>(null);
   const shop = state?.shop;
+  const [labelMenu, setLabelMenu] = useState(false);
+  const [labelText, setLabelText] = useState<string[] | null>(null);
+  const labelTicket = useRef(0);
+  useEffect(() => {
+    setLabelMenu(false);
+    setLabelText(null);
+    return () => {
+      labelTicket.current++;
+    };
+  }, [screen, shop?.baseUrl, shop?.id, shop?.staffId, shop?.branchId, locked]);
+  function chooseLabel(source: "camera" | "gallery") {
+    if (!shop?.permissions.sell || !localPhotoReading) return;
+    const id = ++labelTicket.current;
+    void run(async () => {
+      const image = await itemLabel(source, t);
+      if (!image || id !== labelTicket.current) return;
+      const results = await readLocalPhoto(image).catch(() => {
+        throw Error("photoInvalid");
+      });
+      if (id !== labelTicket.current) return;
+      setLabelText(
+        [
+          ...new Set(
+            results
+              .flatMap((s) => s.split(/\r?\n/))
+              .map((s) => s.trim())
+              .filter((s) => s.length > 0 && s.length <= 128),
+          ),
+        ].slice(0, 30),
+      );
+    });
+  }
+  const [counterOptions, setCounterOptions] = useState<
+    { id: string; name: string }[] | null
+  >(null);
+  const [counterId, setCounterId] = useState("");
+  const [checkingCounter, setCheckingCounter] = useState(false);
+  const counterRun = useRef(0);
+  useEffect(() => {
+    counterRun.current++;
+    setCounterOptions(null);
+    setCounterId("");
+    setCheckingCounter(false);
+    return () => {
+      counterRun.current++;
+    };
+  }, [screen, shop?.baseUrl, shop?.id, shop?.staffId, shop?.branchId, locked]);
+
   // Only pending entries are retried. A rejected receipt stays on this device
   // for review even after a later sync successfully reconnects.
   const reviewCount =
@@ -1565,18 +1617,40 @@ function Till() {
     setQuery("");
     setAmount("");
     setNote("");
+    if (
+      state.settings.autoPrint &&
+      state.settings.printer === "till" &&
+      !sale.tillPrint &&
+      !sale.training &&
+      shop.permissions.receiptPrint
+    )
+      setNotice("selectCounter");
     if (state.settings.autoPrint && state.settings.printer === "system") {
       try {
         await printSale(sale, shop, state.settings, t);
-      } catch {
-        setNotice("printUnknown");
+      } catch (error) {
+        setNotice(
+          error instanceof Error &&
+            ["receiptDesignMissing", "receiptDesignAssets"].includes(
+              error.message,
+            )
+            ? error.message
+            : "printUnknown",
+        );
       }
     }
     if (state.settings.autoPrint && state.settings.printer === "bluetooth") {
       try {
         await printDirect(repo, sale, shop.name, state.settings.locale, t);
-      } catch {
-        setNotice("printUnknown");
+      } catch (error) {
+        setNotice(
+          error instanceof Error &&
+            ["receiptDesignMissing", "receiptDesignAssets"].includes(
+              error.message,
+            )
+            ? error.message
+            : "printUnknown",
+        );
       } finally {
         setDirectJobs(await repo.directPrintJobs());
       }
@@ -1757,13 +1831,20 @@ function Till() {
       accessibilityLabel={label}
       accessibilityHint={detail}
       onPress={() => go(target)}
-      style={styles.menu}
+      style={screen === "more" ? styles.groupRow : styles.menu}
     >
-      <View style={styles.menuIcon}>{icon(glyph)}</View>
+      {screen === "more" ? (
+        icon(glyph, 19)
+      ) : (
+        <View style={styles.menuIcon}>{icon(glyph)}</View>
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.body}>{label}</Text>
-        {detail && <Text style={styles.small}>{detail}</Text>}
+        {detail && target !== "held" && (
+          <Text style={styles.small}>{detail}</Text>
+        )}
       </View>
+      {target === "held" && <Text style={styles.menuTitle}>{detail}</Text>}
       {icon("chevron-right", 17)}
     </Pressable>
   );
@@ -2964,50 +3045,99 @@ function Till() {
                     }}
                   />
                   {!!query && iconButton("x", t("clear"), () => setQuery(""))}
-                  {!catalogueSearchActive && shop.permissions.quickSale && (
-                    <View style={{ maxWidth: "46%" }}>
-                      {button(
-                        t("customAmount"),
-                        () => startAmount(true),
-                        false,
-                        false,
-                        "custom-amount",
-                      )}
-                    </View>
-                  )}
+                  {!catalogueSearchActive &&
+                    (localPhotoReading ? (
+                      iconButton("plus", t("add"), () => {
+                        setLabelMenu(!labelMenu);
+                        setLabelText(null);
+                      })
+                    ) : shop.permissions.quickSale ? (
+                      <View style={{ maxWidth: "46%" }}>
+                        {button(
+                          t("customAmount"),
+                          () => startAmount(true),
+                          false,
+                          false,
+                          "custom-amount",
+                        )}
+                      </View>
+                    ) : null)}
                 </View>
+                {!catalogueSearchActive && localPhotoReading && labelMenu && (
+                  <View style={styles.message}>
+                    {!labelText ? (
+                      <>
+                        {shop.permissions.quickSale &&
+                          button(
+                            t("customAmount"),
+                            () => startAmount(true),
+                            false,
+                            false,
+                            "custom-amount",
+                          )}
+                        {heading(t("productPhoto"))}
+                        {button(t("photoTake"), () => chooseLabel("camera"))}
+                        {button(t("photoGallery"), () =>
+                          chooseLabel("gallery"),
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {help(
+                          t(labelText.length ? "photoChooseHelp" : "noMatch"),
+                        )}
+                        {labelText.map((line) => (
+                          <View key={line}>
+                            {button(line, () => {
+                              setFavouritesOnly(false);
+                              setCategory("");
+                              setBrowseAll(true);
+                              setItemPage(0);
+                              setQuery(line);
+                              setLabelText(null);
+                              setLabelMenu(false);
+                            })}
+                          </View>
+                        ))}
+                      </>
+                    )}
+                    {button(t("cancel"), () => {
+                      labelTicket.current++;
+                      setLabelMenu(false);
+                      setLabelText(null);
+                    })}
+                  </View>
+                )}
                 {!catalogueSearchActive && (
                   <View style={styles.searchRow}>
                     <View style={{ flex: 1 }}>
                       {button(t("scan"), () => go("scanner"), true)}
                     </View>
-                    {shop.permissions.quickSale && !state.cart.lines.length && (
+                    {state.cart.lines.length > 0 ? (
                       <View style={{ flex: 1 }}>
                         {button(
-                          t("quickSale"),
-                          () => startAmount(false),
-                          false,
-                          false,
-                          "quick-sale",
+                          t("charge") + " · " + money(sum.total),
+                          () => go("payment"),
+                          true,
+                          sum.total <= 0,
+                          "sell-payment",
                         )}
                       </View>
+                    ) : (
+                      shop.permissions.quickSale && (
+                        <View style={{ flex: 1 }}>
+                          {button(
+                            t("quickSale"),
+                            () => startAmount(false),
+                            false,
+                            false,
+                            "quick-sale",
+                          )}
+                        </View>
+                      )
                     )}
                   </View>
                 )}
-                {!catalogueSearchActive &&
-                  homeList &&
-                  state.cart.lines.length > 0 && (
-                    <View>
-                      {cartView(true)}
-                      {button(
-                        t("charge") + " · " + money(sum.total),
-                        () => go("payment"),
-                        true,
-                        sum.total <= 0,
-                        "sell-payment",
-                      )}
-                    </View>
-                  )}
                 {!catalogueSearchActive && (
                   <View style={styles.searchRow}>
                     <ScrollView
@@ -3278,6 +3408,10 @@ function Till() {
                     )}
                   </View>
                 )}
+                {!catalogueSearchActive &&
+                  homeList &&
+                  state.cart.lines.length > 0 &&
+                  cartView(true)}
               </>
             ) : (
               <>
@@ -5207,7 +5341,45 @@ function Till() {
             })}
           </>
         );
-      case "printer":
+      case "printer": {
+        const current = selectedCounter(shop, state.settings);
+        const pick = counterOptions?.find((c) => c.id === counterId);
+        const refreshCounters = () =>
+          void run(async () => {
+            if (checkingCounter) return;
+            if (!shop.baseUrl) throw Error("networkError");
+            const ticket = ++counterRun.current;
+            const choices = await new PosnicApi(shop.baseUrl).receiptCounters(
+              shop.branchId,
+            );
+            if (ticket !== counterRun.current) return;
+            setCounterOptions(choices);
+            setCounterId(choices.find((c) => c.id === current?.id)?.id ?? "");
+            if (!choices.length) throw Error("counterUnavailable");
+          });
+        const check = async () => {
+          if (!pick || !shop.baseUrl || checkingCounter) return;
+          const ticket = ++counterRun.current;
+          const active = () => ticket === counterRun.current;
+          setCheckingCounter(true);
+          setError("");
+          try {
+            const ok = await new PosnicApi(shop.baseUrl).checkCounter(
+              pick.id,
+              active,
+            );
+            if (!ok || !active()) return;
+            await repo.selectCounter(counterScope(shop), pick);
+            if (active()) {
+              await refresh();
+              setCounterOptions(null);
+            }
+          } catch {
+            if (active()) setError("counterUnavailable");
+          } finally {
+            if (active()) setCheckingCounter(false);
+          }
+        };
         return (
           <>
             {back("more")}
@@ -5234,9 +5406,14 @@ function Till() {
                 aria-checked={state.settings.printer === value}
                 accessibilityState={{
                   checked: state.settings.printer === value,
-                  disabled: value === "till" && !shop.capabilities.tillPrint,
+                  disabled:
+                    checkingCounter ||
+                    (value === "till" && !shop.capabilities.tillPrint),
                 }}
-                disabled={value === "till" && !shop.capabilities.tillPrint}
+                disabled={
+                  checkingCounter ||
+                  (value === "till" && !shop.capabilities.tillPrint)
+                }
                 style={[
                   styles.menu,
                   value === "till" &&
@@ -5244,9 +5421,17 @@ function Till() {
                     styles.disabled,
                 ]}
                 onPress={() =>
-                  void run(() =>
-                    repo.settings({ ...state.settings, printer: value }),
-                  )
+                  value === "till" && shop.capabilities.receiptCounters
+                    ? refreshCounters()
+                    : void run(async () => {
+                        counterRun.current++;
+                        setCheckingCounter(false);
+                        setCounterOptions(null);
+                        await repo.settings({
+                          ...state.settings,
+                          printer: value,
+                        });
+                      })
                 }
               >
                 <View style={{ flex: 1 }}>
@@ -5266,6 +5451,43 @@ function Till() {
                 {state.settings.printer === value ? icon("check") : null}
               </Pressable>
             ))}
+            {shop.capabilities.receiptCounters &&
+              shop.permissions.receiptPrint && (
+                <>
+                  {state.settings.printer === "till" &&
+                    help(current?.name ?? t("selectCounter"))}
+                  {checkingCounter ? (
+                    <>
+                      {help(t("printWaiting"))}
+                      {button(t("cancel"), () => {
+                        counterRun.current++;
+                        setCheckingCounter(false);
+                      })}
+                    </>
+                  ) : (
+                    counterOptions && (
+                      <>
+                        <CounterChoice
+                          label={t("selectCounter")}
+                          searchLabel={t("counterSearch")}
+                          empty={t("selectCounter")}
+                          options={counterOptions}
+                          value={counterId}
+                          select={setCounterId}
+                          colors={palette}
+                        />
+                        {button(
+                          t("checkCounter"),
+                          () => void check(),
+                          true,
+                          !pick,
+                        )}
+                        {button(t("refresh"), refreshCounters)}
+                      </>
+                    )
+                  )}
+                </>
+              )}
             {state.settings.printer === "bluetooth" && (
               <>
                 {help(t("directPrinterHelp"))}
@@ -5394,13 +5616,18 @@ function Till() {
                       shop.name + "\n" + t("testPrint"),
                     );
                     setNotice("printCheckPaper");
-                  } else await printTest(shop, state.settings, t);
+                  } else {
+                    await printTest(shop, state.settings, t);
+                    if (state.settings.printer === "till")
+                      setNotice("printQueued");
+                  }
                 }),
               false,
-              shop.permissions.receiptPrint !== true,
+              checkingCounter || shop.permissions.receiptPrint !== true,
             )}
           </>
         );
+      }
       case "pin":
         return (
           <>
@@ -5613,41 +5840,60 @@ function Till() {
       default:
         return (
           <>
-            <View style={styles.profileCard}>
-              <View style={styles.menuIcon}>{icon("user")}</View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.menuTitle}>{shop.staffName}</Text>
-                <Text style={styles.small}>
-                  {shop.name} · {shop.branchName}
+            {shop.permissions.sell && (
+              <>
+                <Text accessibilityRole="header" style={styles.menuTitle}>
+                  {t("sell")}
                 </Text>
-              </View>
-            </View>
-            {shop.permissions.sell && menu("pause-circle", t("held"), "held")}
-            {shop.mode === "live" &&
-              shop.capabilities.inventory &&
-              menu("package", t("inventory"), "inventory")}
-            {shop.permissions.sell && menu("grid", t("code"), "code")}
-            {menu("lock", t("setPin"), "pin")}
-            {shop.mode === "live" &&
-              shop.baseUrl &&
-              shop.capabilities.aiAssist &&
-              menu("zap", "AI Assist", "aiAssistSettings", t("settings"))}
-            {pinEnabled && button(t("lockNow"), lock)}
-            {button(t("switchUser"), () => setConfirmSignOut(true))}
-            {shop.permissions.itemWrite &&
-              menu("package", t("newItem"), "item")}
-            {menu(
-              "globe",
-              t("language"),
-              "language",
-              languages.find((l) => l.code === locale)?.name,
+                <View style={styles.menuGroup}>
+                  {menu(
+                    "pause-circle",
+                    t("held"),
+                    "held",
+                    String(state.held.length),
+                  )}
+                  {menu("grid", t("code"), "code")}
+                </View>
+              </>
             )}
-            {menu("printer", t("printer"), "printer")}
-            {menu("cpu", t("devices"), "devices")}
-            {menu("refresh-cw", t("connection"), "connection")}
-
-            {menu("database", t("offlineData"), "offlineData")}
-
+            {(shop.permissions.itemWrite ||
+              (shop.mode === "live" && shop.capabilities.inventory)) && (
+              <>
+                <Text accessibilityRole="header" style={styles.menuTitle}>
+                  {t("items")}
+                </Text>
+                <View style={styles.menuGroup}>
+                  {shop.permissions.itemWrite &&
+                    menu("package", t("newItem"), "item")}
+                  {shop.mode === "live" &&
+                    shop.capabilities.inventory &&
+                    menu("layers", t("inventory"), "inventory")}
+                </View>
+              </>
+            )}
+            <View style={styles.menuGroup}>
+              {menu("printer", t("printer"), "printer")}
+              {menu("cpu", t("devices"), "devices")}
+              {menu("refresh-cw", t("connection"), "connection")}
+              {menu("database", t("offlineData"), "offlineData")}
+            </View>
+            <Text accessibilityRole="header" style={styles.menuTitle}>
+              {t("settings")} · {shop.staffName}
+            </Text>
+            <View style={styles.menuGroup}>
+              {menu(
+                "globe",
+                t("language"),
+                "language",
+                languages.find((l) => l.code === locale)?.name,
+              )}
+              {menu("lock", t("setPin"), "pin")}
+              {shop.mode === "live" &&
+                shop.baseUrl &&
+                shop.capabilities.aiAssist &&
+                menu("zap", "AI Assist", "aiAssistSettings", t("settings"))}
+            </View>
+            {pinEnabled && button(t("lockNow"), lock)}
             {button(
               t("privacyPolicy"),
               () =>
@@ -5667,7 +5913,8 @@ function Till() {
                 ),
             )}
 
-            {help(shop.mode === "training" ? t("trainingHelp") : shop.name)}
+            {button(t("switchUser"), () => setConfirmSignOut(true))}
+            {shop.mode === "training" && help(t("trainingHelp"))}
             {shop.mode === "training" &&
               menu("log-out", t("leaveTraining"), "leaveTraining")}
           </>
@@ -6558,6 +6805,20 @@ function makeStyles(p: {
       paddingVertical: 13,
       borderBottomWidth: 1,
       borderBottomColor: p.line,
+    },
+    menuGroup: {
+      backgroundColor: p.paper,
+      borderWidth: 1,
+      borderRadius: 12,
+      borderColor: p.line,
+      paddingHorizontal: 12,
+    },
+    groupRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 50,
+      paddingVertical: 8,
+      gap: 12,
     },
     menu: {
       flexDirection: "row",

@@ -1698,3 +1698,40 @@ test("split survives a restart, failed storage, stale confirmations and repeated
   assert.ok(!state.cart.tenderPlan);
   assert.ok(!a.cart.tenderPlan);
 });
+
+test("selected counter remains bound to the sale across settings changes and restarts", async () => {
+  const { repo, storage } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    capabilities: {
+      ...trainingShop.capabilities,
+      saleSync: true,
+      tillPrint: true,
+      receiptCounters: true,
+    },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.settings({ locale: "en", printer: "till", autoPrint: true });
+  const { counterScope } = await import("../src/domain/counters");
+  const scope = counterScope(shop);
+  const choice = { id: "a".repeat(64), name: "Front" };
+  await repo.selectCounter(scope, choice);
+  await repo.addItem(trainingItems[0]!);
+  const sale = await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  await repo.selectCounter(scope, { id: "b".repeat(64), name: "Rear" });
+  await assert.rejects(repo.selectCounter("another-branch", choice));
+  const reopened = new Repository(storage, () => "next-cart");
+  assert.equal((await reopened.load()).sales[0]?.tillPrint, "pending");
+  assert.equal((await reopened.load()).sales[0]?.receiptCounter?.id, choice.id);
+  await reopened.acknowledge(sale.id, "server-sale");
+  assert.equal((await reopened.load()).sales[0]?.tillPrint, "pending");
+  await reopened.queueTillPrint(sale.id, true);
+  await reopened.queueTillPrint(sale.id);
+  assert.equal((await reopened.load()).sales[0]?.tillPrint, "queued");
+});

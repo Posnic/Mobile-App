@@ -438,7 +438,7 @@
   "productSavePending": "Save not yet confirmed. Retry the same details to check the result without creating a duplicate.",
   "productReview": "Review new item",
   "receiptDesignReady": "Shop receipt design downloaded. Direct printing can use it offline.",
-  "receiptDesignMissing": "No shop receipt design downloaded. Direct printing uses the standard mobile receipt.",
+  "receiptDesignMissing": "Receipt design missing. Save the branch design on the till, then sync this phone.",
   "receiptDesignAssets": "The shop design is downloaded, but its logo is unavailable offline. Update the logo in desktop receipt settings and sync again.",
   "none": "None",
   "suppliers": "Suppliers",
@@ -581,5 +581,9 @@
   "otherPayment": "Other payment",
   "multiple": "Split",
   "addPayment": "Add payment",
-  "remaining": "Remaining"
+  "remaining": "Remaining",
+  "selectCounter": "Select a counter",
+  "counterUnavailable": "Counter did not confirm readiness. Check the printer and refresh.",
+  "checkCounter": "Check and save",
+  "counterSearch": "Search counters"
 }
