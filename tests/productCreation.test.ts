@@ -128,6 +128,39 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
   }
   for (const format of ["58", "80"] as const) {
     const html = designedReceipt(sale, shop, (k) => k, "en", format)!;
+    const tendered: Sale = {
+      ...sale,
+      payment: { method: "cash", received: 20000, change: 7000 },
+      receiptWording: {
+        locale: "en",
+        values: { cashReceived: "Tendered", change: "Change due" },
+      },
+    };
+    const withChange = designedReceipt(tendered, shop, (k) => k, "en", format)!;
+    assert.match(withChange, />Tendered<\/span><span>[^<]*200\.00</);
+    assert.match(withChange, />Change due<\/span><span>[^<]*70\.00</);
+    assert.equal(withChange.match(/>Change due</g)?.length, 1);
+    const hidden = structuredClone(design) as typeof design & {
+      layouts: Record<
+        "58" | "80",
+        { blocks: { type: string; showPaymentMethod?: boolean }[] }
+      >;
+    };
+    for (const block of hidden.layouts[format].blocks) {
+      if (block.type === "totals") block.showPaymentMethod = false;
+    }
+    const privateShop = {
+      ...shop,
+      receiptProfile: {
+        ...shop.receiptProfile,
+        data: { ...shop.receiptProfile.data, receipt_designs: hidden },
+      },
+    };
+    assert.doesNotMatch(
+      designedReceipt(tendered, privateShop, (k) => k, "en", format)!,
+      />Tendered<|>Change due</,
+    );
+    assert.doesNotMatch(html, />cashReceived<|>change</);
     const legacy = designedReceipt(
       sale,
       shop,
