@@ -1522,3 +1522,61 @@ test("a late upload error cannot reopen an acknowledged receipt", async () => {
     assert.equal(stale.lastError, null);
   }
 });
+
+test("offline receipts sync in checkout order after a restart even with reversed storage and a lost reply", async () => {
+  const { repo, storage } = setup();
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      capabilities: { ...trainingShop.capabilities, saleSync: true },
+    },
+    trainingItems,
+  );
+  storage.records.set("receipt-sequence", 8);
+  const sell = async () => {
+    await repo.addItem(trainingItems[0]!);
+    return repo.checkout((await repo.load()).cart.id, {
+      method: "cash",
+      received: 5000,
+      change: 0,
+    });
+  };
+  const first = await sell();
+  const second = await sell();
+  // Both checkouts share a timestamp. Key order must not give 10 priority over 9.
+  assert.equal(first.createdAt, second.createdAt);
+  assert.match(first.receipt, /-9$/);
+  assert.match(second.receipt, /-10$/);
+  storage.records = new Map([...storage.records].reverse());
+  const uploads: string[] = [];
+  const worker = () =>
+    new SyncWorker(
+      new Repository(
+        storage,
+        () => "unused",
+        () => Date.now() + 60000,
+      ),
+      () => ({
+        upload: async (sale) => {
+          uploads.push(sale.receipt);
+          if (uploads.length === 1) throw new Error("reply lost");
+          return {
+            saleId: sale.id,
+            shopId: sale.shopId,
+            branchId: sale.branchId,
+            serverId: "saved-" + sale.id,
+          };
+        },
+      }),
+    );
+  await worker().run();
+  assert.deepEqual(uploads, [first.receipt]);
+  // The first sale is backing off. A normal timer tick must not send the second.
+  await worker().run();
+  assert.deepEqual(uploads, [first.receipt]);
+  await worker().run(true);
+  assert.deepEqual(uploads, [first.receipt, first.receipt, second.receipt]);
+  assert.equal((await repo.load()).outbox.length, 0);
+});
