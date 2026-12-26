@@ -1504,6 +1504,30 @@ export function Inventory({
             </Text>
           </View>
           {!editing &&
+            !offline &&
+            canWrite &&
+            draft?.mode === "count" &&
+            draft.state === "draft" &&
+            resumedCount &&
+            selected.tracked &&
+            currentStock?.id === selected.id &&
+            currentStock.quantity !== null &&
+            currentStock.revision !== selected.revision &&
+            button(
+              t("inventoryRecount"),
+              () => {
+                // Only an explicit recount can adopt the new stock revision.
+                // Keep the prior draft intact until a fresh quantity is entered.
+                setSelected(currentStock);
+                setCurrentStock(null);
+                setResumedCount(false);
+                setQuantity("");
+                requestAnimationFrame(() => quantityInput.current?.focus());
+              },
+              !savingQuantity,
+              "refresh-cw",
+            )}
+          {!editing &&
             (adjusting || draft?.state === "draft") &&
             canWrite &&
             selected.tracked && (
@@ -1554,8 +1578,8 @@ export function Inventory({
                   {button(
                     t(adjusting ? "inventoryReview" : "save"),
                     add,
-                    !adjusting ||
-                      (!!quantity.trim() &&
+                    !!quantity.trim() &&
+                      (!adjusting ||
                         Math.round(
                           Number(
                             normalizeDigits(quantity).replace(

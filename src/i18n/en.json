@@ -573,5 +573,6 @@
   "returnableUnits": "Available to return",
   "paymentDisabled": "This payment method is disabled. Ask a manager to check the receipt. Do not collect again.",
   "splitDisabled": "Split payment is disabled. Check the amounts with a manager. Do not collect again.",
-  "cameraSettings": "Allow camera access in settings, then try again."
+  "cameraSettings": "Allow camera access in settings, then try again.",
+  "inventoryRecount": "Recount this item"
 }
