@@ -515,3 +515,34 @@ for (const width of [320, 390]) {
     },
   );
 }
+
+for (const code of ["kn", "ar"] as const) {
+  test(
+    "Clear fits and keypad digits keep their order in " + code,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const { languages } = await import("../../src/i18n/registry");
+      const { translator } = await import("../../src/i18n");
+      const t = translator(code);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Language", exact: true }).click();
+      await page
+        .getByRole("radio")
+        .filter({ hasText: languages.find((l) => l.code === code)!.name })
+        .click();
+      await page.reload();
+      await page.getByTestId("start-training").click();
+      const key = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      await key(t("code")).click();
+      await expect(key("1")).toBeVisible();
+      expect((await key("1").boundingBox())!.x).toBeLessThan(
+        (await key("2").boundingBox())!.x,
+      );
+      expect(
+        await key(t("clear")).evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+      await key(t("clear")).click();
+    },
+  );
+}

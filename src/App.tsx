@@ -1697,7 +1697,9 @@ function Till() {
           {key === "delete" ? (
             icon("delete", 24)
           ) : (
-            <Text style={styles.keyText}>
+            <Text
+              style={key === "clear" ? styles.clearKeyText : styles.keyText}
+            >
               {key === "clear" ? t("clear") : key}
             </Text>
           )}
@@ -2949,7 +2951,9 @@ function Till() {
             <View
               style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}
             >
-              {iconButton("arrow-left", t("back"), () => go("sell"))}
+              {iconButton(rtl ? "arrow-right" : "arrow-left", t("back"), () =>
+                go("sell"),
+              )}
               <View style={{ flex: 1 }}>
                 {field(
                   t("quickCode"),
@@ -6219,7 +6223,12 @@ function makeStyles(p: {
       marginVertical: 18,
       letterSpacing: -1,
     },
-    keypad: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    keypad: {
+      direction: "ltr",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
     key: {
       width: "30%",
       flexGrow: 1,
@@ -6232,6 +6241,12 @@ function makeStyles(p: {
       alignItems: "center",
     },
     keyText: { fontSize: 24, color: p.ink },
+    clearKeyText: {
+      fontSize: 16,
+      maxWidth: "90%",
+      textAlign: "center",
+      color: p.ink,
+    },
     cartLine: {
       flexDirection: "row",
       alignItems: "center",
