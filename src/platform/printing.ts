@@ -46,6 +46,7 @@ export async function printSale(
   )
     throw new Error("permissionDenied");
   if (settings.printer === "system") {
+    if (sale.tillPrint && sale.receiptCounter) throw Error("printCheckPaper");
     await Print.printAsync({
       html:
         designedReceipt(sale, shop, t, settings.locale) ||

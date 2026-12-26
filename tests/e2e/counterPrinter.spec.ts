@@ -14,6 +14,7 @@ test("check a selected counter with no paper and preserve the previous choice on
     capabilities: {
       ...trainingShop.capabilities,
       tillPrint: true,
+      printStatus: true,
       receiptCounters: true,
       saleSync: true,
     },
@@ -22,7 +23,9 @@ test("check a selected counter with no paper and preserve the previous choice on
     id: (i + 1).toString(16).padStart(64, "0"),
     name: "Desk " + (i + 1),
   }));
-  let chosen = "",
+  let copies = 0,
+    saleId = "",
+    chosen = "",
     prints: string[] = [];
   const click = (name: string | RegExp) =>
     page
@@ -30,6 +33,34 @@ test("check a selected counter with no paper and preserve the previous choice on
       .click({ timeout: 5000 });
   await page.route(server + "/**", (route) => {
     const url = route.request().url();
+    if (url.endsWith("/sales")) {
+      saleId = route.request().postDataJSON().sale.id;
+      return route.fulfill({
+        json: {
+          saleId,
+          shopId: shop.id,
+          branchId: shop.branchId,
+          serverId: "one",
+        },
+      });
+    }
+    if (saleId && url.endsWith("/print-jobs/" + saleId))
+      return route.fulfill({
+        json: {
+          saleId,
+          state: "done",
+          counter: counters[13]!.id,
+          completedJob: "a".repeat(24),
+        },
+      });
+    if (saleId && url.endsWith("/" + counters[13]!.id + "/reprint/" + saleId)) {
+      expect(route.request().postDataJSON()).toEqual({
+        confirm: true,
+        completedJob: "a".repeat(24),
+      });
+      copies++;
+      return route.fulfill({ json: { id: "b".repeat(24) } });
+    }
     if (url.endsWith("/receipt-counters"))
       return route.fulfill({ json: { branchId: shop.branchId, counters } });
     if (url.endsWith("/check")) {
@@ -99,4 +130,32 @@ test("check a selected counter with no paper and preserve the previous choice on
   await click("Test print");
   await expect.poll(() => prints.length).toBe(1);
   expect(prints[0]).toContain("/" + counters[13]!.id + "/print-jobs");
+  await page.getByRole("tab", { name: "Sell", exact: true }).click();
+  await click("Custom amount");
+  await click("2");
+  await click("Add item");
+  await page.getByTestId("take-payment").click();
+  await click(/^Cash ·/);
+  await page.getByTestId("finish-cash").click();
+  await click("Print receipt");
+  await expect.poll(() => prints.length).toBe(2);
+  const print = page.getByRole("button", {
+    name: "Print receipt",
+    exact: true,
+  });
+  await expect(print).toBeDisabled();
+  await page.getByTestId("refresh-print-status").click();
+  await page.getByRole("switch", { name: "Allow another copy" }).click();
+  await expect(print).toBeEnabled();
+  await expect(
+    page.getByRole("switch", { name: "Allow another copy" }),
+  ).toBeChecked();
+  await page.screenshot({
+    path: test.info().outputPath("copy.png"),
+    animations: "disabled",
+  });
+  await print.click();
+  await expect.poll(() => copies).toBe(1);
+  await expect(print).toBeDisabled();
+  expect(prints.length).toBe(2);
 });

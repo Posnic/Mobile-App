@@ -612,10 +612,34 @@ export class PosnicApi {
       await credentials.get(this.base),
     );
   }
+  async reprintReceipt(saleId: string, counter: string, completedJob: string) {
+    if (!/^[0-9a-f]{64}$/.test(counter) || !/^[0-9a-f]{24}$/.test(completedJob))
+      throw Error("selectCounter");
+    return z
+      .object({ id: z.string().regex(/^[a-f0-9]{24}$/) })
+      .parse(
+        await this.request(
+          "/mobile/v1/receipt-counters/" +
+            counter +
+            "/reprint/" +
+            encodeURIComponent(saleId),
+          { completedJob, confirm: true },
+          await credentials.get(this.base),
+        ),
+      );
+  }
   async printReceiptStatus(saleId: string) {
     const result = z
       .object({
         saleId: z.string(),
+        completedJob: z
+          .string()
+          .regex(/^[a-f0-9]{24}$/)
+          .optional(),
+        counter: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
         state: z.enum([
           "queued",
           "printing",
@@ -633,7 +657,7 @@ export class PosnicApi {
         ),
       );
     if (result.saleId !== saleId) throw new ApiError("invalidServer", 409);
-    return result.state;
+    return result;
   }
 }
 const minor = z.number().int().min(0).max(99999999999);
