@@ -543,7 +543,10 @@
     "tillMenu": "மெனு",
     "customAmount": "தனித் தொகை",
     "recordSale": "விற்பனையைப் பதிவு செய்",
-    "otherPayment": "வேறு கட்டண முறை"
+    "otherPayment": "வேறு கட்டண முறை",
+    "multiple": "பிரித்துச் செலுத்து",
+    "addPayment": "கட்டணத்தைச் சேர்",
+    "remaining": "மீதம்"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1087,7 +1090,10 @@
     "tillMenu": "मेन्यू",
     "customAmount": "मनचाही राशि",
     "recordSale": "बिक्री दर्ज करें",
-    "otherPayment": "अन्य भुगतान"
+    "otherPayment": "अन्य भुगतान",
+    "multiple": "विभाजित भुगतान",
+    "addPayment": "भुगतान जोड़ें",
+    "remaining": "शेष"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1631,7 +1637,10 @@
     "tillMenu": "മെനു",
     "customAmount": "ഇഷ്ട തുക",
     "recordSale": "വിൽപ്പന രേഖപ്പെടുത്തുക",
-    "otherPayment": "മറ്റു പേയ്‌മെന്റ്"
+    "otherPayment": "മറ്റു പേയ്‌മെന്റ്",
+    "multiple": "വിഭജിച്ച് അടയ്ക്കുക",
+    "addPayment": "പേയ്മെന്റ് ചേർക്കുക",
+    "remaining": "ബാക്കി"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2175,7 +2184,10 @@
     "tillMenu": "ಮೆನು",
     "customAmount": "ಬಯಸಿದ ಮೊತ್ತ",
     "recordSale": "ಮಾರಾಟ ದಾಖಲಿಸಿ",
-    "otherPayment": "ಇತರ ಪಾವತಿ"
+    "otherPayment": "ಇತರ ಪಾವತಿ",
+    "multiple": "ವಿಭಜಿತ ಪಾವತಿ",
+    "addPayment": "ಪಾವತಿ ಸೇರಿಸಿ",
+    "remaining": "ಬಾಕಿ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2719,7 +2731,10 @@
     "tillMenu": "మెనూ",
     "customAmount": "సొంత మొత్తం",
     "recordSale": "అమ్మకం నమోదు చేయండి",
-    "otherPayment": "ఇతర చెల్లింపు"
+    "otherPayment": "ఇతర చెల్లింపు",
+    "multiple": "విడతల చెల్లింపు",
+    "addPayment": "చెల్లింపు జోడించండి",
+    "remaining": "మిగిలినది"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3263,7 +3278,10 @@
     "tillMenu": "මෙනුව",
     "customAmount": "අභිරුචි මුදල",
     "recordSale": "විකිණීම සටහන් කරන්න",
-    "otherPayment": "වෙනත් ගෙවීමක්"
+    "otherPayment": "වෙනත් ගෙවීමක්",
+    "multiple": "ගෙවීම බෙදන්න",
+    "addPayment": "ගෙවීම එක් කරන්න",
+    "remaining": "ඉතිරිය"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3807,7 +3825,10 @@
     "tillMenu": "मेनु",
     "customAmount": "आफूले तोकेको रकम",
     "recordSale": "बिक्री दर्ता गर्नुहोस्",
-    "otherPayment": "अन्य भुक्तानी"
+    "otherPayment": "अन्य भुक्तानी",
+    "multiple": "भुक्तानी विभाजन",
+    "addPayment": "भुक्तानी थप्नुहोस्",
+    "remaining": "बाँकी"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4352,7 +4373,10 @@
     "tillMenu": "القائمة",
     "customAmount": "مبلغ مخصص",
     "recordSale": "تسجيل البيع",
-    "otherPayment": "طريقة دفع أخرى"
+    "otherPayment": "طريقة دفع أخرى",
+    "multiple": "تقسيم الدفع",
+    "addPayment": "إضافة دفعة",
+    "remaining": "المتبقي"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4896,7 +4920,10 @@
     "tillMenu": "Menu",
     "customAmount": "Montant libre",
     "recordSale": "Enregistrer la vente",
-    "otherPayment": "Autre paiement"
+    "otherPayment": "Autre paiement",
+    "multiple": "Paiement fractionné",
+    "addPayment": "Ajouter un paiement",
+    "remaining": "Reste à payer"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5440,7 +5467,10 @@
     "tillMenu": "Menú",
     "customAmount": "Importe libre",
     "recordSale": "Registrar venta",
-    "otherPayment": "Otro pago"
+    "otherPayment": "Otro pago",
+    "multiple": "Dividir pago",
+    "addPayment": "Añadir pago",
+    "remaining": "Pendiente"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5984,7 +6014,10 @@
     "tillMenu": "Menu",
     "customAmount": "Valor livre",
     "recordSale": "Registar venda",
-    "otherPayment": "Outro pagamento"
+    "otherPayment": "Outro pagamento",
+    "multiple": "Dividir pagamento",
+    "addPayment": "Adicionar pagamento",
+    "remaining": "Restante"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6528,7 +6561,10 @@
     "tillMenu": "Menu",
     "customAmount": "Jumlah khusus",
     "recordSale": "Catat penjualan",
-    "otherPayment": "Pembayaran lain"
+    "otherPayment": "Pembayaran lain",
+    "multiple": "Bagi pembayaran",
+    "addPayment": "Tambah pembayaran",
+    "remaining": "Sisa"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -7072,7 +7108,10 @@
     "tillMenu": "เมนู",
     "customAmount": "ระบุจำนวนเงิน",
     "recordSale": "บันทึกการขาย",
-    "otherPayment": "วิธีชำระอื่น"
+    "otherPayment": "วิธีชำระอื่น",
+    "multiple": "แบ่งชำระ",
+    "addPayment": "เพิ่มการชำระเงิน",
+    "remaining": "คงเหลือ"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7616,7 +7655,10 @@
     "tillMenu": "Menü",
     "customAmount": "Freier Betrag",
     "recordSale": "Verkauf buchen",
-    "otherPayment": "Andere Zahlungsart"
+    "otherPayment": "Andere Zahlungsart",
+    "multiple": "Zahlung aufteilen",
+    "addPayment": "Zahlung hinzufügen",
+    "remaining": "Restbetrag"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -8160,7 +8202,10 @@
     "tillMenu": "Menyu",
     "customAmount": "Kiasi maalum",
     "recordSale": "Rekodi mauzo",
-    "otherPayment": "Malipo mengine"
+    "otherPayment": "Malipo mengine",
+    "multiple": "Gawanya malipo",
+    "addPayment": "Ongeza malipo",
+    "remaining": "Salio"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8704,7 +8749,10 @@
     "tillMenu": "Menu",
     "customAmount": "Vrij bedrag",
     "recordSale": "Verkoop vastleggen",
-    "otherPayment": "Andere betaalwijze"
+    "otherPayment": "Andere betaalwijze",
+    "multiple": "Betaling splitsen",
+    "addPayment": "Betaling toevoegen",
+    "remaining": "Resterend"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9248,6 +9296,9 @@
     "tillMenu": "Menu",
     "customAmount": "Importo libero",
     "recordSale": "Registra vendita",
-    "otherPayment": "Altro pagamento"
+    "otherPayment": "Altro pagamento",
+    "multiple": "Dividi pagamento",
+    "addPayment": "Aggiungi pagamento",
+    "remaining": "Residuo"
   }
 }

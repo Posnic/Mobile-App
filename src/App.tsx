@@ -1,3 +1,4 @@
+import { tenderBalance } from "./domain/tenders";
 import { receiptTime } from "./domain/receiptTime";
 import { itemBarcodeTypes } from "./domain/scanning";
 import {
@@ -124,6 +125,7 @@ type Screen =
   | "cart"
   | "options"
   | "quantity"
+  | "multiple"
   | "payment"
   | "card"
   | "cash"
@@ -369,6 +371,11 @@ function Till() {
   const [cameraPermission, requestCameraPermission, cameraRecovery] =
     useScanPermission(t);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
+  const [editingTender, setEditingTender] = useState<{
+    id: string;
+    methodId: string;
+    amount: string;
+  } | null>(null);
   const shop = state?.shop;
   // Only pending entries are retried. A rejected receipt stays on this device
   // for review even after a later sync successfully reconnects.
@@ -781,6 +788,11 @@ function Till() {
     if (next === "scanner") scannerHandled.current = false;
     if (next === "serverReceipts" && screen === "receipts")
       setServerReceipt(null);
+    setEditingTender(null);
+    if (next === "multiple") {
+      setReference("");
+      setChecked(false);
+    }
     if (next === "cash") setCash("");
     if (next === "upi") setSplitCash("");
     if (next === "upi" || next === "card") {
@@ -2550,6 +2562,7 @@ function Till() {
         "quantity",
         "cart",
         "payment",
+        "multiple",
         "card",
         "cash",
         "upi",
@@ -2632,7 +2645,203 @@ function Till() {
           }}
         />
       );
+    const plan = state.cart.tenderPlan;
+    if (
+      plan &&
+      ["sell", "cart", "cash", "card", "upi", "payment", "quick"].includes(
+        screen,
+      )
+    )
+      return (
+        <>
+          {heading(t("multiple"))}
+          {button(
+            t("remaining") + " · " + money(tenderBalance(plan).remaining),
+            () => go("multiple"),
+            true,
+          )}
+        </>
+      );
     switch (screen) {
+      case "multiple": {
+        const methods = shop.tenderMethods ?? [];
+        const rows = plan?.rows ?? [];
+        const balance = plan
+          ? tenderBalance(plan)
+          : { remaining: sum.total, change: 0, complete: false };
+        const pending = rows.find((r) => !r.confirmation);
+        const received = editingTender ? safeAmount(editingTender.amount) : 0;
+        const selected = methods.find(
+          (m) => m.id === (editingTender?.methodId ?? pending?.methodId),
+        );
+        const isCash = selected?.kind === "cash";
+        const start = (
+          id = uuid(),
+          methodId = methods[0]?.id ?? "",
+          amount = balance.remaining,
+        ) => {
+          setEditingTender({ id, methodId, amount: (amount / 100).toFixed(2) });
+          setReference("");
+          setChecked(false);
+        };
+        const confirmed = rows.some((r) => r.confirmation);
+        return (
+          <>
+            {heading(t("multiple") + " · " + money(sum.total))}
+            {rows.map((row, i) => (
+              <View key={row.id} style={styles.message}>
+                <Text style={styles.fieldLabel}>
+                  {i +
+                    1 +
+                    ". " +
+                    (methods.find((m) => m.id === row.methodId)?.label ??
+                      row.methodId) +
+                    " · " +
+                    money(row.confirmation?.applied ?? row.received)}
+                </Text>
+                {row.confirmation && help(t("paid"))}
+              </View>
+            ))}
+            <Text style={styles.amount}>
+              {t("remaining") + " · " + money(balance.remaining)}
+            </Text>
+            {!!balance.change &&
+              help(t("change") + " · " + money(balance.change))}
+            {editingTender ? (
+              <>
+                {methods.map((m) => (
+                  <View key={m.id}>
+                    {button(
+                      m.label,
+                      () =>
+                        setEditingTender({ ...editingTender, methodId: m.id }),
+                      m.id === editingTender.methodId,
+                    )}
+                  </View>
+                ))}
+                {field(
+                  t("amount"),
+                  editingTender.amount,
+                  (v) => setEditingTender({ ...editingTender, amount: v }),
+                  { numeric: true },
+                )}
+                {button(
+                  t("save"),
+                  () =>
+                    void run(async () => {
+                      await repo.updateTender(state.cart.id, {
+                        type: "edit",
+                        id: editingTender.id,
+                        methodId: editingTender.methodId,
+                        received,
+                      });
+                      setEditingTender(null);
+                      setChecked(false);
+                      setReference("");
+                    }),
+                  true,
+                  !selected ||
+                    received <= 0 ||
+                    (!confirmed && received >= balance.remaining) ||
+                    (!isCash && received > balance.remaining),
+                )}
+                {button(t("cancel"), () => setEditingTender(null))}
+              </>
+            ) : pending ? (
+              <>
+                {button(t("edit"), () =>
+                  start(pending.id, pending.methodId, pending.received),
+                )}
+                {button(
+                  t("remove"),
+                  () =>
+                    void run(async () => {
+                      await repo.updateTender(state.cart.id, {
+                        type: "remove",
+                        id: pending.id,
+                      });
+                      setReference("");
+                      setChecked(false);
+                    }),
+                )}
+                {isCash ? (
+                  help(
+                    t("cashReceived") +
+                      " · " +
+                      money(pending.received) +
+                      " / " +
+                      t("change") +
+                      " · " +
+                      money(Math.max(0, pending.received - balance.remaining)),
+                  )
+                ) : (
+                  <>
+                    {help(t("manualPayment"))}
+                    {referenceField(true)}
+                    <View style={styles.row}>
+                      <Text style={[styles.body, { flex: 1 }]}>
+                        {t("confirmPayment")}
+                      </Text>
+                      <Switch
+                        accessibilityLabel={t("confirmPayment")}
+                        value={checked}
+                        onValueChange={setChecked}
+                      />
+                    </View>
+                  </>
+                )}
+                {button(
+                  (isCash ? t("cashReceived") : t("recordPayment")) +
+                    " · " +
+                    money(pending.received),
+                  () =>
+                    void run(async () => {
+                      await repo.updateTender(state.cart.id, {
+                        type: "confirm",
+                        expected: pending,
+                        reference: isCash ? "" : reference,
+                      });
+                      setReference("");
+                      setChecked(false);
+                    }),
+                  true,
+                  !selected ||
+                    (!isCash &&
+                      (!checked || !reference.trim() || referenceTooLong)),
+                )}
+              </>
+            ) : balance.complete ? (
+              button(
+                t("recordSale") + " · " + money(sum.total),
+                () =>
+                  void run(async () => {
+                    await showReceipt(
+                      await repo.checkout(state.cart.id, {
+                        method: "multiple",
+                        rows: [],
+                      }),
+                    );
+                  }),
+                true,
+              )
+            ) : (
+              button(t("addPayment"), () => start(), true, !methods.length)
+            )}
+            {!editingTender &&
+              !confirmed &&
+              button(
+                t("cancel"),
+                () =>
+                  void run(async () => {
+                    if (plan)
+                      await repo.updateTender(state.cart.id, {
+                        type: "cancel",
+                      });
+                  }, "payment"),
+              )}
+          </>
+        );
+      }
       case "sell":
       case "quick": {
         const shown = homeList
@@ -3487,6 +3696,15 @@ function Till() {
                 () => go("card"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
+            {!!shop.tenderMethods?.length &&
+              shop.capabilities.saleSync &&
+              actionRow(
+                "credit-card",
+                t("multiple"),
+                shop.tenderMethods.map((m) => m.label).join(" · "),
+                () => go("multiple"),
+                !state.cart.lines.length || sum.total <= 0,
+              )}
             {(account || gateway) &&
               actionRow(
                 "maximize",
@@ -3740,6 +3958,17 @@ function Till() {
                   help(
                     t("providerVerified") + " · " + lastSale.payment.reference,
                   )}
+                {lastSale.payment.method === "multiple" &&
+                  lastSale.payment.rows.map((r) => (
+                    <Text key={r.id} style={styles.body}>
+                      {r.label +
+                        " · " +
+                        money(r.applied) +
+                        (r.change
+                          ? " · " + t("change") + " " + money(r.change)
+                          : "")}
+                    </Text>
+                  ))}
                 {lastSale.payment.method === "split" && (
                   <>
                     {row(t("cash"), money(lastSale.payment.cashAmount))}
@@ -3917,7 +4146,8 @@ function Till() {
                   shop.mode === "live" &&
                   shop.baseUrl &&
                   (lastSale.payment.method === "cash" ||
-                    lastSale.payment.status === "verified") &&
+                    ("status" in lastSale.payment &&
+                      lastSale.payment.status === "verified")) &&
                   button(
                     t("returnAmount") + " / " + t("exchangeTitle"),
                     () =>
@@ -4460,6 +4690,19 @@ function Till() {
                   help(
                     t("providerVerified") + " · " + serverReceipt.verifiedUpi,
                   )}
+                {serverReceipt.tenders?.map((r, i) => (
+                  <View key={i}>
+                    {row(
+                      r.label,
+                      formatMoney(r.applied, serverReceipt.currency, locale),
+                    )}
+                    {!!r.change &&
+                      row(
+                        t("change"),
+                        formatMoney(r.change, serverReceipt.currency, locale),
+                      )}
+                  </View>
+                ))}
                 {serverReceipt.method === "split" &&
                   serverReceipt.cashAmount != null &&
                   serverReceipt.upiAmount != null && (

@@ -1,3 +1,12 @@
+import {
+  editTender,
+  removeTender,
+  confirmTender,
+  settleTenders,
+  tenderBalance,
+  type TenderEdit,
+  type TenderPlan,
+} from "../domain/tenders";
 import { mobileUpiAccounts, paymentReferenceLimit } from "../domain/payments";
 import {
   catalogueCollector,
@@ -99,6 +108,8 @@ export class Repository {
     );
   }
   private async checkTransition(park = false) {
+    if ((await this.store.get<Cart>("cart"))?.tenderPlan)
+      throw Error("connectionPending");
     if (await this.store.get("upi-draft")) throw Error("connectionPending");
     const sales = await this.store.list<Sale>("sale:");
     const prints = await this.store.list<DirectPrintJob>("print:");
@@ -407,6 +418,8 @@ export class Repository {
   }
   async leaveTraining() {
     return this.serial(async () => {
+      if ((await this.store.get<Cart>("cart"))?.tenderPlan)
+        throw Error("connectionPending");
       const shop = await this.store.get<Shop>("shop");
       const sales = await this.store.list<Sale>("sale:");
       if (
@@ -482,7 +495,12 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
-  private async authorized(action: keyof Shop["permissions"]): Promise<Shop> {
+  private async authorized(
+    action: keyof Shop["permissions"],
+    settling = false,
+  ): Promise<Shop> {
+    if (!settling && (await this.store.get<Cart>("cart"))?.tenderPlan)
+      throw Error("connectionPending");
     if (await this.store.get("upi-draft")) throw Error("connectionPending");
     const shop = await this.store.get<Shop>("shop");
     if (!shop || shop.permissions[action] !== true)
@@ -1063,6 +1081,72 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
+  private tenderMethods(shop: Shop) {
+    if (!shop.tenderMethods?.length || !shop.capabilities.saleSync)
+      throw Error("serverUpgrade");
+    return shop.tenderMethods.filter((m) =>
+      m.kind === "cash" || m.kind === "card"
+        ? shop.paymentMethods?.includes(m.kind)
+        : m.kind === "transfer",
+    );
+  }
+  private planFor(cart: Cart, shop: Shop): TenderPlan {
+    const total = totals(cart.lines).total;
+    const plan = cart.tenderPlan ?? {
+      cartId: cart.id,
+      shopId: shop.id,
+      branchId: shop.branchId,
+      staffId: shop.staffId,
+      currency: shop.currency,
+      total,
+      rows: [],
+    };
+    if (
+      plan.total !== total ||
+      plan.cartId !== cart.id ||
+      plan.shopId !== shop.id ||
+      plan.branchId !== shop.branchId ||
+      plan.staffId !== shop.staffId ||
+      plan.currency !== shop.currency
+    )
+      throw Error("connectionPending");
+    tenderBalance(plan);
+    return plan;
+  }
+  async updateTender(cartId: string, edit: TenderEdit) {
+    return this.serial(async () => {
+      const shop = await this.authorized("sell", true);
+      const cart = await this.store.get<Cart>("cart");
+      if (!cart || cart.id !== cartId || !cart.lines.length)
+        throw Error("emptyCart");
+      let plan = this.planFor(cart, shop);
+      if (edit.type === "cancel") {
+        if (plan.rows.some((r) => r.confirmation))
+          throw Error("connectionPending");
+        plan = { ...plan, rows: [] };
+      } else if (edit.type === "remove") plan = removeTender(plan, edit.id);
+      else {
+        const methods = this.tenderMethods(shop);
+        if (edit.type === "confirm") {
+          if (
+            !plan.rows.some((r) => r.confirmation) &&
+            edit.expected.received >= plan.total
+          )
+            throw Error("invalidAmount");
+          plan = confirmTender(plan, edit.expected, methods, edit.reference);
+        } else {
+          const method = methods.find((m) => m.id === edit.methodId);
+          if (!method) throw Error("unavailable");
+          plan = editTender(plan, edit.id, method, edit.received);
+        }
+      }
+      const next = { ...cart };
+      if (plan.rows.length) next.tenderPlan = plan;
+      else delete next.tenderPlan;
+      await this.store.batch([{ key: "cart", value: next }]);
+      return plan;
+    });
+  }
   async checkout(
     cartId: string,
     payment: Payment,
@@ -1072,10 +1156,20 @@ export class Repository {
       // A double-tap or retry after an ambiguous local response returns the same sale.
       const saved = await this.store.get<Sale>("sale:" + cartId);
       if (saved) return saved;
-      const shop = await this.authorized("sell");
+      const shop = await this.authorized("sell", payment.method === "multiple");
       if (shop.mode === "live" && !shop.capabilities.saleSync)
         throw new Error("serverUpgrade");
       const cart = await this.store.get<Cart>("cart");
+      if (payment.method === "multiple") {
+        if (!cart?.tenderPlan || cart.id !== cartId || quick)
+          throw Error("connectionPending");
+        const rows = settleTenders(
+          this.planFor(cart, shop),
+          this.tenderMethods(shop),
+        );
+        payment = { method: "multiple", rows };
+        delete cart.tenderPlan;
+      }
       // Construct the line in the same commit as payment. A failed checkout
       // leaves no draft line that could be added again on retry.
       if (quick) {
@@ -1118,10 +1212,11 @@ export class Repository {
           );
       }
       if (cart.lines.some((line) => !line.itemId))
-        await this.authorized("quickSale");
-      if (cart.customer) await this.authorized("customerWrite");
+        await this.authorized("quickSale", payment.method === "multiple");
+      if (cart.customer)
+        await this.authorized("customerWrite", payment.method === "multiple");
       if (cart.customer?.id.startsWith("branch_"))
-        await this.authorized("customerLookup");
+        await this.authorized("customerLookup", payment.method === "multiple");
       if (
         cart.lines.some(
           (line) =>
@@ -1165,6 +1260,7 @@ export class Repository {
         )
           throw Error("invalidAmount");
       } else if (
+        payment.method !== "multiple" &&
         shop.paymentMethods &&
         !shop.paymentMethods.includes(payment.method)
       )
@@ -1188,7 +1284,10 @@ export class Repository {
             payment.reference.length > paymentReferenceLimit)
         )
           throw new Error("unavailable");
-      } else if (payment.status !== "awaiting-provider") {
+      } else if (
+        payment.method !== "multiple" &&
+        payment.status !== "awaiting-provider"
+      ) {
         if (
           payment.status !== "staff-confirmed" ||
           payment.reference.length > paymentReferenceLimit
@@ -1255,6 +1354,7 @@ export class Repository {
             "offlineReceipt",
             "review",
             "split",
+            "multiple",
             "total",
             "tax",
             "cash",

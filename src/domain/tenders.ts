@@ -113,7 +113,7 @@ export function confirmTender(
   if (
     method.kind !== "cash" &&
     (!ref ||
-      ref.length > 120 ||
+      ref.length > 100 ||
       plan.rows.some(
         (r) => r.methodId === row.methodId && r.confirmation?.reference === ref,
       ))
@@ -131,4 +131,44 @@ export function confirmTender(
   };
   tenderBalance(next);
   return next;
+}
+
+export type SavedTender = {
+  id: string;
+  methodId: string;
+  label: string;
+  kind: TenderMethod["kind"];
+  received: number;
+  applied: number;
+  change: number;
+  reference: string;
+};
+export type TenderEdit =
+  | { type: "edit"; id: string; methodId: string; received?: number }
+  | { type: "remove"; id: string }
+  | { type: "confirm"; expected: TenderRow; reference: string }
+  | { type: "cancel" };
+export function settleTenders(
+  plan: TenderPlan,
+  methods: readonly TenderMethod[],
+): SavedTender[] {
+  if (!tenderBalance(plan).complete || plan.rows.length < 2)
+    throw Error("invalidAmount");
+  return plan.rows.map((row) => {
+    const method = methods.find((m) => m.id === row.methodId);
+    if (!method || !row.confirmation) throw Error("unavailable");
+    if (
+      method.kind !== "cash" &&
+      (row.confirmation.change || !row.confirmation.reference.trim())
+    )
+      throw Error("invalidAmount");
+    return {
+      id: row.id,
+      methodId: method.id,
+      label: method.label,
+      kind: method.kind,
+      received: row.received,
+      ...row.confirmation,
+    };
+  });
 }

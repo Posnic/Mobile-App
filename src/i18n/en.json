@@ -578,5 +578,8 @@
   "tillMenu": "Menu",
   "customAmount": "Custom amount",
   "recordSale": "Record sale",
-  "otherPayment": "Other payment"
+  "otherPayment": "Other payment",
+  "multiple": "Split",
+  "addPayment": "Add payment",
+  "remaining": "Remaining"
 }

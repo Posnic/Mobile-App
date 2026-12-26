@@ -80,6 +80,7 @@ export interface Customer {
   phone: string;
 }
 export interface Cart {
+  tenderPlan?: import("./tenders").TenderPlan;
   holdLabel?: string;
   id: string;
   lines: Line[];
@@ -134,6 +135,7 @@ export interface Shop {
     receiptPrint?: boolean;
   };
   discountLimit?: number;
+  tenderMethods?: import("./tenders").TenderMethod[];
   paymentMethods?: ("cash" | "card" | "upi")[];
   razorpay?: { id: string; test: boolean };
   upiAccounts: UpiAccount[];
@@ -156,6 +158,7 @@ export type GatewayPayment = (
     { status: "awaiting-provider" } | { status: "verified"; reference: string }
   );
 export type Payment =
+  | { method: "multiple"; rows: import("./tenders").SavedTender[] }
   | GatewayPayment
   | {
       method: "split";
