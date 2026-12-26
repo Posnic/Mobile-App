@@ -864,12 +864,20 @@ export class Repository {
       taxInclusive: shop.quickTaxInclusive,
     };
   }
-  async addQuick(price: number, name: string, cartId?: string) {
+  async addQuick(
+    price: number,
+    name: string,
+    cartId?: string,
+    receiptOnly = false,
+  ) {
     return this.serial(async () => {
       const shop = await this.authorized("quickSale");
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
       if (cartId && cart.id !== cartId) throw Error("emptyCart");
-      cart.lines.push(this.quickLine(shop, price, name));
+      cart.lines.push({
+        ...this.quickLine(shop, price, name),
+        ...(receiptOnly ? { receiptOnly: true } : {}),
+      });
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
     });
@@ -1178,7 +1186,8 @@ export class Repository {
           !cart ||
           cart.id !== cartId ||
           cart.lines.length ||
-          payment.method !== "cash"
+          payment.method !== "cash" ||
+          (shop.quickDefaults && shop.quickDefaults.method !== "cash")
         )
           throw Error("unavailable");
         cart.lines.push(this.quickLine(shop, quick.price, quick.name));
