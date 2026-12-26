@@ -461,6 +461,44 @@ test("resumed count shows fresh stock but retains its original revision for conf
   ]);
 });
 
+test("explicit recount requires a new quantity and uses the current stock revision", async ({
+  page,
+}) => {
+  const quantity = await startCountBeforeStockChange(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Back").click();
+  await button("Review · 1").click();
+  await button("Edit").click();
+  await expect(quantity).toHaveValue("7");
+  await button("Recount this item").click();
+  await expect(quantity).toHaveValue("");
+  await expect(quantity).toBeFocused();
+  await expect(button("Save")).toBeDisabled();
+  await button("Back").click();
+  await button("Review · 1").click();
+  await button("Edit").click();
+  await expect(quantity).toHaveValue("7");
+  await button("Recount this item").click();
+  await expect(page.getByText("On hand: 12 piece")).toBeVisible();
+  await quantity.fill("3");
+  await button("Save").click();
+  await button("Review · 1").click();
+  await page
+    .getByRole("textbox", { name: "Reason / reference" })
+    .fill("Recount");
+  await page.route("**/inventory/operations", (route) =>
+    route.fulfill({ status: 409, json: { message: "inventoryConflict" } }),
+  );
+  const request = page.waitForRequest(
+    (r) => r.url().endsWith("/inventory/operations") && r.method() === "POST",
+  );
+  await button("Submit for review").click();
+  expect((await request).postDataJSON().lines).toEqual([
+    { itemId: product.id, quantity: 3000, revision: "e".repeat(64) },
+  ]);
+});
+
 test("supplier selection filters later catalogue pages and preserves the receiving draft", async ({
   page,
 }) => {
