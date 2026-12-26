@@ -92,6 +92,7 @@ test("catalogue migration, indexed barcode lookup and visible pages stay bounded
           id,
           code: id,
           barcode: "000" + id,
+          ...(n === 10016 ? { barcodes: ["000" + id, "012345678905"] } : {}),
           name: n === 10016 ? "CAFÉ தமிழ்" : "Product " + id,
           category: n % 2 ? "Food" : "Drink",
         }),
@@ -132,6 +133,8 @@ test("catalogue migration, indexed barcode lookup and visible pages stay bounded
     const second = await repo.catalogue({ offset: 48 });
     assert.equal(second.items.length, 48);
     assert.equal(second.items[0]?.id, "00048");
+    assert.equal((await repo.scanItem("0012345678905", "ean13")).id, "10016");
+    await assert.rejects(repo.scanItem("0012345678905"), /noMatch/);
     await repo.scanProduct("00010016");
     assert.equal((await repo.load()).cart.lines[0]?.itemId, "10016");
     const plans = db

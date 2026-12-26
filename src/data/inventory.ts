@@ -19,6 +19,7 @@ export class InventoryStore {
       ":";
   }
   async drafts() {
+    await this.tail;
     const rows = await this.storage.list<InventoryDraft>(
       this.prefix + "draft:",
     );
@@ -105,6 +106,7 @@ export class InventoryStore {
     }
   }
   async discard(draft: InventoryDraft) {
+    await this.tail;
     if (
       draft.state !== "draft" &&
       draft.operation?.state !== "cancelled" &&
@@ -131,6 +133,7 @@ export class InventoryStore {
     offset = 0,
     limit = 200,
     filter?: InventoryFilter,
+    exactBarcode = "",
   ) {
     const active = await this.storage.get<{
       generation: string;
@@ -162,14 +165,20 @@ export class InventoryStore {
             (filter.kind === "suppliers" ? r.supplierId : r.categoryId) ===
               filter.id),
       )
-      .filter((r) =>
-        [
+      .filter((r) => {
+        // A later page can contain the only exact match among many similar codes.
+        if (exactBarcode)
+          return (
+            "tracked" in r &&
+            (r.barcode === exactBarcode || r.barcodes?.includes(exactBarcode))
+          );
+        return [
           r.name,
           ...("barcodes" in r && Array.isArray(r.barcodes) ? r.barcodes : []),
           "barcode" in r ? r.barcode : "",
           "sku" in r ? r.sku : "",
-        ].some((v) => v?.toLocaleLowerCase().includes(q)),
-      )
+        ].some((v) => v?.toLocaleLowerCase().includes(q));
+      })
       .slice(offset, offset + limit);
   }
 }

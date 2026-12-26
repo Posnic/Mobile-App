@@ -21,6 +21,7 @@ export interface ProductForm {
 export interface ProductDraft {
   id: string;
   form: ProductForm;
+  cameraFormat?: string;
   submitted: boolean;
 }
 export const emptyProduct = (): ProductForm => ({

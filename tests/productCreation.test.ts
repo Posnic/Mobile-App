@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { productPayload, emptyProduct } from "../src/domain/product";
+import { receiptHtml, receiptStatus } from "../src/services/receipt";
+import { receiptText } from "../src/services/receiptText";
 import { designedReceipt } from "../src/services/designedReceipt";
 import { trainingShop } from "../src/data/training";
 import contract from "../src/vendor/receiptContract";
@@ -80,8 +82,94 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
     tax: 0,
     payment: { method: "cash", received: 13000, change: 0 },
   };
+  const zoned = {
+    ...sale,
+    timeZone: "Asia/Kolkata",
+    createdAt: "2026-10-18T18:45:00Z",
+  };
+  const expected = new Date(zoned.createdAt).toLocaleString("en", {
+    timeZone: zoned.timeZone,
+  });
+  for (const output of [
+    receiptText(zoned, "Shop", "en", (k) => k),
+    receiptHtml(zoned, "Shop", (k) => k),
+    ...(["58", "80"] as const).map((width) =>
+      designedReceipt(zoned, shop, (k) => k, "en", width)!,
+    ),
+  ])
+    assert.ok(
+      output.replace(/<[^>]*>/g, "").includes(expected),
+      "reprints must preserve branch date and time",
+    );
+  const rejected: Sale = {
+    ...sale,
+    sync: "review",
+    receiptWording: {
+      locale: "en",
+      values: { review: "Manager check", receipt: "Receipt" },
+    },
+  };
+  const key = (k: string) => k;
+  assert.equal(
+    receiptStatus({ ...rejected, training: true }, key),
+    "trainingReceipt",
+  );
+  assert.equal(receiptStatus({ ...sale, sync: "synced" }, key), "receipt");
+  const outputs = [
+    receiptText(rejected, "Shop", "en", key),
+    receiptHtml(rejected, "Shop", key),
+    ...(["58", "80"] as const).map((width) =>
+      designedReceipt(rejected, shop, key, "en", width)!,
+    ),
+  ];
+  for (const output of outputs) {
+    assert.match(output, /Receipt · Manager check/);
+    assert.doesNotMatch(output, /offlineReceipt/);
+  }
   for (const format of ["58", "80"] as const) {
     const html = designedReceipt(sale, shop, (k) => k, "en", format)!;
+    const tendered: Sale = {
+      ...sale,
+      payment: { method: "cash", received: 20000, change: 7000 },
+      receiptWording: {
+        locale: "en",
+        values: { cashReceived: "Tendered", change: "Change due" },
+      },
+    };
+    const withChange = designedReceipt(tendered, shop, (k) => k, "en", format)!;
+    assert.match(withChange, />Tendered<\/span><span>[^<]*200\.00</);
+    assert.match(withChange, />Change due<\/span><span>[^<]*70\.00</);
+    assert.equal(withChange.match(/>Change due</g)?.length, 1);
+    const hidden = structuredClone(design) as typeof design & {
+      layouts: Record<
+        "58" | "80",
+        { blocks: { type: string; showPaymentMethod?: boolean }[] }
+      >;
+    };
+    for (const block of hidden.layouts[format].blocks) {
+      if (block.type === "totals") block.showPaymentMethod = false;
+    }
+    const privateShop = {
+      ...shop,
+      receiptProfile: {
+        ...shop.receiptProfile,
+        data: { ...shop.receiptProfile.data, receipt_designs: hidden },
+      },
+    };
+    assert.doesNotMatch(
+      designedReceipt(tendered, privateShop, (k) => k, "en", format)!,
+      />Tendered<|>Change due</,
+    );
+    assert.doesNotMatch(html, />cashReceived<|>change</);
+    const legacy = designedReceipt(
+      sale,
+      shop,
+      (k) => (k === "quantity" ? "Quantity" : k),
+      "en",
+      format,
+    )!;
+    assert.match(legacy, />Qty<\/th>/);
+    assert.match(legacy, /thead th.rd-number\{white-space:normal/);
     assert.match(html, /My supermarket/);
     assert.match(html, /Market road/);
     assert.match(html, /Custom footer/);
@@ -95,7 +183,11 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
     sale.receiptWording = {
       locale: "en",
       values: { offlineReceipt: "Saved receipt", cash: "Saved cash" },
-      sources: { Total: "Saved total", "Item name": "Saved item" },
+      sources: {
+        Total: "Saved total",
+        "Item name": "Saved item",
+        Qty: "Menge",
+      },
     };
     const reprint = designedReceipt(
       sale,
@@ -104,6 +196,7 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
       "en",
       format,
     )!;
+    assert.match(reprint, />Menge<\/th>/);
     assert.match(reprint, /Saved total/);
     assert.match(reprint, /Saved receipt/);
     assert.match(reprint, /Custom footer/);

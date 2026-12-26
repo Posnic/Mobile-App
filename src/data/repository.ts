@@ -1,4 +1,4 @@
-import { mobileUpiAccounts } from "../domain/payments";
+import { mobileUpiAccounts, paymentReferenceLimit } from "../domain/payments";
 import {
   catalogueCollector,
   type CatalogueQuery,
@@ -21,7 +21,11 @@ import type {
 import { quickCode, totals } from "../domain/money";
 import { receiptSources } from "../services/receiptWording";
 import { trainingItems, trainingShop } from "./training";
-import { resolveProductScan } from "../domain/scanning";
+import {
+  resolveProductScan,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import type { DirectPrintJob } from "../domain/types";
 import { receiptsToPrune, printNeedsAttention } from "../domain/retention";
 import { photoReady, photoScore, type PhotoDraft } from "../domain/photoOrders";
@@ -805,10 +809,20 @@ export class Repository {
       return cart.id;
     });
   }
-  async scanItem(input: string): Promise<Item> {
+  async scanItem(input: string, format?: string): Promise<Item> {
     const barcode = input.replace(/[\r\n]+$/, "");
-    const { items } = await this.catalogue({ barcode, limit: 2 });
-    return resolveProductScan(items, input);
+    // Keep both encodings on the same catalogue revision during a refresh.
+    return this.serial(async () => {
+      const { items } = await this.queryCatalogue({ barcode, limit: 2 });
+      const alternate = cameraAlternate(barcode, format);
+      const matches = alternate
+        ? combineScans(
+            items,
+            (await this.queryCatalogue({ barcode: alternate, limit: 2 })).items,
+          )
+        : items;
+      return resolveProductScan(matches, input, format);
+    });
   }
   async scanProduct(input: string): Promise<string> {
     const item = await this.scanItem(input);
@@ -1123,7 +1137,8 @@ export class Repository {
           payment.upiAmount <= 0 ||
           payment.cashAmount + payment.upiAmount !== amount.total ||
           (payment.status === "staff-confirmed" &&
-            (!payment.reference.trim() || payment.reference.length > 100))
+            (!payment.reference.trim() ||
+              payment.reference.length > paymentReferenceLimit))
         )
           throw Error("invalidAmount");
       } else if (
@@ -1146,11 +1161,16 @@ export class Repository {
         if (
           !shop.paymentMethods?.includes("card") ||
           payment.status !== "staff-confirmed" ||
-          (payment.reference && payment.reference.length > 100)
+          (payment.reference &&
+            payment.reference.length > paymentReferenceLimit)
         )
           throw new Error("unavailable");
       } else if (payment.status !== "awaiting-provider") {
-        if (payment.status !== "staff-confirmed") throw Error("upiUnavailable");
+        if (
+          payment.status !== "staff-confirmed" ||
+          payment.reference.length > paymentReferenceLimit
+        )
+          throw Error("upiUnavailable");
         const accountId = payment.account.id;
         const account = mobileUpiAccounts(shop).find(
           (a) => a.id === accountId && a.active,
@@ -1181,6 +1201,7 @@ export class Repository {
         payment,
         createdAt: new Date(this.now()).toISOString(),
         currency: shop.currency,
+        ...(shop.timeZone ? { timeZone: shop.timeZone } : {}),
         receipt: `${shop.mode === "training" ? "TRAIN" : "M"}-${cart.id.slice(0, 8)}-${sequence}`,
         training: shop.mode === "training",
         sync: shop.mode === "training" ? "synced" : "pending",
@@ -1209,6 +1230,8 @@ export class Repository {
             "trainingReceipt",
             "receipt",
             "offlineReceipt",
+            "review",
+            "split",
             "total",
             "tax",
             "cash",
@@ -1283,6 +1306,21 @@ export class Repository {
       return sale;
     });
   }
+  // Cancellation belongs to this draft only. Keep it separate from the
+  // immutable sale payload used by the server for idempotency.
+  private cancellingUpi: string | null = null;
+  async prepareUpiPoll(draftId: string, cancel = false): Promise<boolean> {
+    return this.serial(async () => {
+      if (cancel) this.cancellingUpi = draftId;
+      const draft = await this.store.get<Sale>("upi-draft");
+      if (!draft || draft.id !== draftId) throw Error("invalidServer");
+      if ((await this.store.get<string>("upi-cancel")) === draftId) return true;
+      if (this.cancellingUpi !== draftId) return false;
+      // If storage fails, retry this write before making any network request.
+      await this.store.batch([{ key: "upi-cancel", value: draftId }]);
+      return true;
+    });
+  }
   async resolveUpi(
     draft: Sale,
     ack: null | {
@@ -1309,15 +1347,20 @@ export class Repository {
         p.status !== "awaiting-provider"
       )
         throw Error("invalidServer");
-      const changes: Change[] = [{ key: "upi-draft", value: null }];
+      const changes: Change[] = [
+        { key: "upi-draft", value: null },
+        { key: "upi-cancel", value: null },
+      ];
       if (!ack) {
         await this.store.batch([
           ...changes,
           { key: "cart", value: { ...cart, id: this.uuid() } },
         ]);
+        this.cancellingUpi = null;
         return null;
       }
-      if (ack.payment.gatewayId !== p.gatewayId) throw Error("invalidServer");
+      if (!ack.serverId.trim() || ack.payment.gatewayId !== p.gatewayId)
+        throw Error("invalidServer");
       const sale: Sale = {
         ...saved,
         payment: { ...p, status: "verified", reference: ack.payment.reference },
@@ -1348,6 +1391,7 @@ export class Repository {
         { key: "receipt-sequence", value: sequence },
         { key: "cart", value: this.newCart() },
       ]);
+      this.cancellingUpi = null;
       return sale;
     });
   }
@@ -1363,6 +1407,7 @@ export class Repository {
   async prepareDirectPrint(
     saleId: string,
     reprint = false,
+    prepared?: Pick<DirectPrintJob, "printer" | "attempts">,
   ): Promise<DirectPrintJob> {
     return this.serial(async () => {
       const shop = await this.authorized("receiptPrint");
@@ -1381,10 +1426,25 @@ export class Repository {
       if (prior && !reprint && !["queued", "failed"].includes(prior.state))
         throw new Error("printCheckPaper");
       if (prior?.state === "sending") throw new Error("printCheckPaper");
+      // Permissions and PDF rendering happen before this serialized claim.
+      // A later printer choice or an intervening copy needs a fresh request.
+      const printer =
+        prior && !reprint ? prior.printer : settings.directPrinter;
+      if (prepared) {
+        if (prepared.attempts !== (prior?.attempts ?? 0))
+          throw new Error("printCheckPaper");
+        if (
+          settings.printer !== "bluetooth" ||
+          printer.address !== prepared.printer.address ||
+          printer.width !== prepared.printer.width ||
+          printer.cashDrawer !== prepared.printer.cashDrawer
+        )
+          throw new Error("printUnknown");
+      }
       const job: DirectPrintJob = {
         id: saleId,
         saleId,
-        printer: prior && !reprint ? prior.printer : settings.directPrinter,
+        printer,
         state: "sending",
         attempts: (prior?.attempts ?? 0) + 1,
         ...(!reprint &&
@@ -1487,6 +1547,7 @@ export class Repository {
     return this.serial(async () => {
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale) return;
+      if (!serverId.trim()) throw Error("savedLocally");
       await this.store.batch([
         { key: "sale:" + id, value: { ...sale, sync: "synced", serverId } },
         { key: "outbox:" + id, value: null },
@@ -1498,6 +1559,7 @@ export class Repository {
       if (!queued) await this.authorized("receiptPrint");
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale || sale.training) throw new Error("deviceUnavailable");
+      if (sale.sync === "review") throw new Error("review");
       if (await this.store.get("print:" + id))
         throw new Error("printCheckPaper");
       if (sale.tillPrint === "queued" && !queued) return;
@@ -1539,12 +1601,22 @@ export class Repository {
   }
   async retry(entry: Outbox, message: string, review = false) {
     return this.serial(async () => {
-      const attempts = entry.attempts + 1;
+      // A late failure must never recreate an acknowledged sale or undo a
+      // newer retry decision. Check inside the same queue as acknowledge().
+      const current = await this.store.get<Outbox>("outbox:" + entry.id);
+      if (
+        !current ||
+        current.state !== "pending" ||
+        current.saleId !== entry.saleId ||
+        current.attempts !== entry.attempts
+      )
+        return false;
+      const attempts = current.attempts + 1;
       const changes: Change[] = [
         {
           key: "outbox:" + entry.id,
           value: {
-            ...entry,
+            ...current,
             attempts,
             error: message,
             state: review ? "review" : "pending",
@@ -1558,10 +1630,15 @@ export class Repository {
         if (sale)
           changes.push({
             key: "sale:" + sale.id,
-            value: { ...sale, sync: "review" },
+            value: {
+              ...sale,
+              sync: "review",
+              ...(sale.tillPrint === "pending" ? { tillPrint: undefined } : {}),
+            },
           });
       }
       await this.store.batch(changes);
+      return true;
     });
   }
 }

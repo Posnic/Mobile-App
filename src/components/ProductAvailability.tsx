@@ -9,6 +9,7 @@ import type { InventoryApi } from "../services/inventory";
 
 export function ProductAvailability({
   items,
+  identifiersShown = false,
   shop,
   api,
   repo,
@@ -20,6 +21,7 @@ export function ProductAvailability({
 }: {
   t: (key: string) => string;
   items: InventoryItem[];
+  identifiersShown?: boolean;
   shop: Shop;
   api: InventoryApi;
   repo: Repository;
@@ -145,14 +147,17 @@ export function ProductAvailability({
             <Text style={{ ...text, fontWeight: "700" }}>{money(i)}</Text>
           </View>
           <Text style={{ color: colors.muted }}>
-            {t("availabilityPriceTax")} · SKU {i.sku || "—"}
+            {t("availabilityPriceTax")}
+            {(!identifiersShown || review) && " · SKU " + (i.sku || "—")}
           </Text>
-          <Text style={{ color: colors.muted }}>
-            {t("availabilityBarcode")}:{" "}
-            {[...new Set([i.barcode, ...(i.barcodes || [])])]
-              .filter(Boolean)
-              .join(" · ") || "—"}
-          </Text>
+          {(!identifiersShown || review) && (
+            <Text style={{ color: colors.muted }}>
+              {t("availabilityBarcode")}:{" "}
+              {[...new Set([i.barcode, ...(i.barcodes || [])])]
+                .filter(Boolean)
+                .join(" · ") || "—"}
+            </Text>
+          )}
           <Text style={{ color: colors.muted }}>
             {i.tracked
               ? [

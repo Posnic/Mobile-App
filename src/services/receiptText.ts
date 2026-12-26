@@ -1,3 +1,5 @@
+import { receiptTime } from "../domain/receiptTime";
+import { receiptStatus } from "./receipt";
 import { lineAmounts } from "../domain/money";
 import type { Sale } from "../domain/types";
 export function receiptText(
@@ -23,19 +25,13 @@ export function receiptText(
     }).format(n / 100);
   return [
     clean(shop),
-    t(
-      sale.training
-        ? "trainingReceipt"
-        : sale.sync === "synced"
-          ? "receipt"
-          : "offlineReceipt",
-    ),
+    clean(receiptStatus(sale, t)),
     clean(sale.receipt),
-    new Date(sale.createdAt).toLocaleString(locale),
+    receiptTime(sale, locale),
     "────────────────────",
     ...sale.cart.lines.map(
       (l) =>
-        `${clean(l.name)}${l.adjustment ? " (" + money(l.adjustment.original) + " → " + money(l.price) + ")" : ""} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
+        `${clean(l.name)}${l.adjustment ? " (" + money(l.adjustment.original) + " → " + money(l.price) + ")" : ""} × ${l.quantity}${l.unit ? " " + clean(l.unit) : ""}\n${money(lineAmounts(l).total)}`,
     ),
     "────────────────────",
     `${t("total")}: ${money(sale.total)}`,

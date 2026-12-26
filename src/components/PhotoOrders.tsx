@@ -1,3 +1,4 @@
+import { requirePhotoCamera } from "../platform/cameraSettings";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -9,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
 import * as Picker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { File } from "expo-file-system";
@@ -100,8 +101,7 @@ export function PhotoOrders({ repo, shop, t, back, imported, money }: Props) {
     }
   }
   async function capture(camera: boolean) {
-    if (camera && !(await Picker.requestCameraPermissionsAsync()).granted)
-      throw Error("cameraPermission");
+    if (camera) await requirePhotoCamera(t);
     const result = await (
       camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync
     )({
@@ -251,7 +251,7 @@ export function PhotoOrders({ repo, shop, t, back, imported, money }: Props) {
     action: () => void,
     primary = false,
     disabled = false,
-    icon?: React.ComponentProps<typeof Feather>["name"],
+    icon?: React.ComponentProps<typeof TillIcon>["name"],
   ) => (
     <Pressable
       accessibilityRole="button"
@@ -265,7 +265,7 @@ export function PhotoOrders({ repo, shop, t, back, imported, money }: Props) {
       ]}
     >
       {icon && (
-        <Feather name={icon} size={19} color={primary ? "white" : "#365643"} />
+        <TillIcon name={icon} size={19} color={primary ? "white" : "#365643"} />
       )}
       <Text style={[styles.buttonText, primary && { color: "white" }]}>
         {label}
@@ -279,7 +279,7 @@ export function PhotoOrders({ repo, shop, t, back, imported, money }: Props) {
         onPress={back}
         style={styles.button}
       >
-        <Feather name="arrow-left" size={19} color="#365643" />
+        <TillIcon name="arrow-left" size={19} color="#365643" />
         <Text style={styles.buttonText}>{t("photoBack")}</Text>
       </Pressable>
       <Text style={styles.title}>

@@ -1,3 +1,5 @@
+import { receiptTime } from "./domain/receiptTime";
+import { itemBarcodeTypes } from "./domain/scanning";
 import {
   verifiedToken,
   decision,
@@ -42,7 +44,8 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import Feather from "@expo/vector-icons/Feather";
+import { detailLabel, itemGlyph } from "./domain/display";
+import TillIcon, { NavigationRTL } from "./components/TillIcon";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "./platform/useScanPermission";
 import * as Crypto from "expo-crypto";
@@ -52,6 +55,7 @@ import { openStorage } from "./data/openStorage";
 import { Repository } from "./data/repository";
 import { useShopWording } from "./i18n/useShopWording";
 import {
+  cashShortcuts,
   lineAmounts,
   formatMoney,
   normalizeDigits,
@@ -60,7 +64,12 @@ import {
   quickCode,
   totals,
 } from "./domain/money";
-import { mobileUpiAccounts, selectedAccount, upiUri } from "./domain/payments";
+import {
+  mobileUpiAccounts,
+  paymentReferenceLimit,
+  selectedAccount,
+  upiUri,
+} from "./domain/payments";
 import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
@@ -140,7 +149,7 @@ type Screen =
   | "externalScanner"
   | "leaveTraining"
   | "pin";
-type IconName = React.ComponentProps<typeof Feather>["name"];
+type IconName = React.ComponentProps<typeof TillIcon>["name"];
 const uuid = () => Crypto.randomUUID();
 
 export default function App() {
@@ -191,9 +200,9 @@ function Till() {
   const [serverQuery, setServerQuery] = useState("");
   const [searchedQuery, setSearchedQuery] = useState("");
   const [serverSearched, setServerSearched] = useState(false);
-  const [serverReceipt, setServerReceipt] = useState<ServerReceipt | null>(
-    null,
-  );
+  const [serverReceipt, setServerReceipt] = useState<
+    (ServerReceipt & { availabilityStale?: boolean }) | null
+  >(null);
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [managerPin, setManagerPin] = useState("");
   const [priceEdit, setPriceEdit] = useState<{
@@ -280,7 +289,10 @@ function Till() {
   const [catalogueView, setCatalogueView] = useState<CatalogueResult | null>(
     null,
   );
-  const [codeMatches, setCodeMatches] = useState<Item[]>([]);
+  const [codeMatches, setCodeMatches] = useState<{
+    code: string;
+    items: Item[];
+  } | null>(null);
 
   const [locked, setLocked] = useState(false),
     [pinEnabled, setPinEnabled] = useState(false),
@@ -329,17 +341,40 @@ function Till() {
     [checked, setChecked] = useState(false),
     [reference, setReference] = useState(""),
     [selectedSale, setLastSale] = useState<Sale | null>(null);
+  // On compact phones Done can sit directly over New sale or Print.
+  // Ignore a second payment tap only on the newly saved receipt.
+  const [settlingReceipt, setSettlingReceipt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!settlingReceipt) return;
+    const timer = setTimeout(() => setSettlingReceipt(null), 700);
+    return () => clearTimeout(timer);
+  }, [settlingReceipt]);
+  const guardReceiptActions =
+    !receiptDetails &&
+    settlingReceipt !== null &&
+    settlingReceipt === selectedSale?.id;
   const lastSale =
     state?.sales.find((sale) => sale.id === selectedSale?.id) ?? selectedSale;
+  const reviewSale = lastSale?.sync === "review" && !lastSale.training;
+  const reviewReason = reviewSale
+    ? state?.outbox.find((entry) => entry.saleId === lastSale.id)?.error
+    : undefined;
   useEffect(() => setConfirmReprint(false), [selectedSale?.id]);
-  const [cameraPermission, requestCameraPermission] = useScanPermission();
   const scannerHandled = useRef(false),
     actionLock = useRef(false);
   const locale = state?.settings.locale ?? "en";
   const shopWords = useShopWording(state?.shop, locale, locked);
   const t = useMemo(() => translator(locale, shopWords), [locale, shopWords]);
+  const [cameraPermission, requestCameraPermission, cameraRecovery] =
+    useScanPermission(t);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
   const shop = state?.shop;
+  // Only pending entries are retried. A rejected receipt stays on this device
+  // for review even after a later sync successfully reconnects.
+  const reviewCount =
+    state?.outbox.filter((entry) => entry.state === "review").length ?? 0;
+  const pendingCount = (state?.outbox.length ?? 0) - reviewCount;
+  const showRetryHelp = pendingCount > 0 && isUnreachable(connectionError);
   useEffect(() => setManagerPin(""), [screen, locked]);
   useEffect(() => {
     if (shop?.capabilities.aiAssist) return;
@@ -388,7 +423,8 @@ function Till() {
     shop.paymentMethods?.includes("cash") &&
     shop.paymentMethods.includes("upi")
   );
-  const splitActive = splitEnabled && !!splitCash.trim();
+  // A permissions refresh must never convert a part-paid sale to full UPI.
+  const splitActive = !!splitCash.trim();
   let part = 0;
   if (splitActive) {
     try {
@@ -398,7 +434,9 @@ function Till() {
     }
   }
   const upiDue =
-    splitActive && (part <= 0 || part >= sum.total) ? 0 : sum.total - part;
+    splitActive && (!splitEnabled || part <= 0 || part >= sum.total)
+      ? 0
+      : sum.total - part;
   const account = shop ? selectedAccount(shop, accountId) : null;
   const gateway =
     shop?.mode === "live" &&
@@ -408,7 +446,31 @@ function Till() {
     shop.paymentMethods?.includes("upi")
       ? shop.razorpay
       : undefined;
+  // Refresh can replace a recipient without changing the account ID. Invalidate
+  // the old reference and approval before rendering the replacement QR.
+  const confirmationScope =
+    screen === "upi" || screen === "card"
+      ? JSON.stringify([
+          screen,
+          shop?.id,
+          shop?.branchId,
+          shop?.staffId,
+          state?.cart.id,
+          currency,
+          sum.total,
+          ...(screen === "upi"
+            ? [account?.id, account?.vpa, account?.name, gateway?.id, upiDue]
+            : []),
+        ])
+      : null;
+  const [previousScope, setPreviousScope] = useState(confirmationScope);
+  if (previousScope !== confirmationScope) {
+    setPreviousScope(confirmationScope);
+    setChecked(false);
+    setReference("");
+  }
   const [qr, setQr] = useState<{ image: string; expires: number } | null>(null);
+  const [qrImageFailed, setQrImageFailed] = useState(false);
   const [qrLogin, setQrLogin] = useState(false);
   const [qrError, setQrError] = useState(false);
   const [checkingQr, setCheckingQr] = useState(false);
@@ -435,16 +497,23 @@ function Till() {
       return;
     checkingRef.current = true;
     setCheckingQr(true);
-    if (cancel) setQr(null);
+    if (cancel) {
+      setQr(null);
+      setQrImageFailed(false);
+    }
     try {
+      const cancelling = await repo.prepareUpiPoll(draft.id, cancel);
       const response = await new PosnicApi(shop.baseUrl).collectUpi(
         draft,
-        cancel,
+        cancelling,
       );
       retryQr.current = { failures: 0, after: 0 };
       setQrError(false);
       if ("status" in response) {
-        setQr(response.status === "waiting" ? response : null);
+        const nextQr =
+          !cancelling && response.status === "waiting" ? response : null;
+        if (!nextQr) setQrImageFailed(false);
+        setQr(nextQr);
         if (response.status === "cancelled") {
           await repo.resolveUpi(draft, null);
           setScreen("payment");
@@ -562,12 +631,17 @@ function Till() {
       active = false;
     };
   }, [visibleImageSignature, locked]);
-  const refresh = useCallback(async () => {
-    if (repo) {
-      setState(await repo.load());
-      setDirectJobs(await repo.directPrintJobs());
-    }
-  }, [repo]);
+  const refresh = useCallback(
+    async (onLoaded?: () => void) => {
+      if (repo) {
+        setState(await repo.load());
+        // Keep basket and screen changes in the same render, before print I/O.
+        onLoaded?.();
+        setDirectJobs(await repo.directPrintJobs());
+      }
+    },
+    [repo],
+  );
   useEffect(() => setItemPage(0), [query, category, favouritesOnly]);
   // Loading the basket returns a fresh favourites array. Only its contents,
   // while filtering favourites, can change the catalogue query. Depending on
@@ -640,12 +714,12 @@ function Till() {
   ]);
   useEffect(() => {
     let active = true;
-    setCodeMatches([]);
-    if (!repo || locked || !code || screen !== "code") return;
+    setCodeMatches(null);
+    if (!repo || locked || !/^\d{1,6}$/.test(code) || screen !== "code") return;
     void repo
       .catalogue({ code: normalizeDigits(code), limit: 48 })
       .then((result) => {
-        if (active) setCodeMatches(result.items);
+        if (active) setCodeMatches({ code, items: result.items });
       })
       .catch(() => {
         if (active) setError("storageUnavailable");
@@ -667,6 +741,8 @@ function Till() {
     scannerInput.current?.clear();
     setScanResult("");
     if (next === "scanner") scannerHandled.current = false;
+    if (next === "serverReceipts" && screen === "receipts")
+      setServerReceipt(null);
     if (next === "cash") setCash("");
     if (next === "upi") setSplitCash("");
     if (next === "upi" || next === "card") {
@@ -800,6 +876,44 @@ function Till() {
     },
     [worker, repo, locked, confirmSignOut, choosingConnection],
   );
+  // The active sync may have read the outbox before checkout committed.
+  // Coalesce sales and reconnections during that sync, then drain once.
+  const [saleSyncPending, setSaleSyncPending] = useState(false);
+  useEffect(() => {
+    if (
+      !saleSyncPending ||
+      syncing ||
+      locked ||
+      confirmSignOut ||
+      choosingConnection ||
+      !worker ||
+      syncLock.current
+    )
+      return;
+    setSaleSyncPending(false);
+    void syncNow(true);
+  }, [
+    saleSyncPending,
+    syncing,
+    locked,
+    confirmSignOut,
+    choosingConnection,
+    worker,
+    syncNow,
+  ]);
+
+  // Inventory writes bypass the sale catalogue. Coalesce a scanning batch
+  // and wait for any older snapshot to finish before fetching the new one.
+  const [networkDisconnected, setNetworkDisconnected] = useState(false);
+  const [inventoryOffline, setInventoryOffline] = useState(false);
+  const [inventoryChanged, setInventoryChanged] = useState(false);
+  useEffect(() => {
+    if (!inventoryChanged || screen !== "sell" || syncing || locked || !worker)
+      return;
+    setInventoryChanged(false);
+    void syncNow(true);
+  }, [inventoryChanged, screen, syncing, locked, worker, syncNow]);
+
   const refreshList = useCallback(async () => {
     if (actionLock.current || locked || syncLock.current) return;
     setRefreshingList(true);
@@ -830,27 +944,28 @@ function Till() {
         ? "devices"
         : screen === "done" && receiptDetails
           ? "receipts"
-          : ["cash", "card", "upi"].includes(screen)
-            ? "payment"
-            : ["payment", "customer", "quantity"].includes(screen)
-              ? "cart"
-              : [
-                    "language",
-                    "printer",
-                    "devices",
-                    "connection",
+          : screen === "serverReceipts"
+            ? "receipts"
+            : ["cash", "card", "upi"].includes(screen)
+              ? "payment"
+              : ["payment", "customer", "quantity"].includes(screen)
+                ? "cart"
+                : [
+                      "language",
+                      "printer",
+                      "devices",
+                      "connection",
 
-                    "offlineData",
-                    "serverReceipts",
+                      "offlineData",
 
-                    "printAttention",
+                      "printAttention",
 
-                    "item",
-                    "leaveTraining",
-                    "pin",
-                  ].includes(screen) && shop
-                ? "more"
-                : "sell";
+                      "item",
+                      "leaveTraining",
+                      "pin",
+                    ].includes(screen) && shop
+                  ? "more"
+                  : "sell";
   const navigateBack = () => {
     if (busy || actionLock.current) return true;
     if (!shop && localSetup && screen !== "scanner" && screen !== "language") {
@@ -865,6 +980,13 @@ function Till() {
       return true;
     }
     if (locked || screen === "sell") return false;
+    if (screen === "serverReceipts" && serverReceipt) {
+      setServerReceipt(null);
+      setError("");
+      setNotice("");
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      return true;
+    }
     go(backTarget);
     return true;
   };
@@ -902,10 +1024,28 @@ function Till() {
     const listener = AppState.addEventListener("change", (value) => {
       if (value === "active") void syncNow(true);
     });
+    // Show loss of connectivity immediately without moving payment controls.
+    // Local tills do not require internet access. Only a device disconnect
+    // changes this hint, and a late initial reading must not replace an event.
+    let initialPending = true;
     const network = Network.addNetworkStateListener((value) => {
-      if (value.isConnected) void syncNow(true);
+      if (value.isConnected === undefined) return;
+      initialPending = false;
+      setNetworkDisconnected(!value.isConnected);
+      // Keep the reconnect request even if an older upload is still in flight.
+      if (value.isConnected) setSaleSyncPending(true);
     });
+    void Network.getNetworkStateAsync().then(
+      (value) => {
+        if (initialPending && value.isConnected !== undefined)
+          setNetworkDisconnected(!value.isConnected);
+      },
+      () => {
+        // Server sync still reports failures when network state is unavailable.
+      },
+    );
     return () => {
+      initialPending = false;
       clearInterval(timer);
       listener.remove();
       network.remove();
@@ -1179,7 +1319,7 @@ function Till() {
     });
     return () => listener.remove();
   }, [pinEnabled]);
-  async function run(fn: () => Promise<void>) {
+  async function run(fn: () => Promise<void>, next?: Screen) {
     if (actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
@@ -1187,7 +1327,7 @@ function Till() {
     setNotice("");
     try {
       await fn();
-      await refresh();
+      await refresh(next ? () => go(next) : undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "unknownError");
     } finally {
@@ -1223,10 +1363,10 @@ function Till() {
     setScreen("options");
   }
   const [unmatchedBarcode, setUnmatchedBarcode] = useState("");
-  async function acceptProductScan(value: string) {
+  async function acceptProductScan(value: string, format?: string) {
     let item: Item;
     try {
-      item = await repo!.scanItem(value);
+      item = await repo!.scanItem(value, format);
       setUnmatchedBarcode("");
     } catch (e) {
       if (e instanceof Error && e.message === "noMatch")
@@ -1311,6 +1451,7 @@ function Till() {
   }
   async function showReceipt(sale: Sale) {
     if (!state || !repo || !shop) return;
+    setSettlingReceipt(sale.id);
     setLastSale(sale);
     setReceiptDetails(false);
     setScreen("done");
@@ -1333,10 +1474,11 @@ function Till() {
         setDirectJobs(await repo.directPrintJobs());
       }
     }
-    void syncNow(true);
+    if (syncLock.current) setSaleSyncPending(true);
+    else void syncNow(true);
   }
   const icon = (glyph: IconName, size = 20) => (
-    <Feather name={glyph} size={size} color={palette.ink} />
+    <TillIcon name={glyph} size={size} color={palette.ink} />
   );
   const button = (
     label: string,
@@ -1420,6 +1562,27 @@ function Till() {
       />
     </View>
   );
+  const referenceTooLong = reference.length > paymentReferenceLimit;
+  const referenceField = (required: boolean) => (
+    <>
+      {field(
+        required ? t("reference") : t("reference") + " · " + t("optional"),
+        reference,
+        (value) => {
+          setReference(value);
+          setChecked(false);
+        },
+      )}
+      {referenceTooLong && (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.fieldLabel, { color: palette.danger }]}
+        >
+          {reference.length + " / " + paymentReferenceLimit}
+        </Text>
+      )}
+    </>
+  );
   const heading = (text: string) => (
     <Text accessibilityRole="header" style={styles.heading}>
       {text}
@@ -1437,9 +1600,13 @@ function Till() {
       <Text style={styles.value}>{value}</Text>
     </View>
   );
-  const back = (target: Screen = "sell") => (
+  const back = (target: Screen | (() => void) = "sell") => (
     <View style={styles.back}>
-      {iconButton("arrow-left", t("back"), () => go(target))}
+      {iconButton(
+        "arrow-left",
+        t("back"),
+        typeof target === "function" ? target : () => go(target),
+      )}
     </View>
   );
   const actionRow = (
@@ -1494,8 +1661,7 @@ function Till() {
     </Pressable>
   );
   const keypad = (
-    value: string,
-    onChange: (s: string) => void,
+    onChange: React.Dispatch<React.SetStateAction<string>>,
     moneyPad: boolean,
   ) => (
     <View style={styles.keypad}>
@@ -1522,27 +1688,31 @@ function Till() {
           style={({ pressed }) => [
             styles.key,
             moneyPad && { minHeight: dimensions.height < 760 ? 44 : 50 },
+            screen === "code" &&
+              !locked &&
+              dimensions.height < 780 && { minHeight: 48 },
             pressed && styles.pressed,
           ]}
           onPress={() => {
-            if (key === "delete") onChange(value.slice(0, -1));
-            else if (key === "clear") onChange("");
-            else if (key === "." && !value.includes("."))
-              onChange((value || "0") + ".");
-            else if (
-              key !== "." &&
-              value.length < (moneyPad ? 12 : 6) &&
-              (!moneyPad ||
-                !value.includes(".") ||
-                (value.split(".")[1]?.length ?? 0) < 2)
-            )
-              onChange(value + key);
+            // More than one key can arrive before React paints the next frame.
+            onChange((value) => {
+              if (key === "delete") return value.slice(0, -1);
+              if (key === "clear") return "";
+              if (value.length >= (moneyPad ? 12 : 6)) return value;
+              if (key === ".")
+                return value.includes(".") ? value : (value || "0") + ".";
+              if (moneyPad && (value.split(".")[1]?.length ?? 0) >= 2)
+                return value;
+              return value + key;
+            });
           }}
         >
           {key === "delete" ? (
             icon("delete", 24)
           ) : (
-            <Text style={styles.keyText}>
+            <Text
+              style={key === "clear" ? styles.clearKeyText : styles.keyText}
+            >
               {key === "clear" ? t("clear") : key}
             </Text>
           )}
@@ -1730,7 +1900,7 @@ function Till() {
                   setPin(normalizeDigits(value).replace(/\D/g, "").slice(0, 6)),
                 { numeric: true, secret: true },
               )}
-              {keypad(pin, setPin, false)}
+              {keypad(setPin, false)}
               {button(
                 t("unlock"),
                 () => void unlockSession(),
@@ -1791,7 +1961,7 @@ function Till() {
                   importantForAccessibility="no-hide-descendants"
                 >
                   <View style={styles.welcomeReceipt}>
-                    <Feather
+                    <TillIcon
                       name="shopping-bag"
                       size={32}
                       color={palette.accent}
@@ -1799,7 +1969,7 @@ function Till() {
                     <View style={styles.receiptRule} />
                     <View style={[styles.receiptRule, { width: 58 }]} />
                     <View style={styles.welcomeCheck}>
-                      <Feather
+                      <TillIcon
                         name="check"
                         size={22}
                         color={palette.onAccent}
@@ -2213,10 +2383,11 @@ function Till() {
           {heading(t(shop ? "scan" : "shopQr"))}
           {!cameraPermission?.granted ? (
             <>
-              {help(t("cameraPermission"))}
+              {help(t(cameraRecovery ? "cameraSettings" : "cameraPermission"))}
               {button(
-                t("allowCamera"),
-                () => void requestCameraPermission(),
+                t(cameraRecovery ?? "allowCamera"),
+                () =>
+                  void requestCameraPermission(cameraRecovery === "settings"),
                 true,
               )}
             </>
@@ -2224,18 +2395,8 @@ function Till() {
             <CameraView
               style={styles.camera}
               facing="back"
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  "qr",
-                  "ean13",
-                  "ean8",
-                  "code128",
-                  "code39",
-                  "upc_a",
-                  "upc_e",
-                ],
-              }}
-              onBarcodeScanned={({ data }) => {
+              barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+              onBarcodeScanned={({ data, type }) => {
                 if (scannerHandled.current) return;
                 scannerHandled.current = true;
                 if (!shop) {
@@ -2249,7 +2410,7 @@ function Till() {
                 } else {
                   go("sell");
                   void run(async () => {
-                    await acceptProductScan(data);
+                    await acceptProductScan(data, type);
                   });
                 }
               }}
@@ -2323,6 +2484,8 @@ function Till() {
     )
       return (
         <Inventory
+          onOfflineChange={setInventoryOffline}
+          onChanged={() => setInventoryChanged(true)}
           connectionError={connectionError}
           reconnect={() => {
             setInternetRequested(isLocalServer(shop.baseUrl!));
@@ -2673,10 +2836,12 @@ function Till() {
                               style={{ width: "100%", height: "100%" }}
                               resizeMode="cover"
                             />
-                          ) : (
+                          ) : itemGlyph(item.visual) ? (
                             <Text style={{ fontSize: 25 }}>
-                              {item.visual || "📦"}
+                              {itemGlyph(item.visual)}
                             </Text>
+                          ) : (
+                            icon("package", 25)
                           )}
                         </View>
                         {state.cart.lines.some(
@@ -2739,7 +2904,7 @@ function Till() {
                           justifyContent: "center",
                         }}
                       >
-                        <Feather
+                        <TillIcon
                           name="star"
                           size={18}
                           color={
@@ -2785,30 +2950,46 @@ function Till() {
                   onChangeText={setNote}
                   style={[styles.input, { margin: 0, minHeight: 44 }]}
                 />
-                {keypad(amount, setAmount, true)}
+                {keypad(setAmount, true)}
               </>
             )}
           </>
         );
       }
       case "code": {
-        const matches = codeMatches;
+        const resolved = codeMatches?.code === code ? codeMatches.items : null;
+        const matches = resolved ?? [];
         return (
           <>
-            {back()}
-            {field(
-              t("quickCode"),
-              code,
-              (s) => setCode(normalizeDigits(s).slice(0, 6)),
-              { numeric: true },
-            )}
-            {help(t("codeHelp"))}
-            {matches.length === 1
-              ? message(matches[0]!.name + " · " + money(matches[0]!.price))
-              : code
-                ? message(t(matches.length ? "multipleMatches" : "noMatch"))
-                : null}
-            {keypad(code, setCode, false)}
+            <View
+              style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}
+            >
+              {iconButton("arrow-left", t("back"), () => go("sell"))}
+              <View style={{ flex: 1 }}>
+                {field(
+                  t("quickCode"),
+                  code,
+                  (s) => setCode(normalizeDigits(s)),
+                  { numeric: true },
+                )}
+              </View>
+            </View>
+            {keypad(setCode, false)}
+            <View
+              accessibilityLiveRegion="polite"
+              style={{ minHeight: 60, justifyContent: "center" }}
+            >
+              {code && !/^\d{1,6}$/.test(code)
+                ? help(t("invalidCode"))
+                : !code
+                  ? help(t("codeHelp"))
+                  : null}
+              {matches.length === 1
+                ? message(matches[0]!.name + " · " + money(matches[0]!.price))
+                : code && resolved
+                  ? message(t(matches.length ? "multipleMatches" : "noMatch"))
+                  : null}
+            </View>
             {matches.length > 1
               ? matches.map((i) => button(i.name, () => void addItem(i)))
               : button(
@@ -2995,7 +3176,9 @@ function Till() {
                   money(line.adjustment?.original ?? line.price),
                 )}
                 {row(t("quantity"), String(line.quantity))}
-                {!!shop.discountLimit && help("−" + shop.discountLimit + "%")}
+                {!!shop.discountLimit &&
+                  shop.discountLimit < 100 &&
+                  row(t("maxDiscount"), shop.discountLimit + "%")}
                 {field(
                   t("price"),
                   priceEdit.value,
@@ -3006,7 +3189,7 @@ function Till() {
                   { numeric: true, testID: "adjust-price" },
                 )}
                 {field(
-                  t("description"),
+                  t("priceChangeReason"),
                   priceEdit.reason,
                   (v) => {
                     setManagerPin("");
@@ -3122,8 +3305,7 @@ function Till() {
                       : undefined,
                   );
                   setHoldDraft(null);
-                  go("held");
-                }),
+                }, "held"),
               false,
               !state.cart.lines.length,
             )}
@@ -3175,11 +3357,7 @@ function Till() {
             {heading(t("card"))}
             <Text style={styles.amount}>{money(sum.total)}</Text>
             {help(t("manualPayment"))}
-            {field(
-              t("reference") + " · " + t("optional"),
-              reference,
-              setReference,
-            )}
+            {referenceField(false)}
             <View style={styles.row}>
               <Text style={[styles.body, { flex: 1 }]}>
                 {t("confirmPayment")}
@@ -3194,7 +3372,9 @@ function Till() {
               t("recordPayment"),
               () => void finish("card"),
               true,
-              !checked || !shop.paymentMethods?.includes("card"),
+              !checked ||
+                referenceTooLong ||
+                !shop.paymentMethods?.includes("card"),
             )}
           </>
         );
@@ -3209,15 +3389,7 @@ function Till() {
               testID: "cash-received",
             })}
             <View style={styles.categories}>
-              {[
-                sum.total,
-                ...(currency === "INR"
-                  ? [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
-                  : [10000, 20000, 50000, 100000]
-                )
-                  .filter((n) => n > sum.total)
-                  .slice(0, 3),
-              ].map((value) => (
+              {cashShortcuts(sum.total, currency).map((value) => (
                 <Pressable
                   key={value}
                   style={styles.chip}
@@ -3245,6 +3417,15 @@ function Till() {
           </>
         );
       case "upi": {
+        if (splitActive && !splitEnabled)
+          return (
+            <>
+              {back("payment")}
+              {message(t("splitDisabled"))}
+              {row(t("total"), money(sum.total))}
+              {part > 0 && row(t("cashReceived"), money(part))}
+            </>
+          );
         if (gateway)
           return (
             <>
@@ -3270,6 +3451,7 @@ function Till() {
                   void run(async () => {
                     setQr(null);
                     setQrError(false);
+                    setQrImageFailed(false);
                     await repo!.checkout(state.cart.id, {
                       ...(splitActive
                         ? {
@@ -3363,16 +3545,7 @@ function Till() {
                   <QRCode value={uri} size={210} />
                 </View>
                 {help(t("manualPayment"))}
-                {field(
-                  splitActive
-                    ? t("reference")
-                    : t("reference") + " · " + t("optional"),
-                  reference,
-                  (v) => {
-                    setReference(v);
-                    setChecked(false);
-                  },
-                )}
+                {referenceField(splitActive)}
                 <View style={styles.row}>
                   <Text style={[styles.body, { flex: 1 }]}>
                     {t("confirmPayment")}
@@ -3389,8 +3562,8 @@ function Till() {
                   true,
                   !checked ||
                     !shop.permissions.manualUpi ||
-                    (splitActive &&
-                      (!reference.trim() || reference.length > 100 || !upiDue)),
+                    referenceTooLong ||
+                    (splitActive && (!reference.trim() || !upiDue)),
                 )}
               </>
             ) : (
@@ -3407,8 +3580,8 @@ function Till() {
               <>
                 {!receiptDetails && (
                   <View style={styles.center}>
-                    {icon("check", 28)}
-                    {heading(t("saved"))}
+                    {icon(reviewSale ? "alert-circle" : "check", 28)}
+                    {heading(t(reviewSale ? "review" : "saved"))}
                   </View>
                 )}
                 {lastSale.payment.method === "upi" &&
@@ -3457,21 +3630,30 @@ function Till() {
                   formatMoney(lastSale.total, lastSale.currency, locale),
                 )}
                 {message(
-                  t(
-                    lastSale.training
-                      ? "training"
-                      : lastSale.sync === "synced"
-                        ? "synced"
-                        : "savedLocally",
-                  ),
+                  reviewSale
+                    ? t("savedLocally") + " · " + t("review")
+                    : t(
+                        lastSale.training
+                          ? "training"
+                          : lastSale.sync === "synced"
+                            ? "synced"
+                            : "savedLocally",
+                      ),
                 )}
-                <Text selectable style={styles.body} testID="receipt-number">
+                {reviewReason &&
+                  reviewReason !== connectionError &&
+                  help(t(reviewReason))}
+                <Text
+                  selectable
+                  style={[styles.body, styles.reference]}
+                  testID="receipt-number"
+                >
                   {lastSale.receipt}
                 </Text>
                 {receiptDetails && (
                   <View testID="sale-lines">
                     {help(
-                      new Date(lastSale.createdAt).toLocaleString(locale, {
+                      receiptTime(lastSale, locale, {
                         dateStyle: "medium",
                         timeStyle: "long",
                       }),
@@ -3563,6 +3745,7 @@ function Till() {
                   </Text>
                 )}
                 {lastSale.tillPrint &&
+                  !reviewSale &&
                   shop.capabilities.printStatus &&
                   button(
                     t("refresh"),
@@ -3576,6 +3759,45 @@ function Till() {
                     false,
                     shop.permissions.receiptPrint !== true,
                     "refresh-print-status",
+                  )}
+                {receiptDetails &&
+                  !lastSale.training &&
+                  lastSale.sync === "synced" &&
+                  shop.mode === "live" &&
+                  shop.baseUrl &&
+                  (lastSale.payment.method === "cash" ||
+                    lastSale.payment.status === "verified") &&
+                  button(
+                    t("returnAmount") + " / " + t("exchangeTitle"),
+                    () =>
+                      void run(async () => {
+                        const page = await new PosnicApi(
+                          shop.baseUrl!,
+                        ).receipts(shop, lastSale.receipt);
+                        // Receipt numbers can recur on another phone. Never
+                        // act on a fuzzy match or the first search result.
+                        const match = page.receipts.find(
+                          (r) =>
+                            r.id === lastSale.id &&
+                            r.receipt === lastSale.receipt &&
+                            r.currency === lastSale.currency &&
+                            r.total === lastSale.total &&
+                            r.method === lastSale.payment.method,
+                        );
+                        if (!match) throw new Error("receiptNotFound");
+                        if (!match.returnJournal && !match.pendingRefund)
+                          throw new Error("refundAtTill");
+                        setServerQuery(lastSale.receipt);
+                        setSearchedQuery(lastSale.receipt);
+                        setServerReceipts([match]);
+                        setServerCursor(null);
+                        setServerSearched(true);
+                        setServerReceipt(match);
+                        go("serverReceipts");
+                      }),
+                    false,
+                    busy,
+                    "receipt-returns",
                   )}
                 {receiptDetails && receiptOrder.current.length > 1 && (
                   <View style={styles.row}>
@@ -3621,7 +3843,7 @@ function Till() {
                     go("sell");
                   },
                   true,
-                  false,
+                  guardReceiptActions,
                   "new-sale",
                 )}
                 {button(
@@ -3653,7 +3875,9 @@ function Till() {
                       }
                     }),
                   false,
-                  shop.permissions.receiptPrint !== true,
+                  guardReceiptActions ||
+                    shop.permissions.receiptPrint !== true ||
+                    (reviewSale && state.settings.printer === "till"),
                 )}
               </>
             ) : (
@@ -3676,12 +3900,8 @@ function Till() {
               <Pressable
                 key={cart.id}
                 style={styles.menu}
-                onPress={() =>
-                  void run(async () => {
-                    await repo.resume(cart.id);
-                    go("cart");
-                  })
-                }
+                disabled={busy}
+                onPress={() => void run(() => repo.resume(cart.id), "cart")}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.body}>
@@ -3760,9 +3980,11 @@ function Till() {
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.body}>{sale.receipt}</Text>
+                    <Text style={[styles.body, styles.reference]}>
+                      {sale.receipt}
+                    </Text>
                     <Text style={styles.small}>
-                      {new Date(sale.createdAt).toLocaleString(locale, {
+                      {receiptTime(sale, locale, {
                         day: "numeric",
                         month: "short",
                         hour: "2-digit",
@@ -3929,50 +4151,88 @@ function Till() {
       case "serverReceipts":
         return (
           <>
-            {back("receipts")}
-            {heading(t("olderReceipts"))}
-            {help(t("ownReceipts"))}
-            {field(
-              t("receipts") + " · " + t("customer"),
-              serverQuery,
-              (value) => {
-                setServerQuery(value);
-                setServerSearched(false);
-                setServerReceipt(null);
-                setServerReceipts([]);
-                setServerCursor(null);
-              },
+            {back(navigateBack)}
+            {!serverReceipt && (
+              <>
+                {heading(t("olderReceipts"))}
+                {help(t("ownReceipts"))}
+                {field(
+                  t("receipts") + " · " + t("customer"),
+                  serverQuery,
+                  (value) => {
+                    setServerQuery(value);
+                    setServerSearched(false);
+                    setServerReceipt(null);
+                    setServerReceipts([]);
+                    setServerCursor(null);
+                  },
+                )}
+                {button(
+                  t("olderReceipts"),
+                  () =>
+                    void run(async () => {
+                      Keyboard.dismiss();
+                      setServerReceipt(null);
+                      setServerReceipts([]);
+                      setServerCursor(null);
+                      setServerSearched(false);
+                      const page = await new PosnicApi(shop.baseUrl!).receipts(
+                        shop,
+                        serverQuery,
+                      );
+                      setServerReceipts(page.receipts);
+                      setServerCursor(page.next);
+                      setSearchedQuery(serverQuery);
+                      setServerSearched(true);
+                    }),
+                  true,
+                  busy || shop.mode === "training" || !shop.baseUrl,
+                )}
+                {serverSearched &&
+                  !serverReceipts.length &&
+                  help(
+                    t(searchedQuery.trim() ? "receiptNotFound" : "noReceipts"),
+                  )}
+              </>
             )}
-            {button(
-              t("olderReceipts"),
-              () =>
-                void run(async () => {
-                  Keyboard.dismiss();
-                  setServerReceipt(null);
-                  setServerReceipts([]);
-                  setServerCursor(null);
-                  setServerSearched(false);
-                  const page = await new PosnicApi(shop.baseUrl!).receipts(
-                    shop,
-                    serverQuery,
-                  );
-                  setServerReceipts(page.receipts);
-                  setServerCursor(page.next);
-                  setSearchedQuery(serverQuery);
-                  setServerSearched(true);
-                }),
-              true,
-              busy || shop.mode === "training" || !shop.baseUrl,
-            )}
-            {serverSearched &&
-              !serverReceipts.length &&
-              help(t(searchedQuery.trim() ? "receiptNotFound" : "noReceipts"))}
             {serverReceipt ? (
               <>
-                {heading(serverReceipt.receipt)}
-                {!!serverReceipt.billNumber && help(serverReceipt.billNumber)}
+                <Text
+                  selectable
+                  accessibilityRole="header"
+                  style={[styles.heading, styles.reference]}
+                >
+                  {serverReceipt.receipt}
+                </Text>
+                {serverReceipt.pendingRefund &&
+                  (!serverReceipt.returnJournal ||
+                    !serverReceipt.returnIds) && (
+                    <View
+                      accessibilityRole="alert"
+                      style={styles.refundWarning}
+                    >
+                      {serverReceipt.pendingRefund.replacement && (
+                        <Text style={styles.body}>{t("exchangeWait")}</Text>
+                      )}
+                      <Text style={[styles.body, { color: palette.danger }]}>
+                        {t("refundCheckWarning")}
+                      </Text>
+                      {serverReceipt.method !== "cash" && (
+                        <Text style={styles.body}>{t("refundSafety")}</Text>
+                      )}
+                    </View>
+                  )}
+                {!!serverReceipt.billNumber && (
+                  <Text
+                    selectable
+                    testID="bill-reference"
+                    style={[styles.help, styles.reference]}
+                  >
+                    {serverReceipt.billNumber}
+                  </Text>
+                )}
                 {help(
-                  new Date(serverReceipt.createdAt).toLocaleString(locale, {
+                  receiptTime(serverReceipt, locale, {
                     dateStyle: "medium",
                     timeStyle: "long",
                   }),
@@ -4004,6 +4264,19 @@ function Till() {
                         locale,
                       ),
                     )}
+                    {!serverReceipt.availabilityStale &&
+                      !serverReceipt.pendingRefund &&
+                      !!serverReceipt.returnJournal &&
+                      !!serverReceipt.returnIds?.length &&
+                      line.returnableQuantity !== undefined &&
+                      Number.isSafeInteger(line.quantity) &&
+                      line.returnableQuantity <= line.quantity &&
+                      help(
+                        t("returnableUnits") +
+                          " · " +
+                          line.returnableQuantity +
+                          (line.unit ? " " + line.unit : ""),
+                      )}
                   </View>
                 ))}
                 {row(
@@ -4023,7 +4296,15 @@ function Till() {
                       locale,
                     ),
                   )}
-                {help(t(serverReceipt.method))}
+                {/* A replacement is booked at full value. Only the exchange
+                    confirmation knows the net cash paid or returned. */}
+                {help(
+                  t(
+                    serverReceipt.exchangeReturn
+                      ? "replacement"
+                      : serverReceipt.method,
+                  ),
+                )}
                 {serverReceipt.verifiedUpi &&
                   help(
                     t("providerVerified") + " · " + serverReceipt.verifiedUpi,
@@ -4051,7 +4332,8 @@ function Till() {
                       {!serverReceipt.verifiedUpi && help(t("unverified"))}
                     </>
                   )}
-                {serverReceipt.method === "cash" &&
+                {!serverReceipt.exchangeReturn &&
+                  serverReceipt.method === "cash" &&
                   serverReceipt.received != null &&
                   serverReceipt.change != null && (
                     <>
@@ -4091,6 +4373,18 @@ function Till() {
                       serverReceipt.returnJournal,
                     ])}
                     receipt={serverReceipt}
+                    invalidateResults={() => {
+                      // A confirmation may have committed even if the reply was lost.
+                      // Keep the receipt and retry details, but hide the old balance.
+                      setServerReceipt((current) =>
+                        current === serverReceipt
+                          ? { ...current, availabilityStale: true }
+                          : current,
+                      );
+                      setServerReceipts([]);
+                      setServerCursor(null);
+                      setServerSearched(false);
+                    }}
                     snapshotVersion={shop.snapshotVersion}
                     search={
                       serverReceipt.canExchange &&
@@ -4111,7 +4405,7 @@ function Till() {
                     button={button}
                   />
                 )}
-                {button(t("back"), () => setServerReceipt(null))}
+                {button(t("back"), navigateBack)}
               </>
             ) : (
               <>
@@ -4121,14 +4415,35 @@ function Till() {
                     style={styles.menu}
                     accessibilityRole="button"
                     accessibilityLabel={receipt.receipt}
+                    accessibilityHint={
+                      receipt.returnIds?.length
+                        ? t("recordedReturns") +
+                          " · " +
+                          receipt.returnIds.length
+                        : undefined
+                    }
                     onPress={() => setServerReceipt(receipt)}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.body}>{receipt.receipt}</Text>
-                      {!!receipt.billNumber && help(receipt.billNumber)}
+                      <Text style={[styles.body, styles.reference]}>
+                        {receipt.receipt}
+                      </Text>
+                      {!!receipt.billNumber && (
+                        <Text style={[styles.help, styles.reference]}>
+                          {receipt.billNumber}
+                        </Text>
+                      )}
+                      {!!receipt.returnIds?.length &&
+                        help(
+                          t("recordedReturns") +
+                            " · " +
+                            receipt.returnIds.length,
+                        )}
                       <Text style={styles.small}>
-                        {new Date(receipt.createdAt).toLocaleString(locale)} ·{" "}
-                        {receipt.customer}
+                        {detailLabel(
+                          receiptTime(receipt, locale),
+                          receipt.customer,
+                        )}
                       </Text>
                     </View>
                     <Text style={styles.value}>
@@ -4168,7 +4483,8 @@ function Till() {
                   t("productImages"),
                   imageReadyCount + " / " + state.catalogue.imageCount,
                 )}
-                {row(t("pending"), String(state.outbox.length))}
+                {row(t("pending"), String(pendingCount))}
+                {reviewCount > 0 && row(t("review"), String(reviewCount))}
                 {diskUsage &&
                   row(
                     t("appStorage"),
@@ -4236,7 +4552,9 @@ function Till() {
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.body}>{sale.receipt}</Text>
+                    <Text style={[styles.body, styles.reference]}>
+                      {sale.receipt}
+                    </Text>
                     <Text style={styles.small}>
                       {job.printer.name} ·{" "}
                       {new Date(job.updatedAt).toLocaleString(locale)}
@@ -4448,14 +4766,8 @@ function Till() {
                 "printAttention",
                 String(directJobs.filter(printNeedsAttention).length),
               )}
-            {row(
-              t("pending"),
-              String(state.outbox.filter((e) => e.state === "pending").length),
-            )}
-            {row(
-              t("review"),
-              String(state.outbox.filter((e) => e.state === "review").length),
-            )}
+            {row(t("pending"), String(pendingCount))}
+            {row(t("review"), String(reviewCount))}
             {help(t("offlineReady"))}
             {help(t("wifiFirst"))}
             {connectionError &&
@@ -4466,7 +4778,7 @@ function Till() {
               true,
               shop.mode === "training" || syncing,
             )}
-            {help(t("keepSelling"))}
+            {showRetryHelp && help(t("keepSelling"))}
             {state.outbox.map((entry) => {
               const sale = state.sales.find((s) => s.id === entry.saleId);
               return (
@@ -4999,12 +5311,29 @@ function Till() {
                 accessibilityLabel="Razorpay UPI QR"
                 style={{ width: 256, height: 256 }}
                 resizeMode="contain"
+                key={qr.image}
                 source={{ uri: qr.image }}
+                onLoad={() => setQrImageFailed(false)}
+                onError={() => {
+                  setQrImageFailed(true);
+                  // Remove the failed image so a retry can load the same URL.
+                  setQr((current) =>
+                    current?.image === qr.image ? null : current,
+                  );
+                }}
               />
             </View>
           )}
-          {message(
-            qrError ? t("qrUnknown") : qr ? t("qrWaiting") : t("qrChecking"),
+          {qrImageFailed && !qrError ? (
+            <View style={styles.message}>
+              <Text accessibilityRole="alert" style={styles.body}>
+                {t("qrImageError")}
+              </Text>
+            </View>
+          ) : (
+            message(
+              qrError ? t("qrUnknown") : qr ? t("qrWaiting") : t("qrChecking"),
+            )
           )}
           {qrLogin ? (
             <>
@@ -5051,6 +5380,12 @@ function Till() {
                       ),
                     });
                     setPassword("");
+                    // Sign-in verified the same shop, branch and cashier. Refresh
+                    // suspended grants even if an older sync is still finishing.
+                    setConnectionError((reason) =>
+                      reason === "serverSignIn" ? "" : reason,
+                    );
+                    setSaleSyncPending(true);
                     setQrLogin(false);
                   }),
                 true,
@@ -5071,7 +5406,64 @@ function Till() {
       </SafeAreaView>
     );
   }
-  return (
+  // A background sync can change status between touch-down and release.
+  // Keep the status chip visible and put transient details below payment actions.
+  const keepCheckoutStable =
+    ["cart", "payment", "cash", "card", "upi", "serverReceipts"].includes(
+      screen,
+    ) &&
+    (!connectionError ||
+      connectionError === "savedLocally" ||
+      isUnreachable(connectionError));
+  const connectionBanner = shop?.mode === "live" &&
+    (connectionError ||
+      (!!state?.outbox.length &&
+        screen !== "item" &&
+        screen !== "inventory")) && (
+      <View style={styles.message} accessibilityLiveRegion="polite">
+        <Text style={styles.small}>
+          {verifiedArrival
+            ? t("currentBranch") +
+              " · " +
+              shop.branchName +
+              " · " +
+              t("offlineWorking")
+            : connectionError
+              ? describeConnection(
+                  t,
+                  connectionError === "grantExpired" && screen === "item"
+                    ? "itemAccessExpired"
+                    : connectionError,
+                  shop.baseUrl,
+                )
+              : ""}
+          {isUnreachable(connectionError) &&
+          shop.baseUrl &&
+          isLocalServer(shop.baseUrl)
+            ? " · " + t("localAddressHelp")
+            : ""}
+          {screen === "inventory" && isUnreachable(connectionError)
+            ? " · " + t("inventoryOnlineConfirm")
+            : ""}
+          {screen !== "item" &&
+            screen !== "inventory" &&
+            !!state?.outbox.length && (
+              <>
+                {connectionError ? " · " : ""}
+                {[
+                  reviewCount > 0 &&
+                    t("review") + " · " + reviewCount + " · " + t("connection"),
+                  pendingCount > 0 && pendingCount + " " + t("waitingToSend"),
+                  showRetryHelp && t("keepSelling"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </>
+            )}
+        </Text>
+      </View>
+    );
+  const layout = (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />
       <KeyboardAvoidingView
@@ -5116,7 +5508,7 @@ function Till() {
                   >
                     {shop.branchName || shop.name}
                   </Text>
-                  <Feather
+                  <TillIcon
                     name="chevron-down"
                     size={16}
                     color={palette.accent}
@@ -5177,7 +5569,7 @@ function Till() {
                           : palette.line,
                     }}
                   >
-                    <Feather
+                    <TillIcon
                       name={local ? "wifi" : "globe"}
                       size={21}
                       color={
@@ -5195,14 +5587,23 @@ function Till() {
                 accessibilityRole="button"
                 accessibilityLabel={t("connection")}
                 onPress={() => go("connection")}
-                style={styles.status}
+                style={[
+                  styles.status,
+                  keepCheckoutStable && {
+                    width: 112,
+                    justifyContent: "center",
+                  },
+                ]}
               >
                 <View
                   style={[
                     styles.statusDot,
                     {
                       backgroundColor:
-                        connectionError || state?.outbox.length
+                        connectionError ||
+                        networkDisconnected ||
+                        inventoryOffline ||
+                        state?.outbox.length
                           ? palette.muted
                           : palette.accent,
                     },
@@ -5217,64 +5618,23 @@ function Till() {
                   {t(
                     shop.mode === "training"
                       ? "training"
-                      : connectionError
-                        ? verifiedArrival || isUnreachable(connectionError)
-                          ? "offlineWorking"
-                          : "review"
-                        : state?.outbox.length
-                          ? "pending"
-                          : "ready",
+                      : reviewCount > 0
+                        ? "review"
+                        : connectionError && connectionError !== "savedLocally"
+                          ? verifiedArrival || isUnreachable(connectionError)
+                            ? "offlineWorking"
+                            : "review"
+                          : state?.outbox.length
+                            ? "pending"
+                            : networkDisconnected || inventoryOffline
+                              ? "offlineWorking"
+                              : "ready",
                   )}
                 </Text>
               </Pressable>
             )}
           </View>
-          {shop?.mode === "live" &&
-            (connectionError ||
-              (!!state?.outbox.length &&
-                screen !== "item" &&
-                screen !== "inventory")) && (
-              <View style={styles.message} accessibilityLiveRegion="polite">
-                <Text style={styles.small}>
-                  {verifiedArrival
-                    ? t("currentBranch") +
-                      " · " +
-                      shop.branchName +
-                      " · " +
-                      t("offlineWorking")
-                    : connectionError
-                      ? describeConnection(
-                          t,
-                          connectionError === "grantExpired" &&
-                            screen === "item"
-                            ? "itemAccessExpired"
-                            : connectionError,
-                          shop.baseUrl,
-                        )
-                      : ""}
-                  {isUnreachable(connectionError) &&
-                  shop.baseUrl &&
-                  isLocalServer(shop.baseUrl)
-                    ? " · " + t("localAddressHelp")
-                    : ""}
-                  {screen === "inventory" && isUnreachable(connectionError)
-                    ? " · " + t("inventoryOnlineConfirm")
-                    : ""}
-                  {screen !== "item" &&
-                    screen !== "inventory" &&
-                    !!state?.outbox.length && (
-                      <>
-                        {connectionError ? " · " : ""}
-                        {
-                          state.outbox.filter((e) => e.state === "pending")
-                            .length
-                        }{" "}
-                        {t("waitingToSend")} · {t("keepSelling")}
-                      </>
-                    )}
-                </Text>
-              </View>
-            )}
+          {!keepCheckoutStable && connectionBanner}
           {error && state && !locked && (
             <View accessibilityRole="alert" style={styles.error}>
               <Text style={[styles.body, { color: palette.danger, flex: 1 }]}>
@@ -5316,6 +5676,13 @@ function Till() {
               screen === "externalScanner" ? "none" : undefined
             }
             scrollRef={scrollRef}
+            revealFields={
+              screen === "inventory" ||
+              (screen === "cart" && !!priceEdit) ||
+              screen === "serverReceipts" ||
+              screen === "item" ||
+              shop?.permissions.sell === false
+            }
             width={dimensions.width}
             rtl={rtl}
             canGoBack={screen !== "sell" && !locked}
@@ -5336,7 +5703,7 @@ function Till() {
               ) : undefined
             }
             contentContainerStyle={
-              screen === "quick"
+              screen === "quick" || screen === "code"
                 ? [
                     styles.content,
                     { paddingVertical: 6, paddingBottom: 6, gap: 6 },
@@ -5345,6 +5712,7 @@ function Till() {
             }
           >
             {content()}
+            {keepCheckoutStable && connectionBanner}
           </GestureScroll>
           {screen === "quick" &&
             shop?.permissions.sell &&
@@ -5392,7 +5760,7 @@ function Till() {
                   backgroundColor: palette.accent,
                 }}
               >
-                <Feather name="zap" size={21} color={palette.onAccent} />
+                <TillIcon name="zap" size={21} color={palette.onAccent} />
               </Pressable>
             )}
           {shop?.permissions.sell &&
@@ -5417,7 +5785,7 @@ function Till() {
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Feather
+                  <TillIcon
                     name="shopping-bag"
                     size={21}
                     color={
@@ -5437,7 +5805,7 @@ function Till() {
                       <Text style={styles.checkoutTotal}>
                         {money(sum.total)}
                       </Text>
-                      <Feather
+                      <TillIcon
                         name="arrow-right"
                         size={20}
                         color={palette.onAccent}
@@ -5484,7 +5852,7 @@ function Till() {
                     onPress={() => go(nav.target)}
                     style={[styles.navItem, selected && styles.chipActive]}
                   >
-                    <Feather
+                    <TillIcon
                       name={nav.glyph}
                       size={20}
                       color={selected ? palette.accent : palette.muted}
@@ -5506,6 +5874,7 @@ function Till() {
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+  return <NavigationRTL.Provider value={rtl}>{layout}</NavigationRTL.Provider>;
 }
 function safeAmount(value: string) {
   try {
@@ -5695,6 +6064,10 @@ function makeStyles(p: {
       letterSpacing: -0.6,
       marginVertical: 8,
     },
+    reference: {
+      fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+      writingDirection: "ltr",
+    },
     help: { fontSize: 14, lineHeight: 21, color: p.muted, marginVertical: 4 },
     body: { fontSize: 16, lineHeight: 23, color: p.ink },
     value: { fontSize: 17, fontWeight: "600", color: p.ink },
@@ -5767,6 +6140,12 @@ function makeStyles(p: {
       padding: 14,
       borderRadius: 12,
       marginVertical: 4,
+    },
+    refundWarning: {
+      gap: 6,
+      paddingVertical: 10,
+      borderBottomColor: p.line,
+      borderBottomWidth: 1,
     },
     error: {
       padding: 12,
@@ -5857,7 +6236,12 @@ function makeStyles(p: {
       marginVertical: 18,
       letterSpacing: -1,
     },
-    keypad: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    keypad: {
+      direction: "ltr",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
     key: {
       width: "30%",
       flexGrow: 1,
@@ -5870,6 +6254,12 @@ function makeStyles(p: {
       alignItems: "center",
     },
     keyText: { fontSize: 24, color: p.ink },
+    clearKeyText: {
+      fontSize: 16,
+      maxWidth: "90%",
+      textAlign: "center",
+      color: p.ink,
+    },
     cartLine: {
       flexDirection: "row",
       alignItems: "center",
@@ -5923,6 +6313,11 @@ function makeStyles(p: {
       alignSelf: "center",
       marginTop: 16,
     },
-    camera: { height: 340, borderRadius: 18, overflow: "hidden" },
+    camera: {
+      minHeight: 340,
+      maxHeight: 340,
+      borderRadius: 18,
+      overflow: "hidden",
+    },
   });
 }

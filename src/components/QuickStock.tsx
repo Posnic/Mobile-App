@@ -1,20 +1,36 @@
 import React, { useRef, useState } from "react";
-import { View, Text, TextInput, Pressable } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  Keyboard,
+  Platform,
+} from "react-native";
+import TillIcon from "./TillIcon";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
 import type { InventoryApi } from "../services/inventory";
 
+const missingTax = "Choose a tax or select No tax.";
 type Page = Awaited<ReturnType<InventoryApi["quickLookup"]>>;
 type Row = NonNullable<Page["rows"]>[number];
 export function QuickStock({
   api,
+  onChanged,
   onActive,
   colors,
   t,
 }: {
   api: InventoryApi;
+  onChanged: () => void;
   onActive: (active: boolean) => void;
   colors: {
     ink: string;
@@ -37,8 +53,7 @@ export function QuickStock({
     [reason, setReason] = useState(""),
     [supplier, setSupplier] = useState(""),
     [message, setMessage] = useState(""),
-    [camera, setCamera] = useState(false),
-    [filter, setFilter] = useState("");
+    [camera, setCamera] = useState(false);
   const [categoryId, setCategory] = useState(""),
     [unit, setUnit] = useState(""),
     [taxId, setTax] = useState<string>(),
@@ -57,7 +72,7 @@ export function QuickStock({
     return () => cancelAnimationFrame(frame);
   }, [item, page]);
   const quantityBurst = useRef({ time: 0, count: 0 });
-  const [permission, ask] = useScanPermission();
+  const [permission, ask] = useScanPermission(t);
   const lock = useRef(false),
     pending = useRef<{ id: string; body: string } | null>(null);
   const style = {
@@ -104,10 +119,18 @@ export function QuickStock({
     setReason("");
     setChoices([]);
     setSupplier("");
-    setFilter("");
     setCamera(false);
   }
-  function select(row: Row | null) {
+  function rejectScan() {
+    revision.current++;
+    setCamera(false);
+    setScan("");
+    setChoices([]);
+    setMessage(t("invalidScan"));
+    requestAnimationFrame(() => scanner.current?.focus());
+  }
+  function select(row: Row | null, code = scan) {
+    if (!row && code && !isItemScan(code)) return rejectScan();
     if (
       row &&
       (!row.tracked || row.requiresConfiguration || row.quantity === null)
@@ -122,19 +145,30 @@ export function QuickStock({
     setPrice(row ? String(row.selling) : "");
     setSupplier(row?.supplierId || "");
   }
-  function lookup(code: string) {
+  function lookup(code: string, format?: string) {
     return run(async () => {
       setCamera(false);
+      if (code && !isItemScan(code)) return rejectScan();
       setScan(code);
       setChoices([]);
       if (!code.trim()) return;
       const request = ++revision.current;
-      const result = await api.quickLookup(code.trim());
+      let result = await api.quickLookup(code.trim());
+      const alternate = cameraAlternate(code, format);
+      if (alternate && request === revision.current) {
+        const other = await api.quickLookup(alternate);
+        if (!result.rows || !other.rows) throw Error("Check the shop server.");
+        if (other.exact) {
+          result = result.exact
+            ? { ...result, rows: combineScans(result.rows, other.rows) }
+            : other;
+        }
+      }
       if (request !== revision.current) return;
       if (!result.rows) throw Error("Check the shop server.");
       if (!result.rows.length) {
         if (!result.prices) throw Error("Ask a manager to create the item.");
-        select(null);
+        select(null, code);
       } else if (result.rows.length === 1 && result.exact)
         select(result.rows[0]!);
       else setChoices(result.rows);
@@ -154,7 +188,7 @@ export function QuickStock({
       if (reason && !reason.trim())
         throw Error("Enter a reason for reduction.");
       if (!item && page.options?.taxes.length && taxId === undefined)
-        throw Error("Choose a tax or select No tax.");
+        throw Error(missingTax);
       const validMoney = (v: string) =>
         /^\d+(\.\d+)?$/.test(v) &&
         (v.split(".")[1]?.length ?? 0) <= page.digits;
@@ -213,6 +247,7 @@ export function QuickStock({
           closing / 1000,
       );
       reset();
+      onChanged();
     });
   }
   const action = reason ? "#b33c35" : colors.accent;
@@ -252,7 +287,7 @@ export function QuickStock({
           }
         }),
       )}
-      {!!message && (
+      {!!message && item === undefined && (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>
           {message}
         </Text>
@@ -262,9 +297,14 @@ export function QuickStock({
           <>
             <TextInput
               autoFocus
-              style={style}
+              style={[style, camera && { display: "none" }]}
               ref={scanner}
+              onFocus={() => setCamera(false)}
               accessibilityLabel="Barcode"
+              autoCorrect={false}
+              autoCapitalize="none"
+              blurOnSubmit={false}
+              submitBehavior="submit"
               placeholder="Scan barcode or search item"
               value={scan}
               onChangeText={(value) => {
@@ -274,22 +314,36 @@ export function QuickStock({
               }}
               onSubmitEditing={(e) => lookup(e.nativeEvent.text)}
             />
-            {button("Search", () => lookup(scan))}
-            {button(t("scan"), () =>
+            {!camera && button("Search", () => lookup(scan))}
+            {button(camera ? t("close") : t("scan"), () =>
               run(async () => {
-                if (permission?.granted || (await ask()).granted)
-                  setCamera(!camera);
-                else setMessage(t("cameraPermission"));
+                if (camera) {
+                  setCamera(false);
+                  requestAnimationFrame(() => scanner.current?.focus());
+                  return;
+                }
+                Keyboard.dismiss();
+                const result = permission?.granted
+                  ? { granted: true, blocked: false }
+                  : await ask();
+                if (result.granted) {
+                  setMessage("");
+                  setCamera(true);
+                } else
+                  setMessage(
+                    t(result.blocked ? "cameraSettings" : "cameraPermission"),
+                  );
               }),
             )}
             {camera && (
               <CameraView
-                style={{ height: 220 }}
+                style={{ minHeight: 220, maxHeight: 220 }}
+                barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
                 onMountError={() => {
                   setCamera(false);
                   setMessage(t("cameraPermission"));
                 }}
-                onBarcodeScanned={(e) => lookup(e.data)}
+                onBarcodeScanned={(e) => lookup(e.data, e.type)}
               />
             )}
             {choices.map((r) => (
@@ -309,7 +363,7 @@ export function QuickStock({
                   borderRadius: 12,
                 }}
               >
-                <Feather name="package" color={colors.accent} size={26} />
+                <TillIcon name="package" color={colors.accent} size={26} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
@@ -453,7 +507,7 @@ export function QuickStock({
                     {amount}
                   </Text>
                 </Text>
-                <Feather name="arrow-right" size={18} color={colors.muted} />
+                <TillIcon name="arrow-right" size={18} color={colors.muted} />
                 <Text style={{ color: action }}>
                   New stock{" "}
                   <Text style={{ fontSize: 19, fontWeight: "700" }}>
@@ -499,7 +553,10 @@ export function QuickStock({
                   empty="No tax"
                   options={page.options.taxes}
                   value={taxId}
-                  select={setTax}
+                  select={(id) => {
+                    setTax(id);
+                    if (message === missingTax) setMessage("");
+                  }}
                   colors={colors}
                 />
                 {!!taxId &&
@@ -508,32 +565,15 @@ export function QuickStock({
                   )}
               </>
             )}
-            {!!page.options?.suppliers.length && (
-              <>
-                <TextInput
-                  style={style}
-                  value={filter}
-                  placeholder={
-                    page.options.suppliers.find((s) => s.id === supplier)
-                      ?.name || "Select supplier"
-                  }
-                  onChangeText={setFilter}
-                />
-                {!!filter &&
-                  page.options.suppliers
-                    .filter((s) =>
-                      s.name.toLowerCase().includes(filter.toLowerCase()),
-                    )
-                    .slice(0, 5)
-                    .map((s) => (
-                      <View key={s.id}>
-                        {button(s.name, () => {
-                          setSupplier(s.id);
-                          setFilter("");
-                        })}
-                      </View>
-                    ))}
-              </>
+            {page.options && (
+              <Choice
+                label="Supplier"
+                empty="No supplier"
+                options={page.options.suppliers}
+                value={supplier}
+                select={setSupplier}
+                colors={colors}
+              />
             )}
             <View style={row}>
               {page.prices && (
@@ -578,9 +618,29 @@ export function QuickStock({
                 </View>
               )}
             </View>
+            <View style={{ minHeight: 48, justifyContent: "center" }}>
+              {!!message && (
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={{
+                    color: colors.ink,
+                    fontWeight: "600",
+                    padding: 12,
+                    borderRadius: 10,
+                    backgroundColor: colors.tint,
+                  }}
+                >
+                  {message}
+                </Text>
+              )}
+            </View>
             <View style={row}>
               {button(t("cancel"), () => {
-                if (!lock.current) reset();
+                if (!lock.current) {
+                  setMessage("");
+                  reset();
+                }
               })}
               <Pressable
                 accessibilityRole="button"
@@ -613,8 +673,10 @@ export function QuickStock({
   );
 }
 
-function Choice({
+export function Choice({
+  required = false,
   label,
+  searchLabel = "Search " + label,
   empty,
   options,
   value,
@@ -622,15 +684,58 @@ function Choice({
   colors,
 }: {
   label: string;
+  searchLabel?: string;
+  required?: boolean;
   empty: string;
   options: { id: string; name: string }[];
   value: string | undefined;
   select: (id: string) => void;
   colors: { ink: string; line: string; accent: string };
 }) {
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(required),
     [search, setSearch] = useState("");
+  const [active, setActive] = useState(-1);
+  const trigger = useRef<View>(null);
   if (!options.length) return null;
+  const query = search.trim().toLowerCase();
+  const matches = (
+    required ? options : [{ id: "", name: empty }, ...options]
+  ).filter((o) => o.name.toLowerCase().includes(query));
+  const size = 6,
+    start = Math.floor(Math.max(0, active) / size) * size;
+  function close() {
+    setOpen(false);
+    setSearch("");
+    setActive(-1);
+    Keyboard.dismiss();
+    trigger.current?.focus();
+  }
+  function pick(id: string) {
+    select(id);
+    close();
+  }
+  function navigate(e: {
+    nativeEvent: { key: string };
+    preventDefault: () => void;
+  }) {
+    const key = e.nativeEvent.key;
+    if (key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (key !== "ArrowDown" && key !== "ArrowUp") return;
+    e.preventDefault();
+    if (!matches.length) return;
+    setActive((i) =>
+      i < 0
+        ? key === "ArrowDown"
+          ? 0
+          : matches.length - 1
+        : (i + (key === "ArrowDown" ? 1 : -1) + matches.length) %
+          matches.length,
+    );
+  }
   const style = {
     borderColor: colors.line,
     borderWidth: 1,
@@ -645,7 +750,8 @@ function Choice({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         style={style}
-        onPress={() => setOpen(!open)}
+        ref={trigger}
+        onPress={() => (open ? close() : setOpen(true))}
       >
         <Text style={{ color: colors.ink }}>
           {label} ·{" "}
@@ -656,35 +762,60 @@ function Choice({
       </Pressable>
       {open && (
         <>
-          {options.length > 6 && (
-            <TextInput
-              style={style}
-              placeholder={"Search " + label}
-              value={search}
-              onChangeText={setSearch}
-            />
+          <TextInput
+            autoFocus={Platform.OS === "web" || !required}
+            style={style}
+            accessibilityLabel={searchLabel}
+            placeholder={searchLabel}
+            value={search}
+            onChangeText={(text) => {
+              setSearch(text);
+              setActive(-1);
+            }}
+            onKeyPress={navigate}
+            onSubmitEditing={() => {
+              const choice = matches[Math.max(0, active)];
+              if (choice) pick(choice.id);
+            }}
+          />
+          {!matches.length && (
+            <Text style={{ color: colors.ink }}>No matches</Text>
           )}
-          {[
-            { id: "", name: empty },
-            ...options
-              .filter((o) =>
-                o.name.toLowerCase().includes(search.toLowerCase()),
-              )
-              .slice(0, 6),
-          ].map((o) => (
+          {matches.slice(start, start + size).map((o, index) => (
             <Pressable
               key={o.id}
-              style={style}
+              style={[
+                style,
+                active === start + index && {
+                  borderColor: colors.accent,
+                  borderWidth: 2,
+                },
+              ]}
               accessibilityRole="button"
-              onPress={() => {
-                select(o.id);
-                setOpen(false);
-                setSearch("");
-              }}
+              accessibilityState={{ selected: value === o.id }}
+              onPress={() => pick(o.id)}
             >
               <Text style={{ color: colors.accent }}>{o.name}</Text>
             </Pressable>
           ))}
+          {start > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              style={style}
+              onPress={() => setActive(start - size)}
+            >
+              <Text style={{ color: colors.accent }}>Previous options</Text>
+            </Pressable>
+          )}
+          {start + size < matches.length && (
+            <Pressable
+              accessibilityRole="button"
+              style={style}
+              onPress={() => setActive(start + size)}
+            >
+              <Text style={{ color: colors.accent }}>More options</Text>
+            </Pressable>
+          )}
         </>
       )}
     </View>

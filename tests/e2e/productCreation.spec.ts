@@ -1,3 +1,4 @@
+import { labels, installRetailVideo } from "./retailVideo";
 import { test, expect, type Page } from "@playwright/test";
 const product = {
   id: "a".repeat(24),
@@ -168,7 +169,7 @@ for (const retry of [false, true])
       .getByRole("textbox", { name: "Opening stock (optional)", exact: true })
       .fill("12");
     await page
-      .getByRole("button", { name: "Review new product", exact: true })
+      .getByRole("button", { name: "Review new item", exact: true })
       .click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(
@@ -178,7 +179,7 @@ for (const retry of [false, true])
       }),
     ).toHaveValue("12");
     await page
-      .getByRole("button", { name: "Review new product", exact: true })
+      .getByRole("button", { name: "Review new item", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Save & add to sale", exact: true })
@@ -316,10 +317,93 @@ test("offline barcode and expired draft access recover without losing stock or p
   await button("Reconnect to shop").click();
   await expect(field("Name")).toHaveValue("Test milk updated");
   await expect(field("Opening stock (optional)")).toHaveValue("12");
-  await button("Review new product").click();
+  await button("Review new item").click();
   await button("Save").click();
   await expect(
     page.getByRole("tab", { name: "Items", exact: true }),
   ).toBeVisible();
   expect(writes).toBe(1);
+});
+
+test("Create item checks both UPC encodings after reopening and clears the scan on edit", async ({
+  page,
+  context,
+}) => {
+  const upc = labels.find((label) => label.name === "UPC-A")!;
+  const existing = { ...product, barcode: upc.barcode };
+  const scope = {
+    shopId: shop.id,
+    branchId: shop.branchId,
+    staffId: shop.staffId,
+  };
+  let writes = 0;
+  await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/products")) {
+      writes++;
+      return route.abort();
+    }
+    const json = url.pathname.endsWith("/runtime-info")
+      ? { edition: "community", apiSchema: 1, features: { mobilePosV1: true } }
+      : url.pathname.includes("bootstrap")
+        ? { shop, items: [existing] }
+        : url.pathname.endsWith("/products/options")
+          ? {
+              ...scope,
+              categories: [],
+              suppliers: [],
+              taxes: [],
+              units: [],
+              trackStock: false,
+              truncated: false,
+            }
+          : url.pathname.endsWith("/products/lookup")
+            ? {
+                ...scope,
+                rows:
+                  url.searchParams.get("barcode") === upc.barcode
+                    ? [existing]
+                    : [],
+                truncated: false,
+              }
+            : { token: "test-token" };
+    await route.fulfill({ json });
+  });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const field = (name: string) =>
+    page.getByRole("textbox", { name, exact: true });
+  const warning = page.getByText(/already belongs to an item/);
+  await context.grantPermissions(["camera"]);
+  await login(page);
+  await installRetailVideo(page, upc.rows);
+  await button("Scan item barcode").click();
+  await expect(page.locator("video")).toHaveCount(1);
+  await page.evaluate(() => {
+    document.body.dataset.showBarcode = "1";
+  });
+  await expect(warning).toBeVisible({ timeout: 15000 });
+  await button("Check barcode").click();
+  await expect(warning).toBeVisible();
+  await expect(button("Review new item")).toBeDisabled();
+  await field("Name").fill("QA draft");
+  await field("Selling price").fill("15");
+  await button("Save draft on phone").click();
+  await expect(page.getByText(/Draft saved on this phone/)).toBeVisible();
+  await button("Back").click();
+  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await button("Create item").click();
+  await expect(field("Name")).toHaveValue("QA draft");
+  await expect(field("Barcode")).toHaveValue(
+    new RegExp("^0?" + upc.barcode + "$"),
+  );
+  await button("Review new item").click();
+  await button("Save & add to sale").click();
+  await expect(warning).toBeVisible();
+  await expect(button("Review new item")).toBeDisabled();
+  await field("Barcode").fill("0000999");
+  await button("Check barcode").click();
+  await expect(page.getByText(/New barcode/)).toBeVisible();
+  await expect(button("Review new item")).toBeEnabled();
+  expect(writes).toBe(0);
 });
