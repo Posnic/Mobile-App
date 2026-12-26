@@ -65,9 +65,7 @@ test("suspended order reading stays hidden even with a saved draft", async ({
   expect(calls).toEqual([]);
 });
 
-test("suspended order entry never asks for camera access", async ({
-  page,
-}) => {
+test("suspended order entry never asks for camera access", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
