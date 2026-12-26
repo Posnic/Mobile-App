@@ -125,3 +125,43 @@ for (const width of [320, 390, 430]) {
     },
   );
 }
+
+test("two taps in the same place add the same item twice without moving the grid", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  const tile = page.getByTestId("item-coffee");
+  await expect(tile).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const box = await tile.boundingBox();
+  if (!box) throw Error("missing coffee");
+  for (let count = 1; count <= 2; count++) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByTestId("view-cart")).toContainText("₹" + 35 * count);
+    const updated = await tile.boundingBox();
+    expect(updated?.y).toBeCloseTo(box.y, 0);
+    expect(updated?.x).toBeCloseTo(box.x, 0);
+    await page.screenshot({
+      path: test.info().outputPath("tap-" + count + ".png"),
+    });
+  }
+});
+
+test("Menu keeps a basket intact at 320px", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByTestId("item-coffee").click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Receipt printer", exact: true }),
+  ).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("menu.png") });
+  await page.getByRole("tab", { name: "Sell", exact: true }).click();
+  await expect(page.getByTestId("view-cart")).toContainText("35");
+  await page.getByTestId("view-cart").click();
+  await expect(page.getByTestId("take-payment")).toContainText("35");
+});

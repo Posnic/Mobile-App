@@ -113,7 +113,13 @@ for (const retry of [false, true])
         json = {
           ...scope,
           categories: [{ id: "food", name: "Food" }],
-          suppliers: [{ id: "supplier", name: "Market supplier" }],
+          suppliers: [
+            { id: "supplier", name: "Market supplier" },
+            ...Array.from({ length: 12 }, (_, i) => ({
+              id: "s" + i,
+              name: "Warehouse " + i,
+            })),
+          ],
           taxes: [],
           units: [],
           trackStock: false,
@@ -156,9 +162,27 @@ for (const retry of [false, true])
       .getByRole("textbox", { name: "Selling price", exact: true })
       .fill("65");
     await page.getByRole("button", { name: "Suppliers", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Market supplier", exact: true })
-      .click();
+    const picker = page.getByRole("textbox", {
+      name: "Search suppliers",
+      exact: true,
+    });
+    await expect(
+      page.getByRole("button", { name: "Warehouse 11", exact: true }),
+    ).toBeVisible();
+    await picker.fill("rKeT");
+    await picker.press("ArrowDown");
+    await picker.press("Escape");
+    await page.getByRole("button", { name: "Suppliers", exact: true }).click();
+    await picker.fill("rKeT");
+    await picker.press("ArrowDown");
+    await picker.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Market supplier", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath("create-item.png"),
+      fullPage: true,
+    });
     await expect(
       page.getByText("Turn on Track stock to enter opening stock."),
     ).toBeVisible();

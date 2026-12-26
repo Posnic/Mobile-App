@@ -1,4 +1,4 @@
-import { requirePhotoCamera } from "../platform/cameraSettings";
+import { itemLabel } from "../platform/itemLabel";
 import {
   describeConnection,
   isUnreachable,
@@ -23,10 +23,7 @@ import {
 } from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
-import * as Picker from "expo-image-picker";
-import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as Crypto from "expo-crypto";
-import { File } from "expo-file-system";
 import type { Repository } from "../data/repository";
 import type { Item, Shop } from "../domain/types";
 import {
@@ -130,6 +127,7 @@ export function NewProduct({
   const [scanner, setScanner] = useState(false),
     [matches, setMatches] = useState<Item[]>([]),
     [texts, setTexts] = useState<string[]>([]);
+  const [cursor, setCursor] = useState(-1);
   const [picker, setPicker] = useState<
       "categories" | "suppliers" | "taxes" | "units" | null
     >(null),
@@ -329,33 +327,14 @@ export function NewProduct({
       throw e;
     }
   }
-  async function photo() {
-    await requirePhotoCamera(t);
-    const picked = await Picker.launchCameraAsync({
-      mediaTypes: ["images"],
-      quality: 0.8,
-      exif: false,
-    });
-    if (picked.canceled) return;
-    const a = picked.assets[0]!;
-    const converted = await manipulateAsync(
-      a.uri,
-      [{ resize: a.width > a.height ? { width: 1200 } : { height: 1200 } }],
-      { base64: true, compress: 0.65, format: SaveFormat.JPEG },
-    );
-    try {
-      if (!converted.base64 || converted.base64.length > 1400000)
-        throw Error("photoInvalid");
-      const image = "data:image/jpeg;base64," + converted.base64;
-      update("image", image);
-      if (localPhotoReading) {
-        setTexts((await readLocalPhoto(image)).filter(Boolean).slice(0, 40));
-        setNotice(t("productPhotoReview"));
-      } else setNotice(t("photoLocalUnavailable"));
-    } finally {
-      try {
-        new File(converted.uri).delete();
-      } catch {}
+  async function photo(source: "camera" | "gallery") {
+    const image = await itemLabel(source, t);
+    if (!image) return;
+    update("image", image);
+    setTexts([]);
+    if (localPhotoReading) {
+      setTexts((await readLocalPhoto(image)).filter(Boolean).slice(0, 40));
+      setNotice(t("productPhotoReview"));
     }
   }
   async function submit(next: boolean, add = false) {
@@ -454,6 +433,25 @@ export function NewProduct({
       taxes: "taxId",
       units: "unit",
     }[picker] as keyof ProductForm;
+    const rows = (options?.[picker] ?? []).filter((r) =>
+      r.name.toLowerCase().includes(query.trim().toLowerCase()),
+    );
+    const searchLabel = t(
+      picker === "suppliers"
+        ? "itemSupplierSearch"
+        : picker === "categories"
+          ? "categories"
+          : picker === "taxes"
+            ? "tax"
+            : "productUnit",
+    );
+    const select = (index: number) => {
+      const entry = rows[index];
+      if (!entry) return;
+      update(key, picker === "units" ? entry.name : entry.id);
+      setPicker(null);
+      setCursor(-1);
+    };
     return (
       <View style={s.root}>
         {button(t("back"), "arrow-left", () => setPicker(null))}
@@ -467,26 +465,51 @@ export function NewProduct({
           )}
         </Text>
         <TextInput
-          accessibilityLabel={t("search")}
-          placeholder={t("search")}
+          accessibilityLabel={searchLabel}
+          placeholder={searchLabel}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(value) => {
+            setQuery(value);
+            setCursor(-1);
+          }}
+          onKeyPress={(e) => {
+            const k = e.nativeEvent.key;
+            if (k === "Escape") {
+              e.preventDefault();
+              setCursor(-1);
+              setPicker(null);
+              return;
+            }
+            if (!rows.length || (k !== "ArrowDown" && k !== "ArrowUp")) return;
+            e.preventDefault();
+            setCursor((index) =>
+              index < 0
+                ? k === "ArrowDown"
+                  ? 0
+                  : rows.length - 1
+                : (index + (k === "ArrowDown" ? 1 : -1) + rows.length) %
+                  rows.length,
+            );
+          }}
+          onSubmitEditing={() => select(Math.max(cursor, 0))}
           style={[s.input, { borderColor: c.line, color: c.ink }]}
         />
         {button(t("none"), "minus", () => {
           update(key, "");
           setPicker(null);
         })}
-        {options?.[picker]
-          .filter((r) => r.name.toLowerCase().includes(query.toLowerCase()))
-          .map((r) => (
-            <View key={r.id}>
-              {button(r.name, "chevron-right", () => {
-                update(key, picker === "units" ? r.name : r.id);
-                setPicker(null);
-              })}
-            </View>
-          ))}
+        {rows.map((r, i) => (
+          <View
+            key={r.id}
+            style={
+              cursor === i
+                ? { borderColor: c.accent, borderWidth: 2 }
+                : undefined
+            }
+          >
+            {button(r.name, "chevron-right", () => select(i))}
+          </View>
+        ))}
       </View>
     );
   }
@@ -605,6 +628,25 @@ export function NewProduct({
         </>
       ) : (
         <>
+          {field("name", t("name"))}
+          {field("price", t("price"), true)}
+          {button(
+            t("productReview"),
+            "check",
+            () =>
+              void run(async () => {
+                productPayload(draft.form);
+                await repo.saveProductDraft(draft);
+                setReview(true);
+              }),
+            true,
+            !!matches.length ||
+              !draft.form.name.trim() ||
+              !draft.form.price.trim(),
+          )}
+          <Text accessibilityRole="header" style={[s.title, { color: c.ink }]}>
+            {t("optional")}
+          </Text>
           <View style={s.row}>
             {button(
               t("scan"),
@@ -616,11 +658,18 @@ export function NewProduct({
             {button(
               t("productPhoto"),
               "camera",
-              () => void run(photo),
+              () => void run(() => photo("camera")),
               false,
               draft.submitted,
             )}
           </View>
+          {button(
+            t("photoGallery"),
+            "image",
+            () => void run(() => photo("gallery")),
+            false,
+            draft.submitted,
+          )}
           {field("barcode", t("productBarcode"))}
           {button(
             t("productCheckBarcode"),
@@ -694,8 +743,6 @@ export function NewProduct({
               ))}
             </View>
           )}
-          {field("name", t("name"))}
-          {field("price", t("price"), true)}
           {toggle("taxInclusive", t("productTaxIncluded"))}
           {(["categories", "suppliers", "taxes"] as const).map((kind) => {
             const key = {
@@ -711,6 +758,7 @@ export function NewProduct({
                   "chevron-down",
                   () => {
                     setQuery("");
+                    setCursor(-1);
                     setPicker(kind);
                   },
                   false,
@@ -723,6 +771,7 @@ export function NewProduct({
           {!!options?.units.length &&
             button(t("productChooseUnit"), "list", () => {
               setQuery("");
+              setCursor(-1);
               setPicker("units");
             })}
           {toggle("weighed", t("productFractional"))}
@@ -741,18 +790,6 @@ export function NewProduct({
           {field("brand", t("productBrand"))}
           {field("sku", t("productSku"))}
           {toggle("available", t("availableForSale"))}
-          {button(
-            t("productReview"),
-            "check",
-            () =>
-              void run(async () => {
-                productPayload(draft.form);
-                await repo.saveProductDraft(draft);
-                setReview(true);
-              }),
-            true,
-            !!matches.length,
-          )}
           {button(
             t("productKeepDraft"),
             "save",

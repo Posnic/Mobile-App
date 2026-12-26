@@ -147,6 +147,7 @@ export interface Shop {
     tillProof?: boolean;
     devicePairing: boolean;
     tillPrint: boolean;
+    receiptCounters?: boolean;
     printStatus?: boolean;
     cloudDelivery?: boolean;
     terminal: boolean;
@@ -187,6 +188,7 @@ export interface Sale {
   id: string;
   snapshotVersion?: string;
   tillPrint?: "pending" | "queued";
+  receiptCounter?: { id: string; scope: string };
   shopId: string;
   branchId: string;
   staffId: string;
@@ -214,6 +216,7 @@ export interface Outbox {
   state: "pending" | "review";
 }
 export interface Settings {
+  counters?: Record<string, { id: string; name: string }>;
   locale: Locale;
   printer: "system" | "till" | "bluetooth";
   directPrinter?: {

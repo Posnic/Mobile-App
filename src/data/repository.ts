@@ -1,3 +1,4 @@
+import { queueCounter, counterScope } from "../domain/counters";
 import {
   editTender,
   removeTender,
@@ -1387,7 +1388,7 @@ export class Repository {
         printSettings?.autoPrint &&
         printSettings.printer === "till"
       )
-        sale.tillPrint = "pending";
+        queueCounter(sale, shop, printSettings);
       const writes: Change[] = [
         { key: "sale:" + sale.id, value: sale },
         { key: "receipt-sequence", value: sequence },
@@ -1494,7 +1495,7 @@ export class Repository {
         ((await this.store.get<number>("receipt-sequence")) ?? 0) + 1;
       const settings = await this.store.get<Settings>("settings");
       if (settings?.autoPrint && shop.permissions.receiptPrint) {
-        if (settings.printer === "till") sale.tillPrint = "pending";
+        if (settings.printer === "till") queueCounter(sale, shop, settings);
         if (settings.printer === "bluetooth" && settings.directPrinter)
           changes.push({
             key: "print:" + sale.id,
@@ -1516,6 +1517,32 @@ export class Repository {
       ]);
       this.cancellingUpi = null;
       return sale;
+    });
+  }
+  async selectCounter(scope: string, counter: { id: string; name: string }) {
+    await this.serial(async () => {
+      const shop = await this.authorized("receiptPrint");
+      if (
+        scope !== counterScope(shop) ||
+        !shop.capabilities.receiptCounters ||
+        !shop.capabilities.tillPrint
+      )
+        throw Error("counterUnavailable");
+      const settings = (await this.store.get<Settings>("settings")) ?? {
+        locale: "en",
+        autoPrint: false,
+        counters: {},
+      };
+      await this.store.batch([
+        {
+          key: "settings",
+          value: {
+            ...settings,
+            printer: "till",
+            counters: { ...settings.counters, [scope]: counter },
+          },
+        },
+      ]);
     });
   }
   async settings(settings: Settings) {
@@ -1679,13 +1706,23 @@ export class Repository {
   }
   async queueTillPrint(id: string, queued = false) {
     return this.serial(async () => {
-      if (!queued) await this.authorized("receiptPrint");
+      const shop = !queued ? await this.authorized("receiptPrint") : null;
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale || sale.training) throw new Error("deviceUnavailable");
       if (sale.sync === "review") throw new Error("review");
       if (await this.store.get("print:" + id))
         throw new Error("printCheckPaper");
       if (sale.tillPrint === "queued" && !queued) return;
+      if (shop && !sale.tillPrint) {
+        if (shop.id !== sale.shopId || shop.branchId !== sale.branchId)
+          throw Error("permissionDenied");
+        queueCounter(
+          sale,
+          shop,
+          (await this.store.get<Settings>("settings")) ?? undefined,
+        );
+        if (!sale.tillPrint) throw Error("selectCounter");
+      }
       await this.store.batch([
         {
           key: "sale:" + id,
