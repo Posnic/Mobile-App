@@ -178,23 +178,28 @@ export function Inventory({
     if (view !== "item" || !resumedCount || !selected || offline) return;
     let active = true;
     setCurrentStock(null);
-    void api
-      .catalogue(
-        "items",
-        selected.barcode ? "" : selected.sku || selected.name,
-        "",
-        selected.barcode || "",
-      )
-      .then((page) => {
+    // A second till may have changed or reassigned the original barcode.
+    // Search hints can change. Only the saved item ID identifies this line.
+    const item = selected;
+    async function refreshBalance() {
+      const lookups: [string, string][] = [];
+      if (item.barcode) lookups.push(["", item.barcode]);
+      if (item.sku) lookups.push([item.sku, ""]);
+      if (item.name && item.name !== item.sku) lookups.push([item.name, ""]);
+      for (const [query, barcode] of lookups) {
+        const page = await api.catalogue("items", query, "", barcode);
         if (!active || !page.permissions.read) return;
-        const match = page.rows.find((r) => r.id === selected.id);
-        if (match && "tracked" in match && match.tracked && match.active)
+        const match = page.rows.find((row) => row.id === item.id);
+        if (!match) continue;
+        if ("tracked" in match && match.tracked && match.active)
           setCurrentStock(match);
-      })
-      .catch(() => {
-        // Still allow offline counting. Never present a cached balance as current.
-        if (active) setCurrentStock(null);
-      });
+        return;
+      }
+    }
+    void refreshBalance().catch(() => {
+      // Never present a cached balance as current.
+      if (active) setCurrentStock(null);
+    });
     return () => {
       active = false;
     };

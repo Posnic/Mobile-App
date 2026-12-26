@@ -429,6 +429,44 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   ).toBeVisible();
 });
 
+test("resumed count ignores a reassigned barcode and finds the original item by name", async ({
+  page,
+}) => {
+  const quantity = await startCountBeforeStockChange(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Back").click();
+  await button("Review · 1").click();
+  await page.route("**/inventory/catalogue**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("q") === product.name) return route.fallback();
+    const reassigned = params.get("barcode") === product.barcode;
+    await route.fulfill({
+      json: {
+        shopId: shop.id,
+        branchId: shop.branchId,
+        staffId: shop.staffId,
+        asOf: new Date().toISOString(),
+        permissions: { read: true, write: true, approvalActions: [] },
+        rows: reassigned
+          ? [{ ...product, id: "c".repeat(24), quantity: 77000 }]
+          : [],
+        next: null,
+      },
+    });
+  });
+  const lookup = page.waitForRequest(
+    (req) => new URL(req.url()).searchParams.get("q") === product.name,
+  );
+  await button("Edit").click();
+  await lookup;
+  await expect(page.getByText("On hand: 12 piece")).toBeVisible();
+  await expect(quantity).toHaveValue("7");
+  await button("Recount this item").click();
+  await expect(quantity).toHaveValue("");
+  await expect(page.getByText("On hand: 12 piece")).toBeVisible();
+});
+
 test("resumed count shows fresh stock but retains its original revision for conflict detection", async ({
   page,
 }) => {

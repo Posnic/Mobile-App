@@ -526,10 +526,12 @@ for (const code of ["kn", "ar"] as const) {
       const t = translator(code);
       await page.goto("/");
       await page.getByRole("button", { name: "Language", exact: true }).click();
-      await page
+      const choice = page
         .getByRole("radio")
-        .filter({ hasText: languages.find((l) => l.code === code)!.name })
-        .click();
+        .filter({ hasText: languages.find((l) => l.code === code)!.name });
+      await choice.click();
+      // The radio is checked after the saved language is committed.
+      await expect(choice).toBeChecked();
       await page.reload();
       await page.getByTestId("start-training").click();
       const key = (name: string) =>
