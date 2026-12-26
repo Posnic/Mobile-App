@@ -3265,7 +3265,11 @@ function Till() {
                   keyboardShouldPersistTaps="handled"
                   scrollsToTop={false}
                   scrollEnabled={false}
-                  key={columns}
+                  // The outer screen owns scrolling. Mount the whole bounded
+                  // page so lower rows never depend on inner scroll events.
+                  key={columns + (homeList ? "-home" : "-page")}
+                  initialNumToRender={48}
+                  maxToRenderPerBatch={48}
                   numColumns={columns}
                   data={shown}
                   keyExtractor={(item) => item.id}
