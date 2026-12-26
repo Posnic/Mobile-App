@@ -44,3 +44,39 @@ test("change remains visible and the local receipt lists the original items", as
   await expect(page.getByTestId("change-due")).toContainText("400");
   await expect(page.getByTestId("next-receipt")).toHaveCount(0);
 });
+
+test("a repeat cash tap cannot dismiss change or print a receipt", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByTestId("item-coffee").click();
+  await page.getByTestId("view-cart").click();
+  await page.getByTestId("take-payment").click();
+  await page.getByRole("button", { name: /^Cash ·/ }).click();
+  await page.getByTestId("cash-received").fill("50");
+  await page.getByTestId("finish-cash").click();
+  const next = page.getByTestId("new-sale");
+  const print = page.getByRole("button", {
+    name: "Print receipt",
+    exact: true,
+  });
+  await expect(page.getByTestId("change-due")).toContainText("15");
+  // Send a real second pointer press without waiting for the next action to enable.
+  const box = await next.boundingBox();
+  if (!box) throw Error("Missing new sale target");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(next).toBeDisabled();
+  await expect(print).toBeDisabled();
+  await expect(page.getByTestId("change-due")).toContainText("15");
+  const id = await page.getByTestId("receipt-number").innerText();
+  await expect(next).toBeEnabled({ timeout: 2000 });
+  await expect(print).toBeEnabled();
+  await next.click();
+  await expect(page.getByTestId("view-cart")).toBeDisabled();
+  await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+  await expect(page.getByText(/^TRAIN-/)).toHaveCount(1);
+  await page.getByText(id, { exact: true }).click();
+  await expect(page.getByTestId("change-due")).toContainText("15");
+  await expect(next).toBeEnabled();
+});

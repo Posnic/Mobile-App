@@ -341,6 +341,18 @@ function Till() {
     [checked, setChecked] = useState(false),
     [reference, setReference] = useState(""),
     [selectedSale, setLastSale] = useState<Sale | null>(null);
+  // On compact phones Done can sit directly over New sale or Print.
+  // Ignore a second payment tap only on the newly saved receipt.
+  const [settlingReceipt, setSettlingReceipt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!settlingReceipt) return;
+    const timer = setTimeout(() => setSettlingReceipt(null), 700);
+    return () => clearTimeout(timer);
+  }, [settlingReceipt]);
+  const guardReceiptActions =
+    !receiptDetails &&
+    settlingReceipt !== null &&
+    settlingReceipt === selectedSale?.id;
   const lastSale =
     state?.sales.find((sale) => sale.id === selectedSale?.id) ?? selectedSale;
   const reviewSale = lastSale?.sync === "review" && !lastSale.training;
@@ -1439,6 +1451,7 @@ function Till() {
   }
   async function showReceipt(sale: Sale) {
     if (!state || !repo || !shop) return;
+    setSettlingReceipt(sale.id);
     setLastSale(sale);
     setReceiptDetails(false);
     setScreen("done");
@@ -3830,7 +3843,7 @@ function Till() {
                     go("sell");
                   },
                   true,
-                  false,
+                  guardReceiptActions,
                   "new-sale",
                 )}
                 {button(
@@ -3862,7 +3875,8 @@ function Till() {
                       }
                     }),
                   false,
-                  shop.permissions.receiptPrint !== true ||
+                  guardReceiptActions ||
+                    shop.permissions.receiptPrint !== true ||
                     (reviewSale && state.settings.printer === "till"),
                 )}
               </>
