@@ -7,7 +7,7 @@ import {
   Keyboard,
   Platform,
 } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
 import {
   isItemScan,
   itemBarcodeTypes,
@@ -363,7 +363,7 @@ export function QuickStock({
                   borderRadius: 12,
                 }}
               >
-                <Feather name="package" color={colors.accent} size={26} />
+                <TillIcon name="package" color={colors.accent} size={26} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
@@ -507,7 +507,7 @@ export function QuickStock({
                     {amount}
                   </Text>
                 </Text>
-                <Feather name="arrow-right" size={18} color={colors.muted} />
+                <TillIcon name="arrow-right" size={18} color={colors.muted} />
                 <Text style={{ color: action }}>
                   New stock{" "}
                   <Text style={{ fontSize: 19, fontWeight: "700" }}>

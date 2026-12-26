@@ -45,7 +45,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { detailLabel, itemGlyph } from "./domain/display";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon, { NavigationRTL } from "./components/TillIcon";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "./platform/useScanPermission";
 import * as Crypto from "expo-crypto";
@@ -149,7 +149,7 @@ type Screen =
   | "externalScanner"
   | "leaveTraining"
   | "pin";
-type IconName = React.ComponentProps<typeof Feather>["name"];
+type IconName = React.ComponentProps<typeof TillIcon>["name"];
 const uuid = () => Crypto.randomUUID();
 
 export default function App() {
@@ -1465,7 +1465,7 @@ function Till() {
     else void syncNow(true);
   }
   const icon = (glyph: IconName, size = 20) => (
-    <Feather name={glyph} size={size} color={palette.ink} />
+    <TillIcon name={glyph} size={size} color={palette.ink} />
   );
   const button = (
     label: string,
@@ -1948,7 +1948,7 @@ function Till() {
                   importantForAccessibility="no-hide-descendants"
                 >
                   <View style={styles.welcomeReceipt}>
-                    <Feather
+                    <TillIcon
                       name="shopping-bag"
                       size={32}
                       color={palette.accent}
@@ -1956,7 +1956,7 @@ function Till() {
                     <View style={styles.receiptRule} />
                     <View style={[styles.receiptRule, { width: 58 }]} />
                     <View style={styles.welcomeCheck}>
-                      <Feather
+                      <TillIcon
                         name="check"
                         size={22}
                         color={palette.onAccent}
@@ -2891,7 +2891,7 @@ function Till() {
                           justifyContent: "center",
                         }}
                       >
-                        <Feather
+                        <TillIcon
                           name="star"
                           size={18}
                           color={
@@ -2951,9 +2951,7 @@ function Till() {
             <View
               style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}
             >
-              {iconButton(rtl ? "arrow-right" : "arrow-left", t("back"), () =>
-                go("sell"),
-              )}
+              {iconButton("arrow-left", t("back"), () => go("sell"))}
               <View style={{ flex: 1 }}>
                 {field(
                   t("quickCode"),
@@ -5451,7 +5449,7 @@ function Till() {
         </Text>
       </View>
     );
-  return (
+  const layout = (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />
       <KeyboardAvoidingView
@@ -5496,7 +5494,7 @@ function Till() {
                   >
                     {shop.branchName || shop.name}
                   </Text>
-                  <Feather
+                  <TillIcon
                     name="chevron-down"
                     size={16}
                     color={palette.accent}
@@ -5557,7 +5555,7 @@ function Till() {
                           : palette.line,
                     }}
                   >
-                    <Feather
+                    <TillIcon
                       name={local ? "wifi" : "globe"}
                       size={21}
                       color={
@@ -5748,7 +5746,7 @@ function Till() {
                   backgroundColor: palette.accent,
                 }}
               >
-                <Feather name="zap" size={21} color={palette.onAccent} />
+                <TillIcon name="zap" size={21} color={palette.onAccent} />
               </Pressable>
             )}
           {shop?.permissions.sell &&
@@ -5773,7 +5771,7 @@ function Till() {
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Feather
+                  <TillIcon
                     name="shopping-bag"
                     size={21}
                     color={
@@ -5793,7 +5791,7 @@ function Till() {
                       <Text style={styles.checkoutTotal}>
                         {money(sum.total)}
                       </Text>
-                      <Feather
+                      <TillIcon
                         name="arrow-right"
                         size={20}
                         color={palette.onAccent}
@@ -5840,7 +5838,7 @@ function Till() {
                     onPress={() => go(nav.target)}
                     style={[styles.navItem, selected && styles.chipActive]}
                   >
-                    <Feather
+                    <TillIcon
                       name={nav.glyph}
                       size={20}
                       color={selected ? palette.accent : palette.muted}
@@ -5862,6 +5860,7 @@ function Till() {
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+  return <NavigationRTL.Provider value={rtl}>{layout}</NavigationRTL.Provider>;
 }
 function safeAmount(value: string) {
   try {

@@ -23,7 +23,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import TillIcon from "./TillIcon";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
 import type { Shop } from "../domain/types";
@@ -230,7 +230,7 @@ export function Connections({
   const button = (
     label: string,
     action: () => void,
-    icon?: React.ComponentProps<typeof Feather>["name"],
+    icon?: React.ComponentProps<typeof TillIcon>["name"],
     availableWhileSearching = false,
   ) => (
     <Pressable
@@ -251,9 +251,9 @@ export function Connections({
         backgroundColor: c.paper,
       }}
     >
-      {icon && <Feather name={icon} size={22} color={c.accent} />}
+      {icon && <TillIcon name={icon} size={22} color={c.accent} />}
       <Text style={{ ...text, flex: 1 }}>{label}</Text>
-      <Feather name="chevron-right" size={18} color={c.muted} />
+      <TillIcon name="chevron-right" size={18} color={c.muted} />
     </Pressable>
   );
   const input = (
@@ -635,7 +635,7 @@ export function Connections({
           gap: 8,
         }}
       >
-        <Feather name="arrow-left" size={24} color={c.accent} />
+        <TillIcon name="arrow-left" size={24} color={c.accent} />
         <Text style={text}>{t("back")}</Text>
       </Pressable>
       <Text
@@ -758,7 +758,7 @@ export function Connections({
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
-              <Feather name="check-circle" size={18} color={c.accent} />
+              <TillIcon name="check-circle" size={18} color={c.accent} />
               <Text
                 style={{ color: c.accent, fontWeight: "700", fontSize: 14 }}
               >
@@ -813,7 +813,7 @@ export function Connections({
                       gap: 12,
                     }}
                   >
-                    <Feather
+                    <TillIcon
                       name="map-pin"
                       size={20}
                       color={b.id === target ? c.accent : c.muted}
@@ -828,7 +828,7 @@ export function Connections({
                         </Text>
                       )}
                     </View>
-                    <Feather
+                    <TillIcon
                       name={b.id === target ? "check-circle" : "circle"}
                       size={21}
                       color={b.id === target ? c.accent : c.muted}
@@ -950,7 +950,7 @@ export function Connections({
               <Text style={{ ...text, color: c.muted }}>
                 {t("connectionOther")}
               </Text>
-              <Feather
+              <TillIcon
                 name={setup ? "chevron-up" : "chevron-down"}
                 size={20}
                 color={c.muted}
