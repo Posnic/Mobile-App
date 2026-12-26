@@ -69,7 +69,7 @@ async function login(page: Page) {
     .getByRole("textbox", { name: "Password", exact: true })
     .fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Create item", exact: true }).click();
 }
 
@@ -199,7 +199,7 @@ for (const retry of [false, true])
     expect(writes[0].product.supplierId).toBe("supplier");
     expect(writes[0].product.price).toBe(6500);
     await expect(
-      page.getByRole("tab", { name: "Items", exact: true }),
+      page.getByRole("textbox", { name: "Search items", exact: true }),
     ).toBeVisible();
   });
 
@@ -320,7 +320,7 @@ test("offline barcode and expired draft access recover without losing stock or p
   await button("Review new item").click();
   await button("Save").click();
   await expect(
-    page.getByRole("tab", { name: "Items", exact: true }),
+    page.getByRole("textbox", { name: "Search items", exact: true }),
   ).toBeVisible();
   expect(writes).toBe(1);
 });
@@ -391,7 +391,7 @@ test("Create item checks both UPC encodings after reopening and clears the scan 
   await button("Save draft on phone").click();
   await expect(page.getByText(/Draft saved on this phone/)).toBeVisible();
   await button("Back").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await button("Create item").click();
   await expect(field("Name")).toHaveValue("QA draft");
   await expect(field("Barcode")).toHaveValue(

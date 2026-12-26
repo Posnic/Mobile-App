@@ -539,7 +539,11 @@
     "paymentDisabled": "இந்தக் கட்டண முறை முடக்கப்பட்டுள்ளது. ரசீதைச் சரிபார்க்க மேலாளரிடம் கேளுங்கள். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
     "splitDisabled": "பிரித்துப் பணம் செலுத்தும் வசதி முடக்கப்பட்டுள்ளது. தொகைகளை மேலாளருடன் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
     "cameraSettings": "அமைப்புகளில் கேமரா அணுகலை அனுமதித்து மீண்டும் முயலவும்.",
-    "inventoryRecount": "இந்தப் பொருளை மீண்டும் எண்ணவும்"
+    "inventoryRecount": "இந்தப் பொருளை மீண்டும் எண்ணவும்",
+    "tillMenu": "மெனு",
+    "customAmount": "தனித் தொகை",
+    "recordSale": "விற்பனையைப் பதிவு செய்",
+    "otherPayment": "வேறு கட்டண முறை"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1079,7 +1083,11 @@
     "paymentDisabled": "भुगतान का यह तरीका बंद है। मैनेजर से रसीद जाँचने को कहें। दोबारा पैसे न लें।",
     "splitDisabled": "भुगतान बाँटने की सुविधा बंद है। मैनेजर के साथ रकम जाँचें। दोबारा पैसे न लें।",
     "cameraSettings": "सेटिंग में कैमरे की अनुमति दें, फिर दोबारा कोशिश करें।",
-    "inventoryRecount": "इस आइटम को फिर से गिनें"
+    "inventoryRecount": "इस आइटम को फिर से गिनें",
+    "tillMenu": "मेन्यू",
+    "customAmount": "मनचाही राशि",
+    "recordSale": "बिक्री दर्ज करें",
+    "otherPayment": "अन्य भुगतान"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1619,7 +1627,11 @@
     "paymentDisabled": "ഈ പേയ്‌മെന്റ് രീതി പ്രവർത്തനരഹിതമാണ്. രസീത് പരിശോധിക്കാൻ മാനേജരോട് ആവശ്യപ്പെടുക. വീണ്ടും പണം വാങ്ങരുത്.",
     "splitDisabled": "പണം വിഭജിച്ച് അടയ്ക്കാനുള്ള സൗകര്യം പ്രവർത്തനരഹിതമാണ്. മാനേജരോടൊപ്പം തുകകൾ പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്.",
     "cameraSettings": "ക്രമീകരണങ്ങളിൽ ക്യാമറ ഉപയോഗിക്കാൻ അനുമതി നൽകി വീണ്ടും ശ്രമിക്കുക.",
-    "inventoryRecount": "ഈ ഇനം വീണ്ടും എണ്ണുക"
+    "inventoryRecount": "ഈ ഇനം വീണ്ടും എണ്ണുക",
+    "tillMenu": "മെനു",
+    "customAmount": "ഇഷ്ട തുക",
+    "recordSale": "വിൽപ്പന രേഖപ്പെടുത്തുക",
+    "otherPayment": "മറ്റു പേയ്‌മെന്റ്"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2159,7 +2171,11 @@
     "paymentDisabled": "ಈ ಪಾವತಿ ವಿಧಾನವನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ರಸೀದಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ವ್ಯವಸ್ಥಾಪಕರನ್ನು ಕೇಳಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
     "splitDisabled": "ಪಾವತಿಯನ್ನು ವಿಭಜಿಸುವ ಆಯ್ಕೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ವ್ಯವಸ್ಥಾಪಕರೊಂದಿಗೆ ಮೊತ್ತಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
     "cameraSettings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಕ್ಯಾಮರಾ ಬಳಸಲು ಅನುಮತಿಸಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    "inventoryRecount": "ಈ ಐಟಂ ಅನ್ನು ಮತ್ತೆ ಎಣಿಸಿ"
+    "inventoryRecount": "ಈ ಐಟಂ ಅನ್ನು ಮತ್ತೆ ಎಣಿಸಿ",
+    "tillMenu": "ಮೆನು",
+    "customAmount": "ಬಯಸಿದ ಮೊತ್ತ",
+    "recordSale": "ಮಾರಾಟ ದಾಖಲಿಸಿ",
+    "otherPayment": "ಇತರ ಪಾವತಿ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2699,7 +2715,11 @@
     "paymentDisabled": "ఈ చెల్లింపు పద్ధతి నిలిపివేయబడింది. రసీదును తనిఖీ చేయమని మేనేజర్‌ని అడగండి. మళ్లీ డబ్బు వసూలు చేయవద్దు.",
     "splitDisabled": "చెల్లింపును విభజించే సదుపాయం నిలిపివేయబడింది. మేనేజర్‌తో కలిసి మొత్తాలను తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు.",
     "cameraSettings": "సెట్టింగ్‌లలో కెమెరాకు అనుమతి ఇచ్చి మళ్లీ ప్రయత్నించండి.",
-    "inventoryRecount": "ఈ అంశాన్ని మళ్లీ లెక్కించండి"
+    "inventoryRecount": "ఈ అంశాన్ని మళ్లీ లెక్కించండి",
+    "tillMenu": "మెనూ",
+    "customAmount": "సొంత మొత్తం",
+    "recordSale": "అమ్మకం నమోదు చేయండి",
+    "otherPayment": "ఇతర చెల్లింపు"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3239,7 +3259,11 @@
     "paymentDisabled": "මෙම ගෙවීම් ක්‍රමය අක්‍රිය කර ඇත. රිසිට්පත පරීක්ෂා කරන ලෙස කළමනාකරුගෙන් ඉල්ලන්න. නැවත මුදල් අය නොකරන්න.",
     "splitDisabled": "ගෙවීම කොටස්වලට බෙදීම අක්‍රියයි. කළමනාකරු සමඟ මුදල් ප්‍රමාණ පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න.",
     "cameraSettings": "සැකසීම් තුළ කැමරාවට ප්‍රවේශය ලබා දී නැවත උත්සාහ කරන්න.",
-    "inventoryRecount": "මෙම අයිතමය නැවත ගණන් කරන්න"
+    "inventoryRecount": "මෙම අයිතමය නැවත ගණන් කරන්න",
+    "tillMenu": "මෙනුව",
+    "customAmount": "අභිරුචි මුදල",
+    "recordSale": "විකිණීම සටහන් කරන්න",
+    "otherPayment": "වෙනත් ගෙවීමක්"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3779,7 +3803,11 @@
     "paymentDisabled": "यो भुक्तानी विधि बन्द छ। व्यवस्थापकलाई रसिद जाँच्न भन्नुहोस्। फेरि पैसा नलिनुहोस्।",
     "splitDisabled": "भुक्तानी विभाजन गर्ने सुविधा बन्द छ। प्रबन्धकसँग रकमहरू जाँच्नुहोस्। फेरि पैसा नलिनुहोस्।",
     "cameraSettings": "सेटिङमा क्यामेरा प्रयोग गर्न अनुमति दिनुहोस् र फेरि प्रयास गर्नुहोस्।",
-    "inventoryRecount": "यो वस्तु फेरि गन्नुहोस्"
+    "inventoryRecount": "यो वस्तु फेरि गन्नुहोस्",
+    "tillMenu": "मेनु",
+    "customAmount": "आफूले तोकेको रकम",
+    "recordSale": "बिक्री दर्ता गर्नुहोस्",
+    "otherPayment": "अन्य भुक्तानी"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4320,7 +4348,11 @@
     "paymentDisabled": "طريقة الدفع هذه معطلة. اطلب من المدير مراجعة الإيصال. لا تحصّل المبلغ مرة أخرى.",
     "splitDisabled": "الدفع المجزأ معطّل. راجع المبالغ مع المدير. لا تحصّل المبلغ مرة أخرى.",
     "cameraSettings": "اسمح بالوصول إلى الكاميرا في الإعدادات، ثم حاول مرة أخرى.",
-    "inventoryRecount": "إعادة عدّ هذا الصنف"
+    "inventoryRecount": "إعادة عدّ هذا الصنف",
+    "tillMenu": "القائمة",
+    "customAmount": "مبلغ مخصص",
+    "recordSale": "تسجيل البيع",
+    "otherPayment": "طريقة دفع أخرى"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4860,7 +4892,11 @@
     "paymentDisabled": "Ce moyen de paiement est désactivé. Demandez au responsable de vérifier le ticket. N’encaissez pas une deuxième fois.",
     "splitDisabled": "Le paiement fractionné est désactivé. Vérifiez les montants avec un responsable. N’encaissez pas une deuxième fois.",
     "cameraSettings": "Autorisez l’accès à la caméra dans les réglages, puis réessayez.",
-    "inventoryRecount": "Recompter cet article"
+    "inventoryRecount": "Recompter cet article",
+    "tillMenu": "Menu",
+    "customAmount": "Montant libre",
+    "recordSale": "Enregistrer la vente",
+    "otherPayment": "Autre paiement"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5400,7 +5436,11 @@
     "paymentDisabled": "Este método de pago está desactivado. Pide al encargado que revise el recibo. No vuelvas a cobrar.",
     "splitDisabled": "El pago dividido está desactivado. Revisa los importes con un responsable. No vuelvas a cobrar.",
     "cameraSettings": "Permite el acceso a la cámara en los ajustes y vuelve a intentarlo.",
-    "inventoryRecount": "Volver a contar este artículo"
+    "inventoryRecount": "Volver a contar este artículo",
+    "tillMenu": "Menú",
+    "customAmount": "Importe libre",
+    "recordSale": "Registrar venta",
+    "otherPayment": "Otro pago"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5940,7 +5980,11 @@
     "paymentDisabled": "Esta forma de pagamento está desativada. Peça ao gerente para verificar o recibo. Não cobre novamente.",
     "splitDisabled": "O pagamento dividido está desativado. Confira os valores com um gerente. Não cobre novamente.",
     "cameraSettings": "Permita o acesso à câmera nas configurações e tente novamente.",
-    "inventoryRecount": "Recontar este item"
+    "inventoryRecount": "Recontar este item",
+    "tillMenu": "Menu",
+    "customAmount": "Valor livre",
+    "recordSale": "Registar venda",
+    "otherPayment": "Outro pagamento"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6480,7 +6524,11 @@
     "paymentDisabled": "Metode pembayaran ini dinonaktifkan. Minta manajer memeriksa struk. Jangan menagih lagi.",
     "splitDisabled": "Pembayaran terpisah dinonaktifkan. Periksa nominalnya bersama manajer. Jangan menagih lagi.",
     "cameraSettings": "Izinkan akses kamera di pengaturan, lalu coba lagi.",
-    "inventoryRecount": "Hitung ulang barang ini"
+    "inventoryRecount": "Hitung ulang barang ini",
+    "tillMenu": "Menu",
+    "customAmount": "Jumlah khusus",
+    "recordSale": "Catat penjualan",
+    "otherPayment": "Pembayaran lain"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -7020,7 +7068,11 @@
     "paymentDisabled": "วิธีชำระเงินนี้ถูกปิดใช้งาน ขอให้ผู้จัดการตรวจสอบใบเสร็จ อย่าเก็บเงินซ้ำ",
     "splitDisabled": "ปิดใช้งานการแบ่งชำระเงินแล้ว ตรวจสอบยอดเงินกับผู้จัดการ อย่าเรียกเก็บเงินซ้ำ",
     "cameraSettings": "อนุญาตให้เข้าถึงกล้องในการตั้งค่า แล้วลองอีกครั้ง",
-    "inventoryRecount": "นับสินค้านี้อีกครั้ง"
+    "inventoryRecount": "นับสินค้านี้อีกครั้ง",
+    "tillMenu": "เมนู",
+    "customAmount": "ระบุจำนวนเงิน",
+    "recordSale": "บันทึกการขาย",
+    "otherPayment": "วิธีชำระอื่น"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7560,7 +7612,11 @@
     "paymentDisabled": "Diese Zahlungsart ist deaktiviert. Die Filialleitung muss den Beleg prüfen. Nicht erneut kassieren.",
     "splitDisabled": "Geteilte Zahlung ist deaktiviert. Prüfen Sie die Beträge mit der Filialleitung. Kassieren Sie nicht erneut.",
     "cameraSettings": "Erlaube den Kamerazugriff in den Einstellungen und versuche es erneut.",
-    "inventoryRecount": "Diesen Artikel neu zählen"
+    "inventoryRecount": "Diesen Artikel neu zählen",
+    "tillMenu": "Menü",
+    "customAmount": "Freier Betrag",
+    "recordSale": "Verkauf buchen",
+    "otherPayment": "Andere Zahlungsart"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -8100,7 +8156,11 @@
     "paymentDisabled": "Njia hii ya malipo imezimwa. Mwombe meneja akague risiti. Usitoze tena.",
     "splitDisabled": "Malipo yaliyogawanywa yamezimwa. Hakiki kiasi cha kila malipo na meneja. Usitoze tena.",
     "cameraSettings": "Ruhusu matumizi ya kamera kwenye mipangilio, kisha ujaribu tena.",
-    "inventoryRecount": "Hesabu bidhaa hii tena"
+    "inventoryRecount": "Hesabu bidhaa hii tena",
+    "tillMenu": "Menyu",
+    "customAmount": "Kiasi maalum",
+    "recordSale": "Rekodi mauzo",
+    "otherPayment": "Malipo mengine"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8640,7 +8700,11 @@
     "paymentDisabled": "Deze betaalmethode is uitgeschakeld. Vraag de manager om de bon te controleren. Laat de klant niet opnieuw betalen.",
     "splitDisabled": "Gesplitst betalen is uitgeschakeld. Controleer de bedragen met een manager. Reken niet opnieuw af.",
     "cameraSettings": "Geef in de instellingen toegang tot de camera en probeer het opnieuw.",
-    "inventoryRecount": "Dit artikel opnieuw tellen"
+    "inventoryRecount": "Dit artikel opnieuw tellen",
+    "tillMenu": "Menu",
+    "customAmount": "Vrij bedrag",
+    "recordSale": "Verkoop vastleggen",
+    "otherPayment": "Andere betaalwijze"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9180,6 +9244,10 @@
     "paymentDisabled": "Questo metodo di pagamento è disattivato. Chiedi al responsabile di controllare la ricevuta. Non incassare di nuovo.",
     "splitDisabled": "Il pagamento suddiviso è disattivato. Verifica gli importi con un responsabile. Non incassare di nuovo.",
     "cameraSettings": "Consenti l’accesso alla fotocamera nelle impostazioni, poi riprova.",
-    "inventoryRecount": "Riconta questo articolo"
+    "inventoryRecount": "Riconta questo articolo",
+    "tillMenu": "Menu",
+    "customAmount": "Importo libero",
+    "recordSale": "Registra vendita",
+    "otherPayment": "Altro pagamento"
   }
 }

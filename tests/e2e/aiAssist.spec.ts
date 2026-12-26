@@ -1368,7 +1368,7 @@ for (const edition of [
         expect(sent.slice(-2)).toEqual([misheard, corrected]);
       }
       await page.getByLabel("Close", { exact: true }).click();
-      await page.getByRole("tab", { name: "More", exact: true }).click();
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
       await page
         .getByRole("button", { name: "AI Assist", exact: true })
         .click();
@@ -1398,7 +1398,7 @@ for (const edition of [
         assistEnabled = false;
         await page.clock.fastForward(31000);
         await expect(
-          page.getByRole("tab", { name: "More", exact: true }),
+          page.getByRole("tab", { name: "Menu", exact: true }),
         ).toHaveAttribute("aria-selected", "true");
         await expect(assistMenu).toHaveCount(0);
         await expect(page.getByTestId("open-ai-assist")).toHaveCount(0);

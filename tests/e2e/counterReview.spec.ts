@@ -9,7 +9,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.getByTestId("start-training").click();
-    await page.getByRole("tab", { name: "Quick amount" }).click();
+    await page.getByRole("button", { name: "Custom amount" }).click();
     for (const name of ["2", "5", ".", "0", "5"]) {
       const key = page.getByRole("button", { name, exact: true });
       await expect(key).toBeInViewport({ ratio: 0.99 });
@@ -80,3 +80,48 @@ test("a repeat cash tap cannot dismiss change or print a receipt", async ({
   await expect(page.getByTestId("change-due")).toContainText("15");
   await expect(next).toBeEnabled();
 });
+
+for (const width of [320, 390, 430]) {
+  test(
+    "direct exact cash and mixed custom amounts at " + width,
+    async ({ page }, info) => {
+      await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
+      await page.goto("/");
+      await page.getByTestId("start-training").click();
+      const launch = page.getByTestId("quick-sale");
+      await expect(launch).toBeVisible();
+      const shot = async (name: string) => {
+        await page.screenshot({ path: info.outputPath(name + ".png") });
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          ),
+        ).toBe(0);
+      };
+      await shot("sell");
+      await launch.click();
+      const amount = page.getByTestId("quick-amount");
+      await amount.fill("3.45");
+      await amount.press("Tab");
+      await expect(
+        page.getByRole("textbox", { name: /Description/ }),
+      ).toBeFocused();
+      await expect(page.getByTestId("quick-record")).toContainText("3.45");
+      await shot("quick");
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("receipt-number")).toBeVisible();
+      await shot("receipt");
+      await page.getByTestId("new-sale").click();
+      await page.getByTestId("item-coffee").click();
+      await expect(launch).toHaveCount(0);
+      await page.getByTestId("custom-amount").click();
+      await amount.fill("2.50");
+      await expect(page.getByTestId("quick-record")).toHaveCount(0);
+      await page.getByTestId("quick-add").click();
+      await expect(
+        page.getByText("Custom amount", { exact: true }),
+      ).toBeVisible();
+      await shot("mixed");
+    },
+  );
+}

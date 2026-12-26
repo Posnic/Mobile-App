@@ -25,6 +25,7 @@ test("background catalogue updates keep product cards, images and scroll stable 
     refreshes++;
     return items;
   });
+  await page.getByTestId("all-items").click();
   const card = page.getByTestId("item-stable39"),
     image = card.locator("img");
   await expect(image).toHaveAttribute("src", /^data:image/);

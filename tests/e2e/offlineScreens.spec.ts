@@ -29,7 +29,7 @@ for (const destination of ["local", "cloud"] as const) {
     offline = true;
     await page.clock.fastForward(30000);
     await expect.poll(() => requests).toBe(1);
-    await page.getByRole("tab", { name: "More", exact: true }).click();
+    await page.getByRole("tab", { name: "Menu", exact: true }).click();
     await page.getByText("Connection & sync", { exact: true }).last().click();
     await page
       .getByRole("button", { name: "Server settings", exact: true })
@@ -63,7 +63,7 @@ test("training sync explains local storage without claiming shop acknowledgments
   await page.goto("/");
   await page.getByTestId("start-training").click();
   await page.getByTestId("item-coffee").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Offline data", { exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Offline data", exact: true }),
@@ -211,7 +211,7 @@ test("offline image readiness counts the whole catalogue, not the visible item p
     db.close();
   });
   await page.reload();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Offline data", { exact: true }).click();
   await expect(page.getByText("60 / 60", { exact: true })).toBeVisible();
 });
@@ -249,7 +249,7 @@ test("server settings refuse to disconnect an unfinished basket", async ({
   await page.reload();
   await page.getByTestId("item-coffee").click();
   await expect(page.getByTestId("view-cart")).toContainText("35");
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Connection & sync", { exact: true }).last().click();
   await page
     .getByRole("button", { name: "Server settings", exact: true })
@@ -302,7 +302,7 @@ test("server settings refuse to disconnect an unfinished basket", async ({
   await page
     .getByRole("button", { name: "Remove one Filter coffee", exact: true })
     .click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page
     .getByRole("button", { name: "Connection & sync", exact: true })
     .first()

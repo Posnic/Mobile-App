@@ -829,23 +829,28 @@ export class Repository {
     await this.addItem(item);
     return item.name;
   }
-  async addQuick(price: number, name: string) {
+  private quickLine(shop: Shop, price: number, name: string): Line {
+    if (!shop.permissions.quickSale || !shop.permissions.sell)
+      throw Error("permissionDenied");
+    if (!Number.isSafeInteger(price) || price <= 0)
+      throw Error("invalidAmount");
+    return {
+      snapshotVersion: shop.snapshotVersion,
+      offlineUntil: shop.offlineUntil,
+      id: this.uuid(),
+      name: name.trim() || "Custom amount",
+      quantity: 1,
+      price,
+      taxBps: shop.quickTaxBps,
+      taxInclusive: shop.quickTaxInclusive,
+    };
+  }
+  async addQuick(price: number, name: string, cartId?: string) {
     return this.serial(async () => {
       const shop = await this.authorized("quickSale");
-      if (!shop.permissions.sell) throw new Error("permissionDenied");
-      if (!Number.isSafeInteger(price) || price <= 0)
-        throw new Error("invalidAmount");
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
-      cart.lines.push({
-        snapshotVersion: shop.snapshotVersion,
-        offlineUntil: shop.offlineUntil,
-        id: this.uuid(),
-        name: name.trim() || "Quick sale",
-        quantity: 1,
-        price,
-        taxBps: shop.quickTaxBps,
-        taxInclusive: shop.quickTaxInclusive,
-      });
+      if (cartId && cart.id !== cartId) throw Error("emptyCart");
+      cart.lines.push(this.quickLine(shop, price, name));
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
     });
@@ -1058,7 +1063,11 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
-  async checkout(cartId: string, payment: Payment): Promise<Sale> {
+  async checkout(
+    cartId: string,
+    payment: Payment,
+    quick?: { price: number; name: string },
+  ): Promise<Sale> {
     return this.serial(async () => {
       // A double-tap or retry after an ambiguous local response returns the same sale.
       const saved = await this.store.get<Sale>("sale:" + cartId);
@@ -1067,6 +1076,20 @@ export class Repository {
       if (shop.mode === "live" && !shop.capabilities.saleSync)
         throw new Error("serverUpgrade");
       const cart = await this.store.get<Cart>("cart");
+      // Construct the line in the same commit as payment. A failed checkout
+      // leaves no draft line that could be added again on retry.
+      if (quick) {
+        if (
+          !cart ||
+          cart.id !== cartId ||
+          cart.lines.length ||
+          payment.method !== "cash"
+        )
+          throw Error("unavailable");
+        cart.lines.push(this.quickLine(shop, quick.price, quick.name));
+        if (payment.received !== totals(cart.lines).total)
+          throw Error("invalidAmount");
+      }
       if (!cart?.lines.length || cart.id !== cartId)
         throw new Error("emptyCart");
       for (const line of cart.lines) {

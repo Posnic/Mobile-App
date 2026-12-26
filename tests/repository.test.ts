@@ -1580,3 +1580,36 @@ test("offline receipts sync in checkout order after a restart even with reversed
   assert.deepEqual(uploads, [first.receipt, first.receipt, second.receipt]);
   assert.equal((await repo.load()).outbox.length, 0);
 });
+
+test("direct quick checkout is atomic, protects a mixed basket and retries once", async () => {
+  const { repo, storage } = setup();
+  await repo.startTraining();
+  const id = (await repo.load()).cart.id;
+  const quick = { name: "", price: 345 };
+  const cash = { method: "cash" as const, received: 345, change: 0 };
+  await assert.rejects(repo.checkout(id, { ...cash, received: 344 }, quick));
+  storage.fail = true;
+  await assert.rejects(repo.checkout(id, cash, quick));
+  storage.fail = false;
+  assert.equal((await repo.load()).cart.lines.length, 0);
+  const [a, b] = await Promise.all([
+    repo.checkout(id, cash, quick),
+    repo.checkout(id, cash, quick),
+  ]);
+  assert.equal(a.id, b.id);
+  assert.equal(a.total, 345);
+  assert.equal(a.cart.lines[0]?.name, "Custom amount");
+  assert.equal(a.cart.lines[0]?.itemId, undefined);
+  const next = (await repo.load()).cart.id;
+  await repo.addItem(trainingItems[0]!);
+  await repo.addQuick(10, "Fee", next);
+  await repo.addQuick(25, "Fee", next);
+  await assert.rejects(repo.checkout(next, cash, quick));
+  await assert.rejects(repo.addQuick(10, "Late", id));
+  const state = await repo.load();
+  assert.equal(state.sales.length, 1);
+  assert.deepEqual(
+    state.cart.lines.slice(1).map((l) => l.price),
+    [10, 25],
+  );
+});
