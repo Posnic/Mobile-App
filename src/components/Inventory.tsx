@@ -721,13 +721,8 @@ export function Inventory({
     }
     setOffline(false);
     await save({ ...draft, operation });
-    setMessage(
-      t(
-        operation.state === "complete"
-          ? "inventoryComplete"
-          : "inventoryConflict",
-      ),
-    );
+    // The review already shows the operation state and conflict guidance.
+    setMessage("");
   }
   type Glyph = React.ComponentProps<typeof TillIcon>["name"];
   const modeIcon: Record<InventoryMode, Glyph> = {
@@ -940,18 +935,26 @@ export function Inventory({
     <View style={s.card}>
       <Text style={s.text}>{t("inventory" + o.state)}</Text>
       <Text style={s.muted}>{o.reason}</Text>
-      {o.lines.map((l) => (
-        <Text key={l.itemId} style={s.text}>
-          {l.name} · {(l.actualOpening ?? l.expected) / 1000} →{" "}
-          {l.actualClosing !== undefined
-            ? l.actualClosing / 1000
-            : o.mode === "count"
-              ? l.quantity / 1000
-              : (l.expected + (o.mode === "receive" ? 1 : -1) * l.quantity) /
-                1000}
-          {o.applied.includes(l.itemId) ? " ✓" : ""}
-        </Text>
-      ))}
+      {o.lines.map((l) =>
+        o.conflicts.includes(l.itemId) ? (
+          <Text key={l.itemId} style={s.text}>
+            {l.name} · {t("inventoryconflict")} ·{" "}
+            {t(o.mode === "count" ? "inventoryCounted" : "quantity")}:{" "}
+            {l.quantity / 1000}
+          </Text>
+        ) : (
+          <Text key={l.itemId} style={s.text}>
+            {l.name} · {(l.actualOpening ?? l.expected) / 1000} →{" "}
+            {l.actualClosing !== undefined
+              ? l.actualClosing / 1000
+              : o.mode === "count"
+                ? l.quantity / 1000
+                : (l.expected + (o.mode === "receive" ? 1 : -1) * l.quantity) /
+                  1000}
+            {o.applied.includes(l.itemId) ? " ✓" : ""}
+          </Text>
+        ),
+      )}
     </View>
   );
   const recovery = (
