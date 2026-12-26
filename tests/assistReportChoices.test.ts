@@ -118,3 +118,37 @@ test("Tamil reorder choices stay read-only and tied to the active conversation",
     assert.equal(reportChoices({ ...reply, ...extra }), undefined);
   }
 });
+
+test("stock directions offer only the authorized read-only query for the current branch and chat", () => {
+  const branch = "b".repeat(24);
+  const data = {
+    intent: "help",
+    mode: "directory",
+    conversation_id,
+    scope: { branch_id: branch },
+    suggestions: ["Show low stock"],
+  };
+  const current = { ...data, reportChoices: reportChoices(data) };
+  assert.deepEqual(
+    currentReportChoices(current, conversation_id, branch),
+    data.suggestions,
+  );
+  assert.deepEqual(
+    currentReportChoices(current, conversation_id, "c".repeat(24)),
+    [],
+  );
+  assert.deepEqual(currentReportChoices(current, "d".repeat(24), branch), []);
+  for (const patch of [
+    { intent: "other" },
+    { mode: "direct" },
+    { scope: undefined },
+    { scope: { branch_id: "bad" } },
+    { action: {} },
+    { proposal: "x" },
+    { stock_review: "x" },
+    { presentation: {} },
+    { suggestions: ["Create an order"] },
+    { suggestions: ["Show low stock", "Sell 2"] },
+  ])
+    assert.equal(reportChoices({ ...data, ...patch }), undefined);
+});

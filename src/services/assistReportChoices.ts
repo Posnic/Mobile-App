@@ -15,6 +15,26 @@ export function reportChoices(
     data.cash_review
   )
     return;
+  if (data.intent === "help" && data.mode === "directory") {
+    const scope = data.scope;
+    if (
+      scope &&
+      typeof scope === "object" &&
+      "branch_id" in scope &&
+      typeof scope.branch_id === "string" &&
+      /^[a-f0-9]{24}$/.test(scope.branch_id) &&
+      choices.length === 1 &&
+      choices[0] === "Show low stock" &&
+      !data.proposal &&
+      !data.presentation &&
+      !data.presentations &&
+      !Object.keys(data).some(
+        (key) => key.endsWith("_review") && data[key] != null,
+      )
+    )
+      return choices;
+    return;
+  }
   if (
     data.intent === "clarification" &&
     data.mode === "clarification" &&
