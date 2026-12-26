@@ -10,7 +10,7 @@
       "bundleIdentifier": "com.posnic.mobile",
       "appleTeamId": "VMG89YGXKR",
       "version": "0.3.0",
-      "buildNumber": "105028",
+      "buildNumber": "105029",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Connect to your shop's Posnic till and printers.",
@@ -27,7 +27,7 @@
         "ACCESS_WIFI_STATE",
         "RECORD_AUDIO"
       ],
-      "versionCode": 107,
+      "versionCode": 108,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2969AD"
@@ -50,15 +50,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan shop codes, product labels and paper orders.",
+          "cameraPermission": "Scan shop codes and item barcodes, or take a photo to read an item label.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a product label or paper order to read.",
-          "cameraPermission": "Photograph product labels and paper orders.",
+          "photosPermission": "Choose a photo so AI Assist can identify an item.",
+          "cameraPermission": "Scan shop codes and item barcodes, or take a photo to read an item label.",
           "microphonePermission": "Dictate a message in AI Assist."
         }
       ],
