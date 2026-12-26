@@ -96,7 +96,7 @@ for (const scenario of ["password", "pair", "revoke"]) {
       ).toHaveCount(0);
       if (scenario === "revoke") {
         await page
-          .getByRole("tab", { name: "Quick amount", exact: true })
+          .getByRole("button", { name: "Custom amount", exact: true })
           .click();
         await page.getByRole("button", { name: "5", exact: true }).click();
         await page
@@ -115,7 +115,7 @@ for (const scenario of ["password", "pair", "revoke"]) {
       await expect(
         page.getByRole("textbox", { name: "Search items", exact: true }),
       ).toBeVisible();
-      await page.getByRole("tab", { name: "More", exact: true }).click();
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
       await page.getByText("Set unlock PIN", { exact: true }).click();
       await expect(
         page.getByRole("textbox", { name: "PIN", exact: true }),

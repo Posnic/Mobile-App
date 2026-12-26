@@ -37,6 +37,17 @@ export function receiptText(
     `${t("total")}: ${money(sale.total)}`,
     `${t("tax")}: ${money(sale.tax)}`,
     t(sale.payment.method),
+    ...(sale.payment.method === "multiple"
+      ? sale.payment.rows.flatMap((r) => [
+          r.label + ": " + money(r.applied),
+          ...(r.change
+            ? [
+                t("cashReceived") + ": " + money(r.received),
+                t("change") + ": " + money(r.change),
+              ]
+            : []),
+        ])
+      : []),
     ...(sale.payment.method === "cash"
       ? [
           t("cashReceived") + ": " + money(sale.payment.received),

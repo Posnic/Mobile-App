@@ -535,7 +535,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?split=1&digital=1&q=" +
+        "/mobile/v1/receipts?split=1&multiple=1&digital=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -701,6 +701,15 @@ export const bootstrap = z.object({
     }),
     countryCode: z.string().optional(),
     discountLimit: z.number().optional(),
+    tenderMethods: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          kind: z.enum(["cash", "card", "transfer"]),
+          label: z.string().min(1),
+        }),
+      )
+      .optional(),
     paymentMethods: z.array(z.enum(["cash", "card", "upi"])).optional(),
     razorpay: z
       .object({ id: z.string().regex(/^[a-f0-9]{64}$/), test: z.boolean() })
@@ -770,7 +779,10 @@ const receiptPage = z.object({
         tax: minor,
         currency: z.string(),
         customer: z.string(),
-        method: z.enum(["cash", "card", "upi", "split"]),
+        method: z.enum(["cash", "card", "upi", "split", "multiple"]),
+        tenders: z
+          .array(z.object({ label: z.string(), applied: minor, change: minor }))
+          .optional(),
         cashAmount: minor.optional(),
         upiAmount: minor.optional(),
         lines: z

@@ -55,6 +55,7 @@ for (const favouritesOnly of [false, true])
       // the filtered grid before scrolling to its replacement.
       await expect(page.locator('[data-testid^="item-"]')).toHaveCount(40);
     }
+    if (!favouritesOnly) await page.getByTestId("all-items").click();
     const item = page.getByTestId("item-scroll39");
     await item.scrollIntoViewIfNeeded();
     const scroller = page.getByTestId("screen-scroll");

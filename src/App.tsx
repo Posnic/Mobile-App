@@ -1,3 +1,4 @@
+import { tenderBalance } from "./domain/tenders";
 import { receiptTime } from "./domain/receiptTime";
 import { itemBarcodeTypes } from "./domain/scanning";
 import {
@@ -124,6 +125,7 @@ type Screen =
   | "cart"
   | "options"
   | "quantity"
+  | "multiple"
   | "payment"
   | "card"
   | "cash"
@@ -201,6 +203,7 @@ function Till() {
   const [serverReceipt, setServerReceipt] = useState<
     (ServerReceipt & { availabilityStale?: boolean }) | null
   >(null);
+  const [browseAll, setBrowseAll] = useState(false);
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [managerPin, setManagerPin] = useState("");
   const [priceEdit, setPriceEdit] = useState<{
@@ -299,6 +302,8 @@ function Till() {
     [recovering, setRecovering] = useState(false);
   const [bootAttempt, setBootAttempt] = useState(0);
   const [bootFailure, setBootFailure] = useState("");
+  const [customOnly, setCustomOnly] = useState(false);
+  const quickDescription = useRef<TextInput>(null);
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState(""),
     [amount, setAmount] = useState(""),
@@ -366,6 +371,11 @@ function Till() {
   const [cameraPermission, requestCameraPermission, cameraRecovery] =
     useScanPermission(t);
   const rtl = languages.find((l) => l.code === locale)?.rtl ?? false;
+  const [editingTender, setEditingTender] = useState<{
+    id: string;
+    methodId: string;
+    amount: string;
+  } | null>(null);
   const shop = state?.shop;
   // Only pending entries are retried. A rejected receipt stays on this device
   // for review even after a later sync successfully reconnects.
@@ -647,6 +657,27 @@ function Till() {
   const catalogueFavouriteIds = JSON.stringify(
     favouritesOnly ? (state?.favourites ?? []) : [],
   );
+  const homeList =
+    !browseAll && !favouritesOnly && !category && !query && !itemPage;
+  const popularIds = React.useMemo(() => {
+    if (!homeList || !state?.shop) return "[]";
+    const counts = new Map<string, number>();
+    for (const sale of state.sales.slice(0, 200)) {
+      if (
+        sale.branchId !== state.shop.branchId ||
+        sale.shopId !== state.shop.id
+      )
+        continue;
+      for (const line of sale.cart.lines)
+        if (line.itemId)
+          counts.set(line.itemId, (counts.get(line.itemId) ?? 0) + 1);
+    }
+    return JSON.stringify(
+      [...counts.keys()]
+        .sort((a, b) => counts.get(b)! - counts.get(a)!)
+        .slice(0, 12),
+    );
+  }, [homeList, state?.sales, state?.shop]);
   const catalogueQueryKey = JSON.stringify([
     shop?.baseUrl,
     shop?.id,
@@ -657,6 +688,7 @@ function Till() {
     itemPage,
     favouritesOnly,
     catalogueFavouriteIds,
+    popularIds,
     locked,
   ]);
   const previousCatalogueQuery = useRef("");
@@ -678,7 +710,21 @@ function Till() {
             offset: itemPage * 48,
             limit: 48,
           })
-          .then((result) => {
+          .then(async (result) => {
+            const ids: string[] = JSON.parse(popularIds);
+            if (ids.length) {
+              const popular = await repo.catalogue({ ids, limit: ids.length });
+              const ordered = popular.items
+                .slice()
+                .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+              result = {
+                ...result,
+                items: [
+                  ...ordered,
+                  ...result.items.filter((item) => !ids.includes(item.id)),
+                ],
+              };
+            }
             if (active) {
               setCatalogueView((previous) =>
                 JSON.stringify(previous) === JSON.stringify(result)
@@ -703,6 +749,7 @@ function Till() {
     shop?.snapshotVersion,
     catalogueQueryKey,
     catalogueFavouriteIds,
+    popularIds,
     favouritesOnly,
     state?.items,
     query,
@@ -741,6 +788,11 @@ function Till() {
     if (next === "scanner") scannerHandled.current = false;
     if (next === "serverReceipts" && screen === "receipts")
       setServerReceipt(null);
+    setEditingTender(null);
+    if (next === "multiple") {
+      setReference("");
+      setChecked(false);
+    }
     if (next === "cash") setCash("");
     if (next === "upi") setSplitCash("");
     if (next === "upi" || next === "card") {
@@ -1406,6 +1458,59 @@ function Till() {
       addingItems.current = false;
     }
   }
+  function startAmount(custom: boolean) {
+    setCustomOnly(custom);
+    setAmount("");
+    setNote("");
+    go("quick");
+  }
+  const quickPrice = safeAmount(amount);
+  const quickDue =
+    shop && quickPrice > 0
+      ? totals([
+          {
+            id: "",
+            name: "",
+            quantity: 1,
+            price: quickPrice,
+            taxBps: shop.quickTaxBps,
+            taxInclusive: shop.quickTaxInclusive,
+          },
+        ]).total
+      : 0;
+  const directCash =
+    !customOnly &&
+    !state?.cart.lines.length &&
+    (shop?.paymentMethods ?? ["cash"]).includes("cash");
+  function submitQuick(action: "add" | "record" | "payment") {
+    if (
+      !state ||
+      !repo ||
+      !shop?.permissions.quickSale ||
+      !quickPrice ||
+      busy ||
+      locked ||
+      screen !== "quick"
+    )
+      return;
+    const name = note.trim() || t("customAmount");
+    void run(async () => {
+      if (action === "record") {
+        if (!directCash) return;
+        const sale = await repo.checkout(
+          state.cart.id,
+          { method: "cash", received: quickDue, change: 0 },
+          { name, price: quickPrice },
+        );
+        await showReceipt(sale);
+      } else {
+        await repo.addQuick(quickPrice, name, state.cart.id);
+        setAmount("");
+        setNote("");
+        go(action === "payment" ? "payment" : "cart");
+      }
+    });
+  }
   async function finish(method: "cash" | "card" | "upi") {
     await run(async () => {
       if (!state || !repo || !shop) return;
@@ -1451,6 +1556,10 @@ function Till() {
     if (!state || !repo || !shop) return;
     setSettlingReceipt(sale.id);
     setLastSale(sale);
+    setBrowseAll(false);
+    setFavouritesOnly(false);
+    setCategory("");
+    setItemPage(0);
     setReceiptDetails(false);
     setScreen("done");
     setQuery("");
@@ -1718,7 +1827,7 @@ function Till() {
       ))}
     </View>
   );
-  const cartView = () => (
+  const cartView = (inline = false) => (
     <>
       {state!.cart.lines.map((line) => (
         <View key={line.id} style={styles.cartLine}>
@@ -1728,8 +1837,12 @@ function Till() {
               {line.adjustment ? money(line.adjustment.original) + " → " : ""}
               {money(line.price)}
             </Text>
-            {(shop?.permissions.priceOverride ||
-              shop?.permissions.managerPrice) &&
+            {inline && (
+              <Text style={styles.value}>{money(lineAmounts(line).total)}</Text>
+            )}
+            {!inline &&
+              (shop?.permissions.priceOverride ||
+                shop?.permissions.managerPrice) &&
               shop.discountLimit != null &&
               shop.discountLimit >= 0 &&
               line.itemId &&
@@ -1782,9 +1895,13 @@ function Till() {
           </View>
         </View>
       ))}
-      {sum.tax > 0 && row(t("subtotal"), money(sum.total - sum.tax))}
-      {sum.tax > 0 && row(t("tax"), money(sum.tax))}
-      {row(t("total"), money(sum.total))}
+      {!inline && (
+        <>
+          {sum.tax > 0 && row(t("subtotal"), money(sum.total - sum.tax))}
+          {sum.tax > 0 && row(t("tax"), money(sum.tax))}
+          {row(t("total"), money(sum.total))}
+        </>
+      )}
     </>
   );
 
@@ -2445,6 +2562,7 @@ function Till() {
         "quantity",
         "cart",
         "payment",
+        "multiple",
         "card",
         "cash",
         "upi",
@@ -2527,10 +2645,208 @@ function Till() {
           }}
         />
       );
+    const plan = state.cart.tenderPlan;
+    if (
+      plan &&
+      ["sell", "cart", "cash", "card", "upi", "payment", "quick"].includes(
+        screen,
+      )
+    )
+      return (
+        <>
+          {heading(t("multiple"))}
+          {button(
+            t("remaining") + " · " + money(tenderBalance(plan).remaining),
+            () => go("multiple"),
+            true,
+          )}
+        </>
+      );
     switch (screen) {
+      case "multiple": {
+        const methods = shop.tenderMethods ?? [];
+        const rows = plan?.rows ?? [];
+        const balance = plan
+          ? tenderBalance(plan)
+          : { remaining: sum.total, change: 0, complete: false };
+        const pending = rows.find((r) => !r.confirmation);
+        const received = editingTender ? safeAmount(editingTender.amount) : 0;
+        const selected = methods.find(
+          (m) => m.id === (editingTender?.methodId ?? pending?.methodId),
+        );
+        const isCash = selected?.kind === "cash";
+        const start = (
+          id = uuid(),
+          methodId = methods[0]?.id ?? "",
+          amount = balance.remaining,
+        ) => {
+          setEditingTender({ id, methodId, amount: (amount / 100).toFixed(2) });
+          setReference("");
+          setChecked(false);
+        };
+        const confirmed = rows.some((r) => r.confirmation);
+        return (
+          <>
+            {heading(t("multiple") + " · " + money(sum.total))}
+            {rows.map((row, i) => (
+              <View key={row.id} style={styles.message}>
+                <Text style={styles.fieldLabel}>
+                  {i +
+                    1 +
+                    ". " +
+                    (methods.find((m) => m.id === row.methodId)?.label ??
+                      row.methodId) +
+                    " · " +
+                    money(row.confirmation?.applied ?? row.received)}
+                </Text>
+                {row.confirmation && help(t("paid"))}
+              </View>
+            ))}
+            <Text style={styles.amount}>
+              {t("remaining") + " · " + money(balance.remaining)}
+            </Text>
+            {!!balance.change &&
+              help(t("change") + " · " + money(balance.change))}
+            {editingTender ? (
+              <>
+                {methods.map((m) => (
+                  <View key={m.id}>
+                    {button(
+                      m.label,
+                      () =>
+                        setEditingTender({ ...editingTender, methodId: m.id }),
+                      m.id === editingTender.methodId,
+                    )}
+                  </View>
+                ))}
+                {field(
+                  t("amount"),
+                  editingTender.amount,
+                  (v) => setEditingTender({ ...editingTender, amount: v }),
+                  { numeric: true },
+                )}
+                {button(
+                  t("save"),
+                  () =>
+                    void run(async () => {
+                      await repo.updateTender(state.cart.id, {
+                        type: "edit",
+                        id: editingTender.id,
+                        methodId: editingTender.methodId,
+                        received,
+                      });
+                      setEditingTender(null);
+                      setChecked(false);
+                      setReference("");
+                    }),
+                  true,
+                  !selected ||
+                    received <= 0 ||
+                    (!confirmed && received >= balance.remaining) ||
+                    (!isCash && received > balance.remaining),
+                )}
+                {button(t("cancel"), () => setEditingTender(null))}
+              </>
+            ) : pending ? (
+              <>
+                {button(t("edit"), () =>
+                  start(pending.id, pending.methodId, pending.received),
+                )}
+                {button(
+                  t("remove"),
+                  () =>
+                    void run(async () => {
+                      await repo.updateTender(state.cart.id, {
+                        type: "remove",
+                        id: pending.id,
+                      });
+                      setReference("");
+                      setChecked(false);
+                    }),
+                )}
+                {isCash ? (
+                  help(
+                    t("cashReceived") +
+                      " · " +
+                      money(pending.received) +
+                      " / " +
+                      t("change") +
+                      " · " +
+                      money(Math.max(0, pending.received - balance.remaining)),
+                  )
+                ) : (
+                  <>
+                    {help(t("manualPayment"))}
+                    {referenceField(true)}
+                    <View style={styles.row}>
+                      <Text style={[styles.body, { flex: 1 }]}>
+                        {t("confirmPayment")}
+                      </Text>
+                      <Switch
+                        accessibilityLabel={t("confirmPayment")}
+                        value={checked}
+                        onValueChange={setChecked}
+                      />
+                    </View>
+                  </>
+                )}
+                {button(
+                  (isCash ? t("cashReceived") : t("recordPayment")) +
+                    " · " +
+                    money(pending.received),
+                  () =>
+                    void run(async () => {
+                      await repo.updateTender(state.cart.id, {
+                        type: "confirm",
+                        expected: pending,
+                        reference: isCash ? "" : reference,
+                      });
+                      setReference("");
+                      setChecked(false);
+                    }),
+                  true,
+                  !selected ||
+                    (!isCash &&
+                      (!checked || !reference.trim() || referenceTooLong)),
+                )}
+              </>
+            ) : balance.complete ? (
+              button(
+                t("recordSale") + " · " + money(sum.total),
+                () =>
+                  void run(async () => {
+                    await showReceipt(
+                      await repo.checkout(state.cart.id, {
+                        method: "multiple",
+                        rows: [],
+                      }),
+                    );
+                  }),
+                true,
+              )
+            ) : (
+              button(t("addPayment"), () => start(), true, !methods.length)
+            )}
+            {!editingTender &&
+              !confirmed &&
+              button(
+                t("cancel"),
+                () =>
+                  void run(async () => {
+                    if (plan)
+                      await repo.updateTender(state.cart.id, {
+                        type: "cancel",
+                      });
+                  }, "payment"),
+              )}
+          </>
+        );
+      }
       case "sell":
       case "quick": {
-        const shown = catalogueView?.items ?? [];
+        const shown = homeList
+          ? (catalogueView?.items.slice(0, 4) ?? [])
+          : (catalogueView?.items ?? []);
         const shownCount = catalogueView?.total ?? 0;
         const columns =
           dimensions.width > 700 ? 4 : dimensions.width > 520 ? 3 : 2;
@@ -2586,53 +2902,25 @@ function Till() {
                   {button(t("stayWifi"), () => setInternetOfferDismissed(true))}
                 </View>
               )}
-            {!catalogueSearchActive && (
-              <View style={styles.segments}>
-                {shop.mode === "live" && shop.capabilities.inventory && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("inventory")}
-                    disabled={busy}
-                    onPress={() => go("inventory")}
-                    style={({ pressed }) => [
-                      styles.segment,
-                      { alignItems: "center", paddingHorizontal: 2 },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {icon("package")}
-                    <Text
-                      style={[
-                        styles.buttonText,
-                        { fontSize: 13, textAlign: "center" },
-                      ]}
-                    >
-                      {t("inventory")}
-                    </Text>
-                  </Pressable>
-                )}
-                {(["sell", "quick"] as const).map((tab) => (
-                  <Pressable
-                    key={tab}
-                    accessibilityRole="tab"
-                    aria-selected={screen === tab}
-                    accessibilityState={{ selected: screen === tab }}
-                    onPress={() => go(tab)}
-                    style={[
-                      styles.segment,
-                      screen === tab && styles.segmentActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.buttonText,
-                        screen === tab && { color: palette.accent },
-                      ]}
-                    >
-                      {t(tab === "sell" ? "items" : "quick")}
-                    </Text>
-                  </Pressable>
-                ))}
+            {screen === "quick" && (
+              <View style={styles.searchRow}>
+                {back("sell")}
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.menuTitle, { flex: 1 }]}
+                >
+                  {t(customOnly ? "customAmount" : "quickSale")}
+                </Text>
+              </View>
+            )}
+            {screen === "sell" && !catalogueSearchActive && (
+              <View style={styles.searchRow}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.menuTitle, { flex: 1, fontSize: 22 }]}
+                >
+                  {t(state.cart.lines.length ? "cart" : "newSale")}
+                </Text>
               </View>
             )}
             {screen === "sell" ? (
@@ -2651,7 +2939,7 @@ function Till() {
                     placeholderTextColor={palette.muted}
                     value={query}
                     onChangeText={setQuery}
-                    style={[styles.input, { flex: 1, margin: 0 }]}
+                    style={[styles.input, { flex: 1, minWidth: 0, margin: 0 }]}
                     returnKeyType="search"
                     onSubmitEditing={() => {
                       if (query)
@@ -2676,13 +2964,50 @@ function Till() {
                     }}
                   />
                   {!!query && iconButton("x", t("clear"), () => setQuery(""))}
-                  {!catalogueSearchActive && (
-                    <>
-                      {iconButton("grid", t("code"), () => go("code"))}
-                      {iconButton("maximize", t("scan"), () => go("scanner"))}
-                    </>
+                  {!catalogueSearchActive && shop.permissions.quickSale && (
+                    <View style={{ maxWidth: "46%" }}>
+                      {button(
+                        t("customAmount"),
+                        () => startAmount(true),
+                        false,
+                        false,
+                        "custom-amount",
+                      )}
+                    </View>
                   )}
                 </View>
+                {!catalogueSearchActive && (
+                  <View style={styles.searchRow}>
+                    <View style={{ flex: 1 }}>
+                      {button(t("scan"), () => go("scanner"), true)}
+                    </View>
+                    {shop.permissions.quickSale && !state.cart.lines.length && (
+                      <View style={{ flex: 1 }}>
+                        {button(
+                          t("quickSale"),
+                          () => startAmount(false),
+                          false,
+                          false,
+                          "quick-sale",
+                        )}
+                      </View>
+                    )}
+                  </View>
+                )}
+                {!catalogueSearchActive &&
+                  homeList &&
+                  state.cart.lines.length > 0 && (
+                    <View>
+                      {cartView(true)}
+                      {button(
+                        t("charge") + " · " + money(sum.total),
+                        () => go("payment"),
+                        true,
+                        sum.total <= 0,
+                        "sell-payment",
+                      )}
+                    </View>
+                  )}
                 {!catalogueSearchActive && (
                   <View style={styles.searchRow}>
                     <ScrollView
@@ -2709,16 +3034,56 @@ function Till() {
                           {"☆ " + t("favourites")}
                         </Text>
                       </Pressable>
-                      {["", ...state.catalogue.categories].map((cat) => (
+                      {!homeList && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => {
+                            setBrowseAll(false);
+                            setCategory("");
+                            setFavouritesOnly(false);
+                            setItemPage(0);
+                            setQuery("");
+                          }}
+                          style={styles.chip}
+                        >
+                          <Text style={styles.small}>{t("sell")}</Text>
+                        </Pressable>
+                      )}
+                      {[
+                        "",
+                        ...state.catalogue.categories.filter(
+                          (c) =>
+                            !(
+                              state.catalogue.categories.length === 1 &&
+                              c === t("items") &&
+                              shown.length === state.catalogue.count &&
+                              shown.every((item) => item.category === c)
+                            ),
+                        ),
+                      ].map((cat) => (
                         <Pressable
                           key={cat}
-                          onPress={() => setCategory(cat)}
+                          testID={cat ? undefined : "all-items"}
+                          onPress={() => {
+                            setCategory(cat);
+                            setFavouritesOnly(false);
+                            setItemPage(0);
+                            setBrowseAll(true);
+                          }}
                           accessibilityRole="button"
-                          aria-selected={category === cat}
-                          accessibilityState={{ selected: category === cat }}
+                          aria-selected={
+                            !homeList && !favouritesOnly && category === cat
+                          }
+                          accessibilityState={{
+                            selected:
+                              !homeList && !favouritesOnly && category === cat,
+                          }}
                           style={[
                             styles.chip,
-                            category === cat && styles.chipActive,
+                            !homeList &&
+                              !favouritesOnly &&
+                              category === cat &&
+                              styles.chipActive,
                           ]}
                         >
                           <Text
@@ -2771,7 +3136,7 @@ function Till() {
                           button(t("newItem"), () => go("item"), true)}
                         {button(t("refresh"), () => void refreshList())}
                         {shop.permissions.quickSale &&
-                          button(t("quickSale"), () => go("quick"))}
+                          button(t("code"), () => go("code"))}
                       </View>
                     ) : (
                       <ActivityIndicator color={palette.accent} />
@@ -2898,7 +3263,7 @@ function Till() {
                     </View>
                   )}
                 />
-                {shownCount > 48 && (
+                {!homeList && shownCount > 48 && (
                   <View style={styles.row}>
                     {iconButton("chevron-left", t("back"), () =>
                       setItemPage(Math.max(0, itemPage - 1)),
@@ -2916,19 +3281,33 @@ function Till() {
               </>
             ) : (
               <>
-                <Text
-                  adjustsFontSizeToFit
-                  numberOfLines={1}
-                  style={[styles.amount, { marginVertical: 2, fontSize: 34 }]}
-                >
-                  {amount ? money(safeAmount(amount)) : money(0)}
-                </Text>
                 <TextInput
+                  accessibilityLabel={t("amount")}
+                  testID="quick-amount"
+                  inputMode="decimal"
+                  keyboardType="decimal-pad"
+                  returnKeyType="next"
+                  onSubmitEditing={() => quickDescription.current?.focus()}
+                  value={amount}
+                  onChangeText={setAmount}
+                  placeholder={money(0)}
+                  placeholderTextColor={palette.muted}
+                  style={[
+                    styles.input,
+                    { fontSize: 26, textAlign: "center", margin: 0 },
+                  ]}
+                />
+                <TextInput
+                  ref={quickDescription}
                   accessibilityLabel={t("description") + " · " + t("optional")}
                   placeholder={t("description") + " · " + t("optional")}
                   placeholderTextColor={palette.muted}
                   value={note}
                   onChangeText={setNote}
+                  returnKeyType="done"
+                  onSubmitEditing={() =>
+                    submitQuick(directCash ? "record" : "add")
+                  }
                   style={[styles.input, { margin: 0, minHeight: 44 }]}
                 />
                 {keypad(setAmount, true)}
@@ -3317,6 +3696,15 @@ function Till() {
                 () => go("card"),
                 !state.cart.lines.length || sum.total <= 0,
               )}
+            {!!shop.tenderMethods?.length &&
+              shop.capabilities.saleSync &&
+              actionRow(
+                "credit-card",
+                t("multiple"),
+                shop.tenderMethods.map((m) => m.label).join(" · "),
+                () => go("multiple"),
+                !state.cart.lines.length || sum.total <= 0,
+              )}
             {(account || gateway) &&
               actionRow(
                 "maximize",
@@ -3570,6 +3958,17 @@ function Till() {
                   help(
                     t("providerVerified") + " · " + lastSale.payment.reference,
                   )}
+                {lastSale.payment.method === "multiple" &&
+                  lastSale.payment.rows.map((r) => (
+                    <Text key={r.id} style={styles.body}>
+                      {r.label +
+                        " · " +
+                        money(r.applied) +
+                        (r.change
+                          ? " · " + t("change") + " " + money(r.change)
+                          : "")}
+                    </Text>
+                  ))}
                 {lastSale.payment.method === "split" && (
                   <>
                     {row(t("cash"), money(lastSale.payment.cashAmount))}
@@ -3747,7 +4146,8 @@ function Till() {
                   shop.mode === "live" &&
                   shop.baseUrl &&
                   (lastSale.payment.method === "cash" ||
-                    lastSale.payment.status === "verified") &&
+                    ("status" in lastSale.payment &&
+                      lastSale.payment.status === "verified")) &&
                   button(
                     t("returnAmount") + " / " + t("exchangeTitle"),
                     () =>
@@ -4290,6 +4690,19 @@ function Till() {
                   help(
                     t("providerVerified") + " · " + serverReceipt.verifiedUpi,
                   )}
+                {serverReceipt.tenders?.map((r, i) => (
+                  <View key={i}>
+                    {row(
+                      r.label,
+                      formatMoney(r.applied, serverReceipt.currency, locale),
+                    )}
+                    {!!r.change &&
+                      row(
+                        t("change"),
+                        formatMoney(r.change, serverReceipt.currency, locale),
+                      )}
+                  </View>
+                ))}
                 {serverReceipt.method === "split" &&
                   serverReceipt.cashAmount != null &&
                   serverReceipt.upiAmount != null && (
@@ -5209,7 +5622,11 @@ function Till() {
                 </Text>
               </View>
             </View>
-            {menu("pause-circle", t("held"), "held")}
+            {shop.permissions.sell && menu("pause-circle", t("held"), "held")}
+            {shop.mode === "live" &&
+              shop.capabilities.inventory &&
+              menu("package", t("inventory"), "inventory")}
+            {shop.permissions.sell && menu("grid", t("code"), "code")}
             {menu("lock", t("setPin"), "pin")}
             {shop.mode === "live" &&
               shop.baseUrl &&
@@ -5270,7 +5687,7 @@ function Till() {
           : "shopping-bag",
     },
     { target: "receipts", label: "receipts", glyph: "file-text" },
-    { target: "more", label: "more", glyph: "menu" },
+    { target: "more", label: "tillMenu", glyph: "menu" },
   ];
   if (draft && shop && !locked) {
     const due =
@@ -5452,9 +5869,23 @@ function Till() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={[styles.shell, rtl && { direction: "rtl" }]}>
-          <View style={styles.header}>
+          <View
+            style={[
+              styles.header,
+              shop &&
+                !locked && {
+                  paddingVertical: 6,
+                  paddingHorizontal: 14,
+                  minHeight: 48,
+                },
+            ]}
+          >
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Brand dark={dark} />
+              {(!shop ||
+                locked ||
+                (screen !== "sell" && screen !== "quick")) && (
+                <Brand dark={dark} />
+              )}
               {shop?.mode === "live" &&
               !locked &&
               (screen === "sell" || screen === "quick") ? (
@@ -5701,23 +6132,41 @@ function Till() {
             repo &&
             state && (
               <View style={styles.checkoutDock}>
-                {button(
-                  t("add"),
-                  () =>
-                    void run(async () => {
-                      await repo.addQuick(
-                        parseMoney(amount),
-                        note || t("quickSale"),
-                      );
-                      setAmount("");
-                      setNote("");
-                      go("cart");
-                    }),
-                  true,
-                  !amount ||
-                    safeAmount(amount) <= 0 ||
-                    !shop.permissions.quickSale,
-                )}
+                <View style={styles.searchRow}>
+                  <View style={{ flex: 1 }}>
+                    {button(
+                      t("add"),
+                      () => submitQuick("add"),
+                      !directCash,
+                      !quickPrice,
+                      "quick-add",
+                    )}
+                  </View>
+                  {!customOnly && !state.cart.lines.length && (
+                    <View style={{ flex: 1 }}>
+                      {button(
+                        t("otherPayment"),
+                        () => submitQuick("payment"),
+                        false,
+                        !quickPrice,
+                        "quick-payment",
+                      )}
+                    </View>
+                  )}
+                </View>
+                {directCash
+                  ? button(
+                      t("recordSale") +
+                        " · " +
+                        t("cash") +
+                        " " +
+                        money(quickDue),
+                      () => submitQuick("record"),
+                      true,
+                      !quickPrice,
+                      "quick-record",
+                    )
+                  : row(t("total"), money(quickDue))}
               </View>
             )}
           {shop?.mode === "live" &&
@@ -5756,7 +6205,7 @@ function Till() {
                   accessibilityLabel={
                     state.cart.lines.length
                       ? `${t("cart")} · ${money(sum.total)}`
-                      : t("emptyCart")
+                      : t("items") + " · 0 · " + money(0)
                   }
                   disabled={busy || !state.cart.lines.length}
                   onPress={() => go("cart")}
@@ -5779,8 +6228,13 @@ function Till() {
                       !state.cart.lines.length && { color: palette.muted },
                     ]}
                   >
-                    {state.cart.lines.length ? t("cart") : t("emptyCart")}
+                    {state.cart.lines.length
+                      ? itemSummary(state.cart.lines)
+                      : t("items") + " · 0"}
                   </Text>
+                  {!state.cart.lines.length && (
+                    <Text style={styles.buttonText}>{money(0)}</Text>
+                  )}
                   {!!state.cart.lines.length && (
                     <>
                       <Text style={styles.checkoutTotal}>
@@ -5801,7 +6255,7 @@ function Till() {
               <ActivityIndicator color={palette.accent} />
             </View>
           )}
-          {shop && !locked && (
+          {shop && !locked && screen !== "quick" && (
             <View style={styles.nav}>
               {navs.map((nav) => {
                 const selected =

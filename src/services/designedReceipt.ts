@@ -126,21 +126,31 @@ export function designedReceipt(
     },
     {
       rows: () =>
-        sale.payment.method === "split"
-          ? [
-              { method: t("cash"), amount: sale.payment.cashAmount / 100 },
-              { method: t("upi"), amount: sale.payment.upiAmount / 100 },
-            ]
-          : sale.payment.method === "cash" && sale.payment.change > 0
+        sale.payment.method === "multiple"
+          ? sale.payment.rows.flatMap((r) => [
+              { method: r.label, amount: r.applied / 100 },
+              ...(r.change
+                ? [
+                    { method: t("cashReceived"), amount: r.received / 100 },
+                    { method: t("change"), amount: r.change / 100 },
+                  ]
+                : []),
+            ])
+          : sale.payment.method === "split"
             ? [
-                { method: t("cash"), amount: sale.total / 100 },
-                {
-                  method: t("cashReceived"),
-                  amount: sale.payment.received / 100,
-                },
-                { method: t("change"), amount: sale.payment.change / 100 },
+                { method: t("cash"), amount: sale.payment.cashAmount / 100 },
+                { method: t("upi"), amount: sale.payment.upiAmount / 100 },
               ]
-            : [{ method: t(sale.payment.method), amount: sale.total / 100 }],
+            : sale.payment.method === "cash" && sale.payment.change > 0
+              ? [
+                  { method: t("cash"), amount: sale.total / 100 },
+                  {
+                    method: t("cashReceived"),
+                    amount: sale.payment.received / 100,
+                  },
+                  { method: t("change"), amount: sale.payment.change / 100 },
+                ]
+              : [{ method: t(sale.payment.method), amount: sale.total / 100 }],
     },
     plain,
     barcode,

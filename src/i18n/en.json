@@ -574,5 +574,12 @@
   "paymentDisabled": "This payment method is disabled. Ask a manager to check the receipt. Do not collect again.",
   "splitDisabled": "Split payment is disabled. Check the amounts with a manager. Do not collect again.",
   "cameraSettings": "Allow camera access in settings, then try again.",
-  "inventoryRecount": "Recount this item"
+  "inventoryRecount": "Recount this item",
+  "tillMenu": "Menu",
+  "customAmount": "Custom amount",
+  "recordSale": "Record sale",
+  "otherPayment": "Other payment",
+  "multiple": "Split",
+  "addPayment": "Add payment",
+  "remaining": "Remaining"
 }
