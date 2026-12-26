@@ -499,6 +499,52 @@ test("resumed count shows fresh stock but retains its original revision for conf
   ]);
 });
 
+test("finding a saved count again must not silently accept another till's stock change", async ({
+  page,
+}) => {
+  const quantity = await startCountBeforeStockChange(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Save").click();
+  await button("Review · 1").waitFor();
+  const search = page.getByRole("textbox", {
+    name: "Search items",
+    exact: true,
+  });
+  await search.fill(product.barcode);
+  const loaded = page.waitForResponse(
+    (response) =>
+      response.url().includes("inventory/catalogue") &&
+      response.url().includes(product.barcode),
+  );
+  await search.press("Enter");
+  await loaded;
+  await page
+    .getByRole("button")
+    .filter({ hasText: product.name })
+    .first()
+    .click();
+  await expect(quantity).toHaveValue("7");
+  await expect(page.getByText("On hand: 12 piece")).toBeVisible();
+  await expect(page.getByText("Stock at start: 10 piece")).toBeVisible();
+  await expect(button("Recount this item")).toBeVisible();
+  await button("Save").click();
+  await button("Review · 1").click();
+  await page
+    .getByRole("textbox", { name: "Reason / reference" })
+    .fill("Reopened count");
+  await page.route("**/inventory/operations", (route) =>
+    route.fulfill({ status: 409, json: { message: "inventoryConflict" } }),
+  );
+  const request = page.waitForRequest(
+    (r) => r.url().endsWith("/inventory/operations") && r.method() === "POST",
+  );
+  await button("Submit for review").click();
+  expect((await request).postDataJSON().lines).toEqual([
+    { itemId: product.id, quantity: 7000, revision: product.revision },
+  ]);
+});
+
 test("explicit recount requires a new quantity and uses the current stock revision", async ({
   page,
 }) => {

@@ -493,24 +493,26 @@ export function Inventory({
     setEditing(false);
     setAdjusting(false);
     const pending = draft?.unfinished?.find((l) => l.item.id === item.id);
-    setResumedCount(draft?.mode === "count" && (fromReview || !!pending));
+    const saved = draft?.lines.find((line) => line.item.id === item.id);
+    // Search and scanning may find newer stock than the saved count.
+    // Only an explicit recount may replace the original stock revision.
+    const baseline =
+      pending?.item ?? (draft?.mode === "count" ? saved?.item : undefined);
+    setResumedCount(draft?.mode === "count" && (fromReview || !!baseline));
     setCurrentStock(null);
-    // Keep the original stock revision so intervening sales cause a conflict.
     setSelected(
-      pending
+      baseline
         ? {
             ...item,
-            revision: pending.item.revision,
-            quantity: pending.item.quantity,
+            revision: baseline.revision,
+            quantity: baseline.quantity,
           }
         : item,
     );
     setQuantity(
       pending?.text ??
-        (draft?.lines.find((l) => l.item.id === item.id)?.quantity !== undefined
-          ? String(
-              draft.lines.find((l) => l.item.id === item.id)!.quantity / 1000,
-            )
+        (saved
+          ? String(saved.quantity / 1000)
           : draft?.mode === "count"
             ? ""
             : "1"),
