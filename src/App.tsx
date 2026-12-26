@@ -111,7 +111,6 @@ import { storageUsage } from "./platform/storageUsage";
 import { imageFiles, imageFetch } from "./platform/imageFiles";
 import { AssistChat } from "./components/AssistChat";
 import { Brand } from "./components/Brand";
-import { PhotoOrders } from "./components/PhotoOrders";
 import { authorizeAccount } from "./services/accountAuthorization";
 import { openAccountBrowser } from "./platform/authBrowser";
 import { foreground } from "./platform/foreground";
@@ -120,7 +119,6 @@ type Screen =
   | "aiAssistSettings"
   | "aiAssist"
   | "inventory"
-  | "photoOrders"
   | "sell"
   | "quick"
   | "cart"
@@ -2529,20 +2527,6 @@ function Till() {
           }}
         />
       );
-    if (screen === "photoOrders")
-      return (
-        <PhotoOrders
-          repo={repo}
-          shop={shop}
-          t={t}
-          back={() => go("sell")}
-          money={(value) => formatMoney(value, shop.currency, locale)}
-          imported={async () => {
-            await refresh();
-            go("cart");
-          }}
-        />
-      );
     switch (screen) {
       case "sell":
       case "quick": {
@@ -2696,9 +2680,6 @@ function Till() {
                     <>
                       {iconButton("grid", t("code"), () => go("code"))}
                       {iconButton("maximize", t("scan"), () => go("scanner"))}
-                      {iconButton("camera", t("photoTitle"), () =>
-                        go("photoOrders"),
-                      )}
                     </>
                   )}
                 </View>

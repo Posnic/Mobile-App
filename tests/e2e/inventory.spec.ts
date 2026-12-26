@@ -78,6 +78,7 @@ async function login(page: Page) {
 for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
   for (const outcome of [
     "local confirmation",
+    "conflicting stock",
     "server status recovery",
     "discard confirmed",
   ])
@@ -112,7 +113,10 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
           if (completedElsewhere && mode === "Count stock")
             return route.abort();
           writes++;
-          json = { ...prepared, state: "complete", applied: [product.id] };
+          json =
+            outcome === "conflicting stock"
+              ? { ...prepared, state: "conflict", conflicts: [product.id] }
+              : { ...prepared, state: "complete", applied: [product.id] };
         } else if (url.endsWith("inventory/operations")) {
           const body = route.request().postDataJSON();
           prepared = {
@@ -267,6 +271,18 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
       await page
         .getByRole("button", { name: "Confirm stock changes", exact: true })
         .click();
+      if (outcome === "conflicting stock") {
+        const label = mode === "Count stock" ? "Counted quantity" : "Quantity";
+        await expect(
+          page.getByText(`Warehouse beans · Conflict · ${label}: 2`),
+        ).toBeVisible();
+        await expect(
+          page.getByText(/Stock changed or insufficient stock/),
+        ).toHaveCount(1);
+        await expect(page.getByText(/Warehouse beans.*→/)).toHaveCount(0);
+        expect(writes).toBe(1);
+        return;
+      }
       await expect(
         page.getByText("Complete", { exact: true }).first(),
       ).toBeVisible();
