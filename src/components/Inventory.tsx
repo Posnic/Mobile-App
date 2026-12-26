@@ -19,7 +19,7 @@ import {
 } from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
 import * as Crypto from "expo-crypto";
 import type { Repository } from "../data/repository";
 import type { Shop } from "../domain/types";
@@ -722,7 +722,7 @@ export function Inventory({
       ),
     );
   }
-  type Glyph = React.ComponentProps<typeof Feather>["name"];
+  type Glyph = React.ComponentProps<typeof TillIcon>["name"];
   const modeIcon: Record<InventoryMode, Glyph> = {
     count: "clipboard",
     receive: "truck",
@@ -730,7 +730,7 @@ export function Inventory({
     loss: "minus-circle",
   };
   const glyph = (name: Glyph, size = 20, color = colors.accent) => (
-    <Feather name={name} size={size} color={color} />
+    <TillIcon name={name} size={size} color={color} />
   );
   const s = StyleSheet.create({
     root: { gap: view === "item" ? 10 : 16 },

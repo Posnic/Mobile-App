@@ -546,3 +546,77 @@ for (const code of ["kn", "ar"] as const) {
     },
   );
 }
+for (const code of ["ar", "en"] as const) {
+  test(
+    "directional checkout icons follow the selected language in " + code,
+    async ({ page }) => {
+      const { translator } = await import("../../src/i18n");
+      const t = translator(code);
+      const glyphs = require("@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json");
+      const backIcon = String.fromCodePoint(
+        glyphs[code === "ar" ? "arrow-right" : "arrow-left"],
+      );
+      const nextIcon = String.fromCodePoint(
+        glyphs[code === "ar" ? "arrow-left" : "arrow-right"],
+      );
+      const back = page.getByRole("button", { name: t("back"), exact: true });
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.goto("/");
+      await page.getByTestId("start-training").click();
+      await page.getByTestId("item-coffee").click();
+      if (code === "ar") {
+        await page.getByRole("tab", { name: "More", exact: true }).click();
+        await page.getByText("Language", { exact: true }).click();
+        const option = page.getByRole("radio").filter({ hasText: "العربية" });
+        await option.click();
+        await expect(option).toBeChecked();
+        await page.getByRole("tab", { name: t("sell"), exact: true }).click();
+      }
+      const basket = page.getByTestId("view-cart");
+      await expect(basket).toBeEnabled();
+      await page.screenshot({
+        path: test.info().outputPath(code + "-sell.png"),
+      });
+      await expect.soft(basket).toContainText(nextIcon, { timeout: 1000 });
+      await basket.click();
+      await expect(page.getByTestId("take-payment")).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath(code + "-basket.png"),
+      });
+      await expect.soft(back).toContainText(backIcon, { timeout: 1000 });
+      await page.getByTestId("take-payment").click();
+      const cash = page.getByRole("button", {
+        name: new RegExp("^" + t("cash") + " ·"),
+      });
+      await expect(cash).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath(code + "-payment.png"),
+      });
+      await expect.soft(back).toContainText(backIcon, { timeout: 1000 });
+      await expect
+        .soft(cash)
+        .toContainText(
+          String.fromCodePoint(
+            glyphs[code === "ar" ? "chevron-left" : "chevron-right"],
+          ),
+          { timeout: 1000 },
+        );
+      await cash.click();
+      await expect(page.getByTestId("finish-cash")).toBeEnabled();
+      await expect.soft(back).toContainText(backIcon, { timeout: 1000 });
+      await page.getByTestId("finish-cash").click();
+      const receipt = await page.getByTestId("receipt-number").innerText();
+      await page.getByRole("tab", { name: t("receipts"), exact: true }).click();
+      await page.getByText(receipt, { exact: true }).click();
+      await expect(page.getByTestId("receipt-number")).toHaveText(receipt);
+      await page.screenshot({
+        path: test.info().outputPath(code + "-receipt.png"),
+      });
+      await expect.soft(back).toContainText(backIcon, { timeout: 1000 });
+      await back.click();
+      await expect(
+        page.getByRole("heading", { name: t("receipts"), exact: true }),
+      ).toBeVisible();
+    },
+  );
+}

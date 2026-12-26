@@ -14,7 +14,7 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
 import {
   isItemScan,
   itemBarcodeTypes,
@@ -239,7 +239,7 @@ export function NewProduct({
   };
   const button = (
     label: string,
-    icon: React.ComponentProps<typeof Feather>["name"],
+    icon: React.ComponentProps<typeof TillIcon>["name"],
     fn: () => void,
     primary = false,
     disabled = false,
@@ -258,7 +258,7 @@ export function NewProduct({
         },
       ]}
     >
-      <Feather name={icon} size={21} color={primary ? "white" : c.accent} />
+      <TillIcon name={icon} size={21} color={primary ? "white" : c.accent} />
       <Text
         style={{
           color: primary ? "white" : c.ink,
