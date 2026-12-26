@@ -186,6 +186,8 @@ function Till() {
   const [receiptJob, setReceiptJob] = useState<{
     saleId: string;
     state: keyof typeof receiptJobMessage;
+    completedJob?: string;
+    counter?: string;
   } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const [receiptDetails, setReceiptDetails] = useState(false);
@@ -362,6 +364,19 @@ function Till() {
     settlingReceipt === selectedSale?.id;
   const lastSale =
     state?.sales.find((sale) => sale.id === selectedSale?.id) ?? selectedSale;
+  const copyJob =
+    state?.shop &&
+    lastSale?.receiptCounter &&
+    lastSale.tillPrint === "queued" &&
+    state?.settings.printer === "till" &&
+    lastSale.receiptCounter.scope === counterScope(state.shop) &&
+    selectedCounter(state.shop, state.settings)?.id ===
+      lastSale.receiptCounter.id &&
+    receiptJob?.saleId === lastSale.id &&
+    receiptJob.state === "done" &&
+    receiptJob.counter === lastSale.receiptCounter.id
+      ? receiptJob.completedJob
+      : undefined;
   const reviewSale = lastSale?.sync === "review" && !lastSale.training;
   const reviewReason = reviewSale
     ? state?.outbox.find((entry) => entry.saleId === lastSale.id)?.error
@@ -4253,12 +4268,33 @@ function Till() {
                     </View>
                   </>
                 )}
+                {lastSale.receiptCounter &&
+                  lastSale.tillPrint &&
+                  (state.settings.printer !== "till" ||
+                    lastSale.receiptCounter.scope !== counterScope(shop) ||
+                    lastSale.receiptCounter.id !==
+                      selectedCounter(shop, state.settings)?.id) &&
+                  help(t("printCheckPaper"))}
                 {receiptJob?.saleId === lastSale.id && (
                   <Text style={styles.small}>
                     {t(receiptJobMessage[receiptJob.state])}
                   </Text>
                 )}
+                {copyJob && shop.permissions.receiptPrint && (
+                  <View style={styles.row}>
+                    <Text style={[styles.body, { flex: 1 }]}>
+                      {t("reprintConfirm")}
+                    </Text>
+                    <Switch
+                      accessibilityLabel={t("reprintConfirm")}
+                      value={confirmReprint}
+                      onValueChange={setConfirmReprint}
+                    />
+                  </View>
+                )}
                 {lastSale.tillPrint &&
+                  (!lastSale.receiptCounter ||
+                    lastSale.receiptCounter.scope === counterScope(shop)) &&
                   !reviewSale &&
                   shop.capabilities.printStatus &&
                   button(
@@ -4268,7 +4304,8 @@ function Till() {
                         const status = await new PosnicApi(
                           shop.baseUrl!,
                         ).printReceiptStatus(lastSale.id);
-                        setReceiptJob({ saleId: lastSale.id, state: status });
+                        setConfirmReprint(false);
+                        setReceiptJob(status);
                       }),
                     false,
                     shop.permissions.receiptPrint !== true,
@@ -4280,6 +4317,8 @@ function Till() {
                   shop.mode === "live" &&
                   shop.baseUrl &&
                   (lastSale.payment.method === "cash" ||
+                    (lastSale.payment.method === "multiple" &&
+                      lastSale.payment.rows.every((r) => r.kind === "cash")) ||
                     ("status" in lastSale.payment &&
                       lastSale.payment.status === "verified")) &&
                   button(
@@ -4366,6 +4405,27 @@ function Till() {
                   () =>
                     void run(async () => {
                       if (state.settings.printer === "till") {
+                        if (
+                          copyJob &&
+                          confirmReprint &&
+                          lastSale.receiptCounter
+                        ) {
+                          setConfirmReprint(false);
+                          setReceiptJob({
+                            saleId: lastSale.id,
+                            state: "not_found",
+                          });
+                          await new PosnicApi(shop.baseUrl!).reprintReceipt(
+                            lastSale.id,
+                            lastSale.receiptCounter.id,
+                            copyJob,
+                          );
+                          setReceiptJob({
+                            saleId: lastSale.id,
+                            state: "queued",
+                          });
+                          return;
+                        }
                         await repo.queueTillPrint(lastSale.id);
                         setNotice("printQueued");
                         void syncNow(true);
@@ -4392,7 +4452,10 @@ function Till() {
                   false,
                   guardReceiptActions ||
                     shop.permissions.receiptPrint !== true ||
-                    (reviewSale && state.settings.printer === "till"),
+                    (reviewSale && state.settings.printer === "till") ||
+                    (!!lastSale.receiptCounter &&
+                      !!lastSale.tillPrint &&
+                      !(copyJob && confirmReprint)),
                 )}
               </>
             ) : (
