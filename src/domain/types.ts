@@ -53,6 +53,7 @@ export interface Item {
   unit?: string;
 }
 export interface Line {
+  receiptOnly?: boolean;
   picks?: number[][];
   adjustment?: {
     original: number;
@@ -116,6 +117,7 @@ export interface Shop {
     data: Record<string, unknown>;
     assetsComplete: boolean;
   } | null;
+  quickDefaults?: { name: string; method: "cash" | "card" | "upi" | "review" };
   quickTaxBps: number;
   quickTaxInclusive: boolean;
   permissions: {

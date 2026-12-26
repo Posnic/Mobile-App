@@ -760,6 +760,12 @@ export const bootstrap = z.object({
         remote: z.string().url().optional(),
       })
       .optional(),
+    quickDefaults: z
+      .object({
+        name: z.string().max(100),
+        method: z.enum(["cash", "card", "upi", "review"]),
+      })
+      .optional(),
     quickTaxBps: z.number().int().min(0).max(10000),
     quickTaxInclusive: z.boolean(),
     permissions: z.object({

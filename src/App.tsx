@@ -1545,9 +1545,13 @@ function Till() {
           },
         ]).total
       : 0;
+  const quickStandalone = !customOnly && !state?.cart.lines.length;
+  const preferredQuick = shop?.quickDefaults?.method ?? "cash";
+  const quickLabel =
+    (!customOnly && shop?.quickDefaults?.name) || t("customAmount");
   const directCash =
-    !customOnly &&
-    !state?.cart.lines.length &&
+    quickStandalone &&
+    preferredQuick === "cash" &&
     (shop?.paymentMethods ?? ["cash"]).includes("cash");
   function submitQuick(action: "add" | "record" | "payment") {
     if (
@@ -1560,7 +1564,7 @@ function Till() {
       screen !== "quick"
     )
       return;
-    const name = note.trim() || t("customAmount");
+    const name = note.trim() || quickLabel;
     void run(async () => {
       if (action === "record") {
         if (!directCash) return;
@@ -1571,10 +1575,17 @@ function Till() {
         );
         await showReceipt(sale);
       } else {
-        await repo.addQuick(quickPrice, name, state.cart.id);
+        await repo.addQuick(quickPrice, name, state.cart.id, customOnly);
         setAmount("");
         setNote("");
-        go(action === "payment" ? "payment" : "cart");
+        if (action !== "payment") go("cart");
+        else if (
+          preferredQuick === "card" &&
+          shop.paymentMethods?.includes("card")
+        )
+          go("card");
+        else if (preferredQuick === "upi" && (account || gateway)) go("upi");
+        else go("payment");
       }
     });
   }
@@ -3449,13 +3460,19 @@ function Till() {
                 <TextInput
                   ref={quickDescription}
                   accessibilityLabel={t("description") + " · " + t("optional")}
-                  placeholder={t("description") + " · " + t("optional")}
+                  placeholder={quickLabel + " · " + t("optional")}
                   placeholderTextColor={palette.muted}
                   value={note}
                   onChangeText={setNote}
                   returnKeyType="done"
                   onSubmitEditing={() =>
-                    submitQuick(directCash ? "record" : "add")
+                    submitQuick(
+                      directCash
+                        ? "record"
+                        : quickStandalone
+                          ? "payment"
+                          : "add",
+                    )
                   }
                   style={[styles.input, { margin: 0, minHeight: 44 }]}
                 />
@@ -5297,9 +5314,12 @@ function Till() {
                 setConnectionError("");
                 setQuery("");
                 setCategory("");
-                await refresh();
-                setInternetRequested(false);
-                go("sell");
+                // Publish the new shop and destination together. A late print-job
+                // read must never override a cashier who has already opened Menu.
+                await refresh(() => {
+                  setInternetRequested(false);
+                  go("sell");
+                });
                 manualChoice.current = !travelIntent;
                 if (parkBaskets) setNotice("keepBaskets");
                 else if (travelIntent) setNotice("travelConnected");
@@ -6447,7 +6467,7 @@ function Till() {
                     {button(
                       t("add"),
                       () => submitQuick("add"),
-                      !directCash,
+                      !quickStandalone,
                       !quickPrice,
                       "quick-add",
                     )}
@@ -6455,9 +6475,16 @@ function Till() {
                   {!customOnly && !state.cart.lines.length && (
                     <View style={{ flex: 1 }}>
                       {button(
-                        t("otherPayment"),
+                        directCash
+                          ? t("otherPayment")
+                          : preferredQuick === "card" &&
+                              shop.paymentMethods?.includes("card")
+                            ? t("card")
+                            : preferredQuick === "upi" && (account || gateway)
+                              ? t("upi")
+                              : t("charge"),
                         () => submitQuick("payment"),
-                        false,
+                        !directCash,
                         !quickPrice,
                         "quick-payment",
                       )}

@@ -49,13 +49,18 @@ for (const favouritesOnly of [false, true])
       db.close();
     });
     await page.reload();
+    // The category strip moves when the asynchronous home grid arrives.
+    // Wait for the four home items before tapping a filter.
+    const cards = page.locator('[data-testid^="item-"]');
+    await expect(cards).toHaveCount(4);
     if (favouritesOnly) {
       await page.getByTestId("favourites-filter").click();
-      // The last product also exists in the original 46-card grid. Wait for
-      // the filtered grid before scrolling to its replacement.
-      await expect(page.locator('[data-testid^="item-"]')).toHaveCount(40);
+      await expect(cards).toHaveCount(40);
     }
-    if (!favouritesOnly) await page.getByTestId("all-items").click();
+    if (!favouritesOnly) {
+      await page.getByTestId("all-items").click();
+      await expect(cards).toHaveCount(46);
+    }
     const item = page.getByTestId("item-scroll39");
     await item.scrollIntoViewIfNeeded();
     const scroller = page.getByTestId("screen-scroll");

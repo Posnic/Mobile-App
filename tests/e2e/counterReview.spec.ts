@@ -165,3 +165,61 @@ test("Menu keeps a basket intact at 320px", async ({ page }, info) => {
   await page.getByTestId("view-cart").click();
   await expect(page.getByTestId("take-payment")).toContainText("35");
 });
+
+test("a branch card default opens confirmation and cannot silently record cash", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await expect(page.getByTestId("quick-sale")).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("posnic-preview");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("records", "readwrite");
+      const store = tx.objectStore("records");
+      const shop = store.get("shop");
+      shop.onsuccess = () =>
+        store.put(
+          {
+            ...shop.result,
+            quickDefaults: { name: "Lunch", method: "card" },
+            paymentMethods: ["cash", "card"],
+          },
+          "shop",
+        );
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  await page.getByTestId("quick-sale").click();
+  const amount = page.getByTestId("quick-amount");
+  await amount.fill("3.45");
+  await expect(page.getByTestId("quick-record")).toHaveCount(0);
+  await expect(page.getByTestId("quick-payment")).toContainText("Card");
+  await amount.press("Tab");
+  const details = page.getByPlaceholder(/Lunch/);
+  await expect(details).toBeFocused();
+  await details.press("Enter");
+  const submit = page.getByRole("button", {
+    name: "Record staff-confirmed payment",
+  });
+  await expect(submit).toBeDisabled();
+  await expect(page.getByTestId("receipt-number")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("card-default.png") });
+  await page
+    .getByRole("switch", { name: "I checked the merchant account" })
+    .click();
+  await submit.click();
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+  const reference = await page.getByTestId("receipt-number").innerText();
+  await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+  await page.getByText(reference, { exact: true }).click();
+  await expect(page.getByTestId("sale-lines")).toContainText("Lunch");
+  await page.screenshot({ path: info.outputPath("card-receipt.png") });
+});

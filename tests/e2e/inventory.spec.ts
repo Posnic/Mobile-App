@@ -1666,6 +1666,9 @@ for (const entry of ["Count stock", "Find stock"])
         await field("Username").fill("owner");
         await field("Password").fill("test-password");
         await btn("Sign in").click();
+        // Menu is already present on the previous connection screen.
+        // Wait until the selected branch has actually reopened Sell.
+        await expect(field("Search items")).toBeVisible();
         await page.getByRole("tab", { name: "Menu", exact: true }).click();
         await btn("Inventory").click();
         await btn(entry).click();
