@@ -5314,12 +5314,16 @@ function Till() {
                 setConnectionError("");
                 setQuery("");
                 setCategory("");
-                // Publish the new shop and destination together. A late print-job
-                // read must never override a cashier who has already opened Menu.
-                await refresh(() => {
-                  setInternetRequested(false);
-                  go("sell");
-                });
+                // Load both before leaving connection settings. Publishing Sell
+                // across an await can start the sync effect while we own its lock.
+                const [nextState, nextJobs] = await Promise.all([
+                  repo.load(),
+                  repo.directPrintJobs(),
+                ]);
+                setState(nextState);
+                setDirectJobs(nextJobs);
+                setInternetRequested(false);
+                go("sell");
                 manualChoice.current = !travelIntent;
                 if (parkBaskets) setNotice("keepBaskets");
                 else if (travelIntent) setNotice("travelConnected");
