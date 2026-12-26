@@ -1,4 +1,10 @@
 import {
+  citations,
+  citationPath,
+  readCitation,
+  type DocumentCitation,
+} from "./assistCitation";
+import {
   transferId,
   transferSnapshot,
   stockReview,
@@ -607,6 +613,7 @@ const enquiry = z.enum(["stock", "availability", "alternatives", "price"]);
 export type BasketCheck = { enquiry: z.infer<typeof enquiry>; lines: string };
 
 const turn = z.object({
+  citations,
   stock_review: stockId.optional(),
   stock_snapshot: stockSnapshot.optional(),
   manager: z.boolean().optional(),
@@ -1176,6 +1183,7 @@ const savedMessage = z.object({
       itemId: id.nullish(),
       taxId: id.nullish(),
       receipt_context: id.optional(),
+      citations,
       intent: turn.shape.intent,
       employee_ids: turn.shape.employee_ids,
       employee_revision: turn.shape.employee_revision,
@@ -1246,6 +1254,9 @@ export class MobileAssist {
     const token = await this.tokenForServer(this.api.base);
     if (!token) throw new ApiError("signInFailed", 401);
     return this.api.request("/ask-posnic" + path, body, token, method);
+  }
+  async openCitation(input: DocumentCitation) {
+    return readCitation(input, await this.request(citationPath(input)));
   }
   async healthCsv(
     report: Pick<

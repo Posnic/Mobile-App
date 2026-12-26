@@ -49,6 +49,7 @@ import {
   Platform,
   AppState,
   ActivityIndicator,
+  Modal,
   ScrollView,
   useWindowDimensions,
   Linking,
@@ -1622,6 +1623,163 @@ const invoiceWording = {
   },
 } as const;
 
+function HelpSource({
+  source,
+  api,
+  p,
+  t,
+  disabled,
+}: {
+  source: NonNullable<AssistTurn["citations"]>[number];
+  api: MobileAssist;
+  p: Props["palette"];
+  t: Props["t"];
+  disabled: boolean;
+}) {
+  const [state, setState] = useState<{
+    text?: string;
+    failed?: boolean;
+    loading?: boolean;
+  }>({});
+  const opener = useRef<View>(null);
+  const closeButton = useRef<View>(null);
+  const dismiss = () => {
+    setState({});
+    if (Platform.OS === "web")
+      requestAnimationFrame(() => opener.current?.focus());
+  };
+  if (!("document_id" in source))
+    return (
+      <Text selectable style={{ color: p.muted }}>
+        {source.title}
+      </Text>
+    );
+  async function toggle() {
+    if (state.text) return;
+    if (disabled || state.loading || !("document_id" in source)) return;
+    setState({ loading: true });
+    try {
+      setState({ text: await api.openCitation(source) });
+    } catch {
+      setState({ failed: true });
+    }
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        ref={opener}
+        testID="assist-citation"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !!state.text, busy: !!state.loading }}
+        disabled={state.loading || (!state.text && disabled)}
+        onPress={() => void toggle()}
+        style={{
+          minHeight: 44,
+          alignSelf: "flex-start",
+          justifyContent: "center",
+          padding: 10,
+          borderColor: p.line,
+          borderWidth: 1,
+          borderRadius: 10,
+        }}
+      >
+        <Text style={{ color: p.ink, fontWeight: "600" }}>
+          {state.failed ? t("retry") + " · " : ""}
+          {source.title}
+          {state.loading ? " …" : ""}
+        </Text>
+      </Pressable>
+      {state.failed && (
+        <Text accessibilityRole="alert" style={{ color: p.danger }}>
+          {t("unavailable")}
+        </Text>
+      )}
+      {!!state.text && (
+        <Modal
+          transparent
+          visible
+          onRequestClose={dismiss}
+          onShow={() => closeButton.current?.focus()}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.42)",
+              paddingHorizontal: 12,
+              paddingVertical: 36,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <View
+              accessibilityViewIsModal
+              style={{
+                width: "100%",
+                maxWidth: 620,
+                maxHeight: "90%",
+                backgroundColor: p.paper,
+                borderRadius: 16,
+                padding: 16,
+                gap: 12,
+              }}
+            >
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+              >
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={3}
+                  style={{
+                    flex: 1,
+                    fontWeight: "700",
+                    fontSize: 17,
+                    color: p.ink,
+                  }}
+                >
+                  {source.title}
+                </Text>
+                <Pressable
+                  ref={closeButton}
+                  testID="assist-source-close"
+                  accessibilityRole="button"
+                  onPress={dismiss}
+                  style={{
+                    minHeight: 44,
+                    paddingHorizontal: 10,
+                    borderWidth: 1,
+                    borderColor: p.line,
+                    borderRadius: 10,
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: p.ink, fontWeight: "600" }}>
+                    {t("close")}
+                  </Text>
+                </Pressable>
+              </View>
+              <ScrollView
+                testID="assist-source-text"
+                style={{
+                  flexShrink: 1,
+                  borderTopWidth: 1,
+                  borderColor: p.line,
+                }}
+                contentContainerStyle={{ paddingVertical: 12 }}
+              >
+                <Text
+                  selectable
+                  style={{ color: p.ink, fontSize: 16, lineHeight: 24 }}
+                >
+                  {state.text}
+                </Text>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      )}
+    </View>
+  );
+}
 export function AssistChat({
   shopId,
   staffId,
@@ -7327,6 +7485,24 @@ export function AssistChat({
                       : reply.answer}
                   </Text>
                 )}
+                {reply.intent === "help" &&
+                  reply.citations?.map((source, index) => (
+                    <HelpSource
+                      key={[
+                        branchId,
+                        staffId,
+                        index,
+                        "source_version" in source
+                          ? source.source_version
+                          : source.title,
+                      ].join(":")}
+                      source={source}
+                      api={api}
+                      p={p}
+                      t={t}
+                      disabled={busy}
+                    />
+                  ))}
                 {reply.purchase_return_token && reply.presentation && (
                   <View
                     testID="supplier-return-review"
