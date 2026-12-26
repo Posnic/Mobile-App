@@ -10,7 +10,7 @@
 4. Review the basket and collect cash or use a configured UPI QR. Check UPI receipt independently before confirming; the app records staff confirmation, not bank confirmation.
 5. Complete the sale, then print through the configured route. **Receipts** shows this device's receipts and sync state, not every sale made by all staff.
 
-Use the photo icon separately from the barcode icon for product-label or paper-order text recognition. Review matches and quantities before adding them. Uncertain recognition must be corrected by the operator.
+Use the barcode scanner to add an item to a sale. Capture packaging text from Create item on supported devices. Order reading is unavailable.
 
 ## Add a product and opening stock
 

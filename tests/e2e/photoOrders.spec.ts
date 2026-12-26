@@ -1,13 +1,17 @@
 import { test, expect } from "@playwright/test";
-test("photo tools are separate and a recovered draft requires review before atomic import", async ({
+test("suspended order reading stays hidden even with a saved draft", async ({
   page,
 }) => {
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/photo-orders/")) calls.push(r.url());
+  });
   await page.goto("/");
   await page.getByTestId("start-training").click();
   await expect(page.getByTestId("item-coffee")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Photo tools", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const r = indexedDB.open("posnic-preview");
@@ -53,33 +57,10 @@ test("photo tools are separate and a recovered draft requires review before atom
     });
     db.close();
   });
-  await page.getByRole("button", { name: "Photo tools", exact: true }).click();
-  const add = page.getByRole("button", {
-    name: "Add reviewed items to current order",
-    exact: true,
-  });
-  await expect(add).toBeDisabled();
-  await page
-    .getByRole("button", { name: "Choose product and quantity", exact: true })
-    .click();
-  await expect(
-    page.getByText("☕ Filter coffee", { exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", {
-      name: "Confirm this product and quantity",
-      exact: true,
-    })
-    .click();
-  await expect(add).toBeEnabled();
-  await add.click();
-  await expect(page.getByRole("button", { name: /^Charge ·/ })).toBeVisible();
-  await expect(page.getByText("Filter coffee", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Photo tools", exact: true }).click();
+  await expect(page.getByTestId("item-coffee")).toBeVisible();
   await expect(
-    page.getByText(
-      "These reviewed items were already added. Retrying will not add another copy.",
-    ),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Photo tools", exact: true }),
+  ).toHaveCount(0);
+  expect(calls).toEqual([]);
 });
