@@ -378,7 +378,7 @@ export class PosnicApi {
     replacement?: Replacement,
   ) {
     if (
-      !["cash", "upi", "split"].includes(receipt.method) ||
+      (!isCashReceipt(receipt) && !["upi", "split"].includes(receipt.method)) ||
       !receipt.returnJournal ||
       !receipt.returnIds ||
       !selection.length
@@ -412,7 +412,7 @@ export class PosnicApi {
           "/mobile/v1/returns/preview",
           {
             journal: receipt.returnJournal,
-            ...(receipt.method !== "cash" ? { destination: "original" } : {}),
+            ...(!isCashReceipt(receipt) ? { destination: "original" } : {}),
             count: receipt.returnIds.length,
             selection,
             reason,
@@ -428,7 +428,7 @@ export class PosnicApi {
           quote.replacement.items.some(
             (l, n) => l.quantity !== replacement.lines[n]?.quantity,
           ))) ||
-      (receipt.method !== "cash" &&
+      (!isCashReceipt(receipt) &&
         (quote.digital === undefined ||
           quote.cash === undefined ||
           quote.digital + quote.cash !== quote.amount)) ||
@@ -538,7 +538,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?split=1&multiple=1&digital=1&q=" +
+        "/mobile/v1/receipts?split=1&multiple=1&digital=1&cashRows=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -860,6 +860,7 @@ const receiptPage = z.object({
         currency: z.string(),
         customer: z.string(),
         method: z.enum(["cash", "card", "upi", "split", "multiple"]),
+        cashRows: z.literal(true).optional(),
         tenders: z
           .array(z.object({ label: z.string(), applied: minor, change: minor }))
           .optional(),
@@ -909,3 +910,14 @@ const cataloguePage = z.object({
   staffId: z.string(),
   items: z.array(item).max(256),
 });
+
+export function isCashReceipt(receipt: ServerReceipt) {
+  return (
+    receipt.method === "cash" ||
+    (receipt.method === "multiple" &&
+      receipt.cashRows === true &&
+      (receipt.tenders?.length ?? 0) >= 2 &&
+      receipt.tenders!.every((r) => r.label === "Cash" && r.applied > 0) &&
+      receipt.tenders!.reduce((n, r) => n + r.applied, 0) === receipt.total)
+  );
+}

@@ -4317,6 +4317,8 @@ function Till() {
                   shop.mode === "live" &&
                   shop.baseUrl &&
                   (lastSale.payment.method === "cash" ||
+                    (lastSale.payment.method === "multiple" &&
+                      lastSale.payment.rows.every((r) => r.kind === "cash")) ||
                     ("status" in lastSale.payment &&
                       lastSale.payment.status === "verified")) &&
                   button(
