@@ -63,9 +63,13 @@ const groups = await request(
     }),
 );
 const matches = groups.data.filter((g) => g.attributes.name === pilot);
-if (matches.length !== 1 || matches[0].attributes.publicLinkEnabled === true)
+if (
+  matches.length !== 1 ||
+  matches[0].attributes.isInternalGroup !== true ||
+  matches[0].attributes.publicLinkEnabled !== false
+)
   throw Error(
-    "Expected one named pilot group without a public invitation link",
+    "Expected one internal pilot group without a public invitation link",
   );
 const group = matches[0].id;
 let build;
