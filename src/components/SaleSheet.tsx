@@ -47,6 +47,9 @@ export function SaleSheet({
   >;
 }) {
   const insets = useSafeAreaInsets();
+  const discountInput = React.useRef<TextInput>(null);
+  // On Android the dialog needs its own window focus before requesting the keypad.
+  const waitForDialog = Platform.OS === "android" && initial === "discount";
   const [panel, setPanel] = useState(initial),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -133,6 +136,10 @@ export function SaleSheet({
       transparent
       animationType="slide"
       visible
+      onShow={() => {
+        if (waitForDialog && panel === "discount")
+          requestAnimationFrame(() => discountInput.current?.focus());
+      }}
       onRequestClose={() => !busy && onClose()}
     >
       <KeyboardAvoidingView
@@ -310,7 +317,8 @@ export function SaleSheet({
                   keyboardType="decimal-pad"
                   value={value}
                   onChangeText={setValue}
-                  autoFocus
+                  ref={discountInput}
+                  autoFocus={!waitForDialog}
                 />
                 {!policy?.discount && (
                   <Text style={{ color: p.ink }}>{t("discountDenied")}</Text>
@@ -332,7 +340,7 @@ export function SaleSheet({
                   )}
                 {details.discount &&
                   button(
-                    t("remove"),
+                    t("clear"),
                     () => void save({ ...details, discount: undefined }),
                   )}
               </>

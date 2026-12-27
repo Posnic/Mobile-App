@@ -122,6 +122,14 @@ for (const width of [320, 390, 430]) {
       await page.getByLabel("Discount", { exact: true }).fill("2");
       await button("Apply").click();
       await expect(id("take-payment")).toContainText("17");
+      await id("sale-discount").click();
+      await button("Clear").click();
+      await expect(id("take-payment")).toContainText("19");
+      await expect(button("Item actions · Soap")).toBeVisible();
+      await id("sale-discount").click();
+      await page.getByLabel("Discount", { exact: true }).fill("2");
+      await button("Apply").click();
+      await expect(id("take-payment")).toContainText("17");
       await id("sale-note").click();
       await page.getByLabel("Note on receipt").fill("Gift wrap");
       await page.getByLabel(/Staff only/).fill("PRIVATE948");
