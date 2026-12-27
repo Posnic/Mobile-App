@@ -193,18 +193,30 @@ export function sqliteStorage(db: Connection): Storage {
         }
         const clause = where.join(" AND "),
           { offset, limit } = bounds(query);
-        const total = await db.getFirstAsync<{ count: number }>(
-          "SELECT COUNT(*) count FROM catalogue_index i WHERE " + clause,
-          ...params,
-        );
-        const rows = await db.getAllAsync<{ value: string }>(
-          "SELECT r.value FROM catalogue_index i JOIN records r ON r.key=i.key WHERE " +
-            clause +
-            " ORDER BY i.key LIMIT ? OFFSET ?",
+        // Alias and shelf checks decode JSON. Count while filtering keys once,
+        // then fetch only the visible records. Keep plain browsing index-backed.
+        const filtered = !!query.search || query.barcode !== undefined;
+        const rows = await db.getAllAsync<{ value: string; matches?: number }>(
+          filtered
+            ? "WITH page AS (SELECT i.key, COUNT(*) OVER() AS matches FROM catalogue_index i WHERE " +
+                clause +
+                " ORDER BY i.key LIMIT ? OFFSET ?) SELECT r.value, page.matches FROM page JOIN records r ON r.key=page.key ORDER BY page.key"
+            : "SELECT r.value FROM catalogue_index i JOIN records r ON r.key=i.key WHERE " +
+                clause +
+                " ORDER BY i.key LIMIT ? OFFSET ?",
           ...params,
           limit,
           offset,
         );
+        // A page past the last match has no row from which to read the total.
+        const total =
+          rows[0]?.matches ??
+          (filtered && offset === 0
+            ? 0
+            : (await db.getFirstAsync<{ count: number }>(
+                "SELECT COUNT(*) count FROM catalogue_index i WHERE " + clause,
+                ...params,
+              ))!.count);
         const summary = await db.getFirstAsync<{
           count: number;
           imageCount: number;
@@ -216,7 +228,7 @@ export function sqliteStorage(db: Connection): Storage {
         );
         return {
           items: rows.map((row) => JSON.parse(row.value) as Item),
-          total: total!.count,
+          total,
           summary: {
             ...summary!,
             categories: categories.map((row) => row.category),

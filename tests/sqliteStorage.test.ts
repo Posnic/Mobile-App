@@ -130,6 +130,22 @@ test("catalogue migration, indexed barcode lookup and visible pages stay bounded
         .total,
       0,
     );
+    const filtered = await repo.catalogue({
+      search: "Product",
+      category: "Food",
+      offset: 48,
+      limit: 2,
+    });
+    assert.equal(filtered.total, 5008);
+    assert.deepEqual(
+      filtered.items.map((item) => item.id),
+      ["00097", "00099"],
+    );
+    const pastEnd = await repo.catalogue({ search: "caf\u00e9", offset: 1 });
+    assert.equal(pastEnd.total, 1);
+    assert.deepEqual(pastEnd.items, []);
+    assert.equal((await repo.catalogue({ barcode: "012345678905" })).total, 1);
+    assert.equal((await repo.catalogue({ barcode: "missing" })).total, 0);
     const second = await repo.catalogue({ offset: 48 });
     assert.equal(second.items.length, 48);
     assert.equal(second.items[0]?.id, "00048");
