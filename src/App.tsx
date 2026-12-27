@@ -63,6 +63,7 @@ import {
   cashShortcuts,
   lineAmounts,
   formatMoney,
+  currencyPlacement,
   normalizeDigits,
   parseMoney,
   parseQuantity,
@@ -490,15 +491,7 @@ function Till() {
     };
   }, [screen, locked, state?.catalogueUpdatedAt]);
   const money = (value: number) => formatMoney(value, currency, locale);
-  const currencyParts = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).formatToParts(0);
-  const currencyMark =
-    currencyParts.find((part) => part.type === "currency")?.value ?? currency;
-  const prefixCurrency =
-    currencyParts.findIndex((part) => part.type === "currency") <
-    currencyParts.findIndex((part) => part.type === "integer");
+  const { currencyMark, prefixCurrency } = currencyPlacement(currency, locale);
 
   const catalogueSearchActive = screen === "sell" && keyboardOpen;
   const itemSummary = (lines: Sale["cart"]["lines"]) => {
