@@ -100,6 +100,17 @@ for (const width of [320, 390, 430]) {
       await id("item-soap").click();
       await id("item-bowl").click();
       await expect(id("view-cart")).toContainText("20");
+      const heading = page.getByRole("heading", {
+        name: "Current sale",
+        exact: true,
+      });
+      await expect(heading).toBeVisible();
+      expect(
+        await heading.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+        }),
+      ).toBeGreaterThanOrEqual(1.2);
       await id("view-cart").click();
       await button("Item actions · Soap").click();
       await button("Item discount").click();

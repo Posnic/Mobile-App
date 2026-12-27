@@ -825,7 +825,8 @@ function Till() {
             if (active) setError("storageUnavailable");
           });
       },
-      query ? 120 : 0,
+      // Keep short prefixes debounced. Longer queries usually identify a specific item.
+      !query ? 0 : query.trim().length < 3 ? 120 : 45,
     );
     return () => {
       active = false;
@@ -3498,6 +3499,7 @@ function Till() {
                     {
                       flex: 1,
                       fontSize: dimensions.width <= 340 ? 24 : 28,
+                      lineHeight: dimensions.width <= 340 ? 30 : 35,
                       fontWeight: "700",
                     },
                   ]}
