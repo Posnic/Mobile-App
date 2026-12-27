@@ -9,7 +9,7 @@ import {
   View,
   Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseMoney } from "../domain/money";
 import type { Details, Policy } from "../domain/saleActions";
 export type Panel = "discount" | "note" | "more" | "person" | "remove";
@@ -46,6 +46,7 @@ export function SaleSheet({
     >
   >;
 }) {
+  const insets = useSafeAreaInsets();
   const [panel, setPanel] = useState(initial),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -142,8 +143,7 @@ export function SaleSheet({
           backgroundColor: "#0006",
         }}
       >
-        <SafeAreaView
-          edges={["bottom"]}
+        <View
           style={{
             maxHeight: "92%",
             backgroundColor: p.paper,
@@ -163,7 +163,10 @@ export function SaleSheet({
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 6, paddingBottom: 14 }}
+            contentContainerStyle={{
+              gap: 6,
+              paddingBottom: Math.max(14, insets.bottom),
+            }}
           >
             {item && <Text style={{ fontSize: 17, color: p.ink }}>{item}</Text>}
             {panel === "more" && breakdown && (
@@ -375,7 +378,7 @@ export function SaleSheet({
               </Text>
             )}
           </ScrollView>
-        </SafeAreaView>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
