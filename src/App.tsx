@@ -1,3 +1,6 @@
+import { SaleSheet, type Panel } from "./components/SaleSheet";
+import { reprice, type Details } from "./domain/saleActions";
+import type { Cart } from "./domain/types";
 import { localPhotoReading, readLocalPhoto } from "./platform/photoRecognition";
 import { itemLabel } from "./platform/itemLabel";
 import { Choice as CounterChoice } from "./components/QuickStock";
@@ -1458,7 +1461,7 @@ function Till() {
     });
     return () => listener.remove();
   }, [pinEnabled]);
-  async function run(fn: () => Promise<void>, next?: Screen) {
+  async function run(fn: () => Promise<void>, next?: Screen, cartOnly = false) {
     if (actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
@@ -1466,7 +1469,7 @@ function Till() {
     setNotice("");
     try {
       await fn();
-      await refresh(next ? () => go(next) : undefined);
+      if (!cartOnly) await refresh(next ? () => go(next) : undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "unknownError");
     } finally {
@@ -1539,15 +1542,40 @@ function Till() {
     try {
       while (itemQueue.current.length) {
         const next = itemQueue.current.shift()!;
-        await run(async () => {
-          await repo!.addItem(next);
-        });
+        // A simple item tap only writes the active basket. Publish its committed
+        // value without re-reading all past sales, customers and print jobs.
+        await run(
+          async () => {
+            await repo!.addItem(next, undefined, undefined, (cart, grant) => {
+              setState((previous) =>
+                previous?.shop &&
+                previous.shop.id === grant.id &&
+                previous.shop.baseUrl === grant.baseUrl &&
+                previous.shop.staffId === grant.staffId &&
+                previous.shop.branchId === grant.branchId &&
+                previous.cart.id === cart.id
+                  ? { ...previous, cart }
+                  : previous,
+              );
+            });
+          },
+          undefined,
+          true,
+        );
       }
     } finally {
       addingItems.current = false;
     }
   }
+  const [panel, setPanel] = useState<{
+    cart: string;
+    key: Panel;
+    line?: string;
+    quick?: boolean;
+  } | null>(null);
+  const [quickDetails, setQuickDetails] = useState<Details>();
   function startAmount(custom: boolean) {
+    setQuickDetails(undefined);
     setCustomOnly(custom);
     setAmount("");
     setNote("");
@@ -1556,19 +1584,34 @@ function Till() {
     go("quick");
   }
   const quickPrice = safeAmount(amount);
-  const quickDue =
-    shop && quickPrice > 0
-      ? totals([
-          {
-            id: "",
-            name: "",
-            quantity: 1,
-            price: quickPrice,
-            taxBps: shop.quickTaxBps,
-            taxInclusive: shop.quickTaxInclusive,
-          },
-        ]).total
-      : 0;
+  function quickTotal(details?: Details) {
+    if (!shop || !quickPrice) return 0;
+    const cart: Cart = {
+      id: "",
+      createdAt: "",
+      details,
+      lines: [
+        {
+          id: "",
+          name: "",
+          quantity: 1,
+          price: quickPrice,
+          taxBps: shop.quickTaxBps,
+          taxInclusive: shop.quickTaxInclusive,
+        },
+      ],
+    };
+    reprice(cart, shop);
+    return totals(cart.lines).total;
+  }
+  let quickDue = 0;
+  if (screen === "quick") {
+    try {
+      quickDue = quickTotal(quickDetails);
+    } catch {
+      quickDue = 0;
+    }
+  }
   const quickStandalone = !customOnly && !state?.cart.lines.length;
   const preferredQuick = shop?.quickDefaults?.method ?? "cash";
   const quickLabel =
@@ -1583,6 +1626,7 @@ function Till() {
       !repo ||
       !shop?.permissions.quickSale ||
       !quickPrice ||
+      !quickDue ||
       busy ||
       locked ||
       screen !== "quick"
@@ -1595,7 +1639,7 @@ function Till() {
         const sale = await repo.checkout(
           state.cart.id,
           { method: "cash", received: quickDue, change: 0 },
-          { name, price: quickPrice, staffNote },
+          { name, price: quickPrice, staffNote, details: quickDetails },
         );
         await showReceipt(sale);
       } else {
@@ -1605,6 +1649,7 @@ function Till() {
           state.cart.id,
           customOnly,
           staffNote,
+          quickStandalone ? quickDetails : undefined,
         );
         setAmount("");
         setNote("");
@@ -2018,6 +2063,224 @@ function Till() {
       ))}
     </View>
   );
+  // The basket shows each item after its own discount. Whole-sale
+  // allocations are used for tax, returns and the payment total.
+  const itemTotal = (line: Cart["lines"][number]) =>
+    lineAmounts(
+      line.savings ? { ...line, savings: { ...line.savings, sale: 0 } } : line,
+    ).total;
+  const currentLine = state?.cart.lines.find((l) => l.id === panel?.line);
+  const summaryOf = (cart: Cart) => {
+    const item = cart.lines.reduce((s, l) => s + (l.savings?.item ?? 0), 0),
+      sale = cart.lines.reduce((s, l) => s + (l.savings?.sale ?? 0), 0);
+    return { item, sale, saved: item + sale };
+  };
+  const saleTools = () => {
+    if (
+      !state?.cart.lines.length ||
+      !shop ||
+      state.cart.tenderPlan ||
+      !shop.permissions.sell ||
+      locked
+    )
+      return null;
+    const d = state.cart.details,
+      policy = shop.saleActions;
+    const summary = summaryOf(state.cart);
+    const policySeller = policy?.people?.find(
+      (a) => a.id === (d?.sellerId ?? policy.defaultId),
+    );
+    return (
+      <View style={{ gap: 5 }}>
+        {(!!summary.saved || policySeller) && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {!!summary.saved && (
+              <Pressable
+                accessibilityRole="button"
+                testID="saved-total"
+                onPress={() => setPanel({ cart: state.cart.id, key: "more" })}
+                style={{
+                  backgroundColor: palette.soft,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  minHeight: 48,
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: palette.accent }}>
+                  {t("savedTotal")} {money(summary.saved)}
+                </Text>
+              </Pressable>
+            )}
+            {policySeller && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPanel({ cart: state.cart.id, key: "person" })}
+                style={{
+                  maxWidth: "100%",
+                  backgroundColor: palette.soft,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  minHeight: 48,
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: palette.accent }}>
+                  {policySeller.name}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {(["discount", "note", "more"] as const).map((key) => (
+            <Pressable
+              key={key}
+              testID={"sale-" + key}
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPanel({ key, cart: state.cart.id });
+              }}
+              style={{
+                flex: 1,
+                backgroundColor: palette.soft,
+                borderRadius: 10,
+                minHeight: 48,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text
+                style={{
+                  color: palette.accent,
+                  fontWeight: "600",
+                  textAlign: "center",
+                }}
+              >
+                {key === "more" ? "••• " : ""}
+                {t(key)}
+                {key === "note" && (d?.staffNote || d?.receiptNote) ? " ✓" : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    );
+  };
+  const actionSheet = () => {
+    if (
+      !panel ||
+      !state ||
+      !repo ||
+      !shop ||
+      !shop.permissions.sell ||
+      state.cart.id !== panel.cart ||
+      locked ||
+      state.cart.tenderPlan ||
+      (panel.line && !currentLine)
+    )
+      return null;
+    const l = currentLine;
+    const policy = shop.saleActions;
+    const initial = panel.quick
+      ? quickDetails
+      : l
+        ? l.details
+        : state.cart.details;
+    const eligible =
+      l &&
+      (shop.permissions.priceOverride || shop.permissions.managerPrice) &&
+      shop.discountLimit != null &&
+      shop.discountLimit >= 0 &&
+      l.itemId &&
+      l.price > 0 &&
+      l.snapshotVersion === shop.snapshotVersion &&
+      !l.picks &&
+      !l.cataloguePriced &&
+      !l.quantityScale;
+    return (
+      <SaleSheet
+        initial={panel.key}
+        details={initial}
+        breakdown={
+          !panel.quick && !l
+            ? [
+                [t("items"), money(sum.total + summaryOf(state.cart).saved)],
+                [t("itemSavings"), money(summaryOf(state.cart).item)],
+                [t("saleDiscount"), money(summaryOf(state.cart).sale)],
+                [t("amountDue"), money(sum.total)],
+              ]
+            : undefined
+        }
+        item={l?.name}
+        policy={policy}
+        palette={palette}
+        t={t}
+        currency={currency}
+        onClose={() => setPanel(null)}
+        onApply={async (d) => {
+          if (!policy) throw Error("serverUpgrade");
+          if (panel.quick) {
+            const details = Object.values(d).some(Boolean) ? d : undefined;
+            if (details?.discount && !quickPrice) throw Error("invalidAmount");
+            if (quickPrice) quickTotal(details);
+            setQuickDetails(details);
+            return;
+          }
+          await repo.editDetails(panel.cart, panel.line, d);
+          await refresh();
+        }}
+        actions={
+          l
+            ? {
+                quantity: () => {
+                  setQuantityItem(null);
+                  setQuantityLine(l.id);
+                  setQuantityValue(String(l.quantity));
+                  setScreen("quantity");
+                },
+                price: eligible
+                  ? () => {
+                      go("cart");
+                      setPriceEdit({
+                        lineId: l.id,
+                        value: (l.price / 100).toFixed(2),
+                        reason: l.adjustment?.reason ?? "",
+                      });
+                    }
+                  : undefined,
+                remove: shop.permissions.voidLine
+                  ? () => void run(() => repo.quantity(l.id, -l.quantity))
+                  : undefined,
+              }
+            : panel.quick
+              ? {}
+              : {
+                  addCustomer: shop.permissions.customerWrite
+                    ? () => {
+                        setName("");
+                        setPhone("");
+                        go("customer");
+                      }
+                    : undefined,
+                  hold: () =>
+                    void run(
+                      () =>
+                        repo.hold(
+                          holdDraft?.id === state.cart.id
+                            ? holdDraft.label
+                            : undefined,
+                        ),
+                      "held",
+                    ),
+                  held: state.held.length ? () => go("held") : undefined,
+                }
+        }
+      />
+    );
+  };
   const cartView = (inline = false) => (
     <>
       {state!.cart.lines.map((line) => (
@@ -2034,13 +2297,33 @@ function Till() {
         >
           <View style={inline ? { flex: 1 } : undefined}>
             <View style={styles.searchRow}>
-              <Text style={[styles.body, { flex: 1, fontWeight: "600" }]}>
-                {line.name}
-              </Text>
-              {!inline && (
-                <Text style={styles.value}>
-                  {money(lineAmounts(line).total)}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("itemActions") + " · " + line.name}
+                style={{ flex: 1, minHeight: 48, justifyContent: "center" }}
+                onPress={() =>
+                  setPanel({ key: "more", line: line.id, cart: state!.cart.id })
+                }
+              >
+                <Text style={[styles.body, { fontWeight: "600" }]}>
+                  <Text>{line.name}</Text> ›
                 </Text>
+                {!!line.savings?.item && (
+                  <Text
+                    accessibilityLabel={
+                      t("itemDiscount") + " " + money(line.savings.item)
+                    }
+                    style={[styles.small, { color: palette.accent }]}
+                  >
+                    −{money(line.savings.item)}
+                  </Text>
+                )}
+                {!!(line.details?.receiptNote || line.details?.staffNote) && (
+                  <Text style={styles.small}>{t("note")} ✓</Text>
+                )}
+              </Pressable>
+              {!inline && (
+                <Text style={styles.value}>{money(itemTotal(line))}</Text>
               )}
             </View>
             {!inline && !!line.staffNote && (
@@ -2054,9 +2337,10 @@ function Till() {
               {money(line.price)}
             </Text>
             {inline && (
-              <Text style={styles.value}>{money(lineAmounts(line).total)}</Text>
+              <Text style={styles.value}>{money(itemTotal(line))}</Text>
             )}
             {!inline &&
+              !line.savings &&
               (shop?.permissions.priceOverride ||
                 shop?.permissions.managerPrice) &&
               shop.discountLimit != null &&
@@ -3823,7 +4107,28 @@ function Till() {
                     </Pressable>
                   ))}
 
-                  <Text style={styles.small}>{t("optional")}</Text>
+                  {quickStandalone && shop.saleActions ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      testID="quick-more"
+                      tabIndex={-1}
+                      style={{ minHeight: 48, justifyContent: "center" }}
+                      onPress={() =>
+                        setPanel({
+                          key: "more",
+                          quick: true,
+                          cart: state.cart.id,
+                        })
+                      }
+                    >
+                      <Text style={{ color: palette.accent }}>
+                        {t("more")}
+                        {quickDetails ? " ✓" : ""}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.small}>{t("optional")}</Text>
+                  )}
                 </View>
 
                 <TextInput
@@ -4622,10 +4927,26 @@ function Till() {
                     {help(t(lastSale.payment.method))}
                     {!!lastSale.cart.customer?.name &&
                       help(lastSale.cart.customer.name)}
+                    {lastSale.cart.creditedName &&
+                      row(t("salesperson"), lastSale.cart.creditedName)}
+                    {lastSale.cart.details?.receiptNote &&
+                      help(lastSale.cart.details.receiptNote)}
+                    {!!summaryOf(lastSale.cart).saved &&
+                      help(
+                        t("savedTotal") +
+                          " " +
+                          formatMoney(
+                            summaryOf(lastSale.cart).saved,
+                            lastSale.currency,
+                            locale,
+                          ),
+                      )}
                     {lastSale.cart.lines.map((line) => (
                       <View key={line.id} style={styles.cartLine}>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.body}>{line.name}</Text>
+                          {line.details?.receiptNote &&
+                            help(line.details.receiptNote)}
                           {line.staffNote &&
                             lastSale.staffId === shop.staffId && (
                               <Text style={styles.small}>
@@ -5253,8 +5574,30 @@ function Till() {
                     timeStyle: "long",
                   }),
                 )}
+                {serverReceipt.salesperson &&
+                  row(t("salesperson"), serverReceipt.salesperson.name)}
+                {serverReceipt.receiptNote && help(serverReceipt.receiptNote)}
                 {serverReceipt.lines.map((line, index) => (
                   <View key={index}>
+                    {line.receiptNote && help(line.receiptNote)}
+                    {!!line.itemSavings &&
+                      row(
+                        t("itemDiscount"),
+                        formatMoney(
+                          line.itemSavings,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
+                    {!!line.saleSavings &&
+                      row(
+                        t("saleDiscount"),
+                        formatMoney(
+                          line.saleSavings,
+                          serverReceipt.currency,
+                          locale,
+                        ),
+                      )}
                     {row(
                       line.name +
                         " × " +
@@ -6964,6 +7307,7 @@ function Till() {
             !keyboardOpen &&
             !!state.cart.lines.length && (
               <View style={styles.checkoutDock}>
+                {saleTools()}
                 {button(
                   t("charge") + " · " + money(sum.total),
                   () => go("payment"),
@@ -7028,11 +7372,11 @@ function Till() {
                       " " +
                       money(quickDue)
                     }
-                    disabled={busy || !quickPrice}
+                    disabled={busy || !quickDue}
                     onPress={() => submitQuick("record")}
                     style={({ pressed }) => [
                       styles.checkoutButton,
-                      (busy || !quickPrice) && styles.disabled,
+                      (busy || !quickDue) && styles.disabled,
                       pressed && styles.pressed,
                     ]}
                   >
@@ -7084,13 +7428,19 @@ function Till() {
               <View
                 style={[
                   styles.checkoutDock,
-                  !state.cart.lines.length && {
-                    paddingVertical: 0,
-                    paddingTop: 0,
-                    paddingBottom: 0,
-                  },
+                  // Reserve the action row while browsing a long list so that
+                  // the first add cannot move the next item under the finger.
+                  !state.cart.lines.length &&
+                    (homeList
+                      ? {
+                          paddingVertical: 0,
+                          paddingTop: 0,
+                          paddingBottom: 0,
+                        }
+                      : { paddingTop: 58 }),
                 ]}
               >
+                {saleTools()}
                 <Pressable
                   testID="view-cart"
                   accessibilityRole="button"
@@ -7304,6 +7654,7 @@ function Till() {
             </View>
           </View>
         )}
+        {actionSheet()}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -103,6 +103,12 @@ export function designedReceipt(
       ? "mdy"
       : "dmy",
     currency_type: sale.currency,
+    notes: sale.cart.details?.receiptNote ?? "",
+    discount:
+      sale.cart.lines.reduce(
+        (s, l) => s + (l.savings?.item ?? 0) + (l.savings?.sale ?? 0),
+        0,
+      ) / 100,
     customer_name: sale.cart.customer?.name || "",
     customer_phone: sale.cart.customer?.phone || "",
     items: sale.cart.lines.map((line, i) => ({
@@ -115,12 +121,20 @@ export function designedReceipt(
             (line.price / 100).toFixed(2) +
             ")"
           : ""),
+      item_description: line.details?.receiptNote ?? "",
       item_quantity: line.quantity,
       item_unit: line.unit || "",
       item_price: line.price / 100,
       total_amount: amounts[i]!.total / 100,
     })),
-    items_subtotal: (sale.total - sale.tax) / 100,
+    items_subtotal:
+      (sale.total -
+        sale.tax +
+        sale.cart.lines.reduce(
+          (s, l) => s + (l.savings?.item ?? 0) + (l.savings?.sale ?? 0),
+          0,
+        )) /
+      100,
     tax: sale.tax / 100,
     items_total: sale.total / 100,
     payment_mode: t(sale.payment.method),
