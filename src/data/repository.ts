@@ -1,3 +1,4 @@
+import { reprice, type Details } from "../domain/saleActions";
 import { queueCounter, counterScope } from "../domain/counters";
 import {
   editTender,
@@ -619,7 +620,12 @@ export class Repository {
         i.variant?.group === item.variant?.group,
     );
   }
-  async addItem(item: Item, requestedQuantity?: number, picks?: number[][]) {
+  async addItem(
+    item: Item,
+    requestedQuantity?: number,
+    picks?: number[][],
+    committed?: (cart: Cart, shop: Shop) => void,
+  ) {
     return this.serial(async () => {
       const shop = await this.authorized("sell");
       const current = await this.store.get<Item>("item:" + item.id);
@@ -673,6 +679,7 @@ export class Repository {
         (line) =>
           line.itemId === item.id &&
           line.price === price &&
+          !line.details &&
           !line.adjustment &&
           JSON.stringify(line.picks) === JSON.stringify(picks) &&
           line.snapshotVersion === shop.snapshotVersion,
@@ -697,8 +704,10 @@ export class Repository {
           taxBps: item.taxBps,
           taxInclusive: item.taxInclusive,
         });
+      reprice(cart, shop);
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
+      committed?.(cart, shop);
     });
   }
   photoScope(shop: Shop) {
@@ -811,6 +820,7 @@ export class Repository {
         totals([line]);
         cart.lines.push(line);
       }
+      reprice(cart, shop);
       totals(cart.lines);
       // One durable commit: crash/retry cannot import the same capture twice.
       await this.store.batch([
@@ -878,30 +888,62 @@ export class Repository {
     cartId?: string,
     receiptOnly = false,
     staffNote?: string,
+    details?: Details,
   ) {
     return this.serial(async () => {
       const shop = await this.authorized("quickSale");
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
       if (cartId && cart.id !== cartId) throw Error("emptyCart");
+      if (details) {
+        if (cart.lines.length) throw Error("connectionPending");
+        cart.details = details;
+      }
       cart.lines.push({
         ...this.quickLine(shop, price, name, staffNote),
         ...(receiptOnly ? { receiptOnly: true } : {}),
       });
+      reprice(cart, shop);
+      totals(cart.lines);
+      await this.store.batch([{ key: "cart", value: cart }]);
+    });
+  }
+  async editDetails(
+    cartId: string,
+    lineId: string | undefined,
+    details: Details,
+  ) {
+    return this.serial(async () => {
+      const shop = await this.authorized("sell");
+      const cart = await this.store.get<Cart>("cart");
+      if (!cart || cart.id !== cartId || !cart.lines.length)
+        throw Error("emptyCart");
+      const target = lineId ? cart.lines.find((l) => l.id === lineId) : cart;
+      if (!target || (lineId && details.sellerId))
+        throw Error("itemUnavailable");
+      const clean = Object.fromEntries(
+        Object.entries(details).filter(([, v]) => !!v),
+      );
+      if (Object.keys(clean).length) target.details = clean;
+      else delete target.details;
+      reprice(cart, shop);
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
     });
   }
   async quantity(lineId: string, delta: number) {
     return this.serial(async () => {
-      await this.authorized("sell");
-      if (!Number.isSafeInteger(delta)) throw new Error("invalidAmount");
+      const shop = await this.authorized("sell");
+
       if (delta < 0) await this.authorized("voidLine");
       const cart = await this.store.get<Cart>("cart");
       if (!cart) return;
       const line = cart.lines.find((i) => i.id === lineId);
       if (!line) return;
+      if (!Number.isSafeInteger(delta) && delta !== -line.quantity)
+        throw Error("invalidAmount");
       line.quantity = Math.round((line.quantity + delta) * 1000) / 1000;
       cart.lines = cart.lines.filter((i) => i.quantity > 0);
+      reprice(cart, shop);
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
     });
@@ -979,18 +1021,20 @@ export class Repository {
             : {}),
         };
       line.price = price;
+      reprice(cart, shop);
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
     });
   }
   async setQuantity(lineId: string, quantity: number) {
     return this.serial(async () => {
-      await this.authorized("sell");
+      const shop = await this.authorized("sell");
       const cart = await this.store.get<Cart>("cart");
       const line = cart?.lines.find((row) => row.id === lineId);
       if (!line || !cart) throw Error("notFound");
       if (quantity < line.quantity) await this.authorized("voidLine");
       line.quantity = quantity;
+      reprice(cart, shop);
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
     });
@@ -1109,6 +1153,7 @@ export class Repository {
     );
   }
   private planFor(cart: Cart, shop: Shop): TenderPlan {
+    reprice(cart, shop, true);
     const total = totals(cart.lines).total;
     const plan = cart.tenderPlan ?? {
       cartId: cart.id,
@@ -1168,7 +1213,12 @@ export class Repository {
   async checkout(
     cartId: string,
     payment: Payment,
-    quick?: { price: number; name: string; staffNote?: string },
+    quick?: {
+      price: number;
+      name: string;
+      staffNote?: string;
+      details?: Details;
+    },
   ): Promise<Sale> {
     return this.serial(async () => {
       // A double-tap or retry after an ambiguous local response returns the same sale.
@@ -1202,6 +1252,8 @@ export class Repository {
         cart.lines.push(
           this.quickLine(shop, quick.price, quick.name, quick.staffNote),
         );
+        if (quick.details) cart.details = quick.details;
+        reprice(cart, shop, true);
         if (payment.received !== totals(cart.lines).total)
           throw Error("invalidAmount");
       }
@@ -1245,6 +1297,7 @@ export class Repository {
         )
       )
         throw new Error("grantExpired");
+      reprice(cart, shop, true);
       const amount = totals(cart.lines);
       if (amount.total <= 0) throw new Error("invalidAmount");
       const automatic =
@@ -1333,6 +1386,10 @@ export class Repository {
       }
       const sequence =
         ((await this.store.get<number>("receipt-sequence")) ?? 0) + 1;
+      const seller = shop.saleActions?.people?.find(
+        (p) => p.id === (cart.details?.sellerId ?? shop.saleActions?.defaultId),
+      );
+      if (seller) cart.creditedName = seller.name;
       const sale: Sale = {
         snapshotVersion: shop.snapshotVersion,
         id: cart.id,
