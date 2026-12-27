@@ -97,3 +97,15 @@ export function formatMoney(
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
+
+// Some iOS Hermes builds support format but omit NumberFormat.formatToParts.
+export function currencyPlacement(currency: string, locale: string) {
+  const sample = formatMoney(0, currency, locale).replace(/[؜‎‏]/g, "").trim();
+  const zero = new Intl.NumberFormat(locale).format(0);
+  const offset = sample.indexOf(zero);
+  return {
+    currencyMark:
+      offset < 0 ? currency : sample.replace(zero, "").trim() || currency,
+    prefixCurrency: offset !== 0,
+  };
+}
