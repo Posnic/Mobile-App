@@ -1620,6 +1620,32 @@ function Till() {
     quickStandalone &&
     preferredQuick === "cash" &&
     (shop?.paymentMethods ?? ["cash"]).includes("cash");
+  function needsSeller(details?: Details) {
+    const policy = shop?.saleActions;
+    if (!policy) return false;
+    const selected = details?.sellerId ?? policy.defaultId;
+    return selected
+      ? !policy.people?.some((p) => p.id === selected)
+      : !!policy.required;
+  }
+  function startPayment() {
+    if (!state || !shop) return;
+    if (needsSeller(state.cart.details)) {
+      setPanel({ cart: state.cart.id, key: "person" });
+      return;
+    }
+    try {
+      // Reject expired privileges and conflicting discounts before accepting funds.
+      reprice(
+        { ...state.cart, lines: state.cart.lines.map((line) => ({ ...line })) },
+        shop,
+        true,
+      );
+      go("payment");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "unknownError");
+    }
+  }
   function submitQuick(action: "add" | "record" | "payment") {
     if (
       !state ||
@@ -1632,6 +1658,10 @@ function Till() {
       screen !== "quick"
     )
       return;
+    if (quickStandalone && action !== "add" && needsSeller(quickDetails)) {
+      setPanel({ cart: state.cart.id, key: "person", quick: true });
+      return;
+    }
     const name = note.trim() || quickLabel;
     void run(async () => {
       if (action === "record") {
@@ -2185,7 +2215,7 @@ function Till() {
     const l = currentLine;
     const policy = shop.saleActions;
     const initial = panel.quick
-      ? quickDetails
+      ? { ...quickDetails, staffNote }
       : l
         ? l.details
         : state.cart.details;
@@ -2223,9 +2253,13 @@ function Till() {
         onApply={async (d) => {
           if (!policy) throw Error("serverUpgrade");
           if (panel.quick) {
-            const details = Object.values(d).some(Boolean) ? d : undefined;
+            const { staffNote: privateText, ...rest } = d;
+            const details = Object.values(rest).some(Boolean)
+              ? rest
+              : undefined;
             if (details?.discount && !quickPrice) throw Error("invalidAmount");
             if (quickPrice) quickTotal(details);
+            setStaffNote(privateText ?? "");
             setQuickDetails(details);
             return;
           }
@@ -2327,9 +2361,7 @@ function Till() {
               )}
             </View>
             {!inline && !!line.staffNote && (
-              <Text style={styles.small}>
-                {t("staffNote") + " · " + line.staffNote}
-              </Text>
+              <Text style={styles.small}>{t("staffNote")} ✓</Text>
             )}
 
             <Text style={styles.small}>
@@ -3595,7 +3627,7 @@ function Till() {
                       <View style={{ flex: 1 }}>
                         {button(
                           t("charge") + " · " + money(sum.total),
-                          () => go("payment"),
+                          startPayment,
                           true,
                           sum.total <= 0,
                           "sell-payment",
@@ -7310,7 +7342,7 @@ function Till() {
                 {saleTools()}
                 {button(
                   t("charge") + " · " + money(sum.total),
-                  () => go("payment"),
+                  startPayment,
                   true,
                   !state.cart.lines.length || sum.total <= 0,
                   "take-payment",
