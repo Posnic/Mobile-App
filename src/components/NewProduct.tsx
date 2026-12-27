@@ -1,3 +1,4 @@
+import { itemLabel } from "../platform/itemLabel";
 import {
   describeConnection,
   isUnreachable,
@@ -13,13 +14,16 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
-import * as Picker from "expo-image-picker";
-import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as Crypto from "expo-crypto";
-import { File } from "expo-file-system";
 import type { Repository } from "../data/repository";
 import type { Item, Shop } from "../domain/types";
 import {
@@ -123,11 +127,12 @@ export function NewProduct({
   const [scanner, setScanner] = useState(false),
     [matches, setMatches] = useState<Item[]>([]),
     [texts, setTexts] = useState<string[]>([]);
+  const [cursor, setCursor] = useState(-1);
   const [picker, setPicker] = useState<
       "categories" | "suppliers" | "taxes" | "units" | null
     >(null),
     [query, setQuery] = useState("");
-  const [permission, requestPermission] = useScanPermission();
+  const [permission, requestPermission, cameraRecovery] = useScanPermission(t);
   const lock = useRef(false),
     alive = useRef(true);
   useEffect(() => {
@@ -196,7 +201,11 @@ export function NewProduct({
       clearTimeout(timer);
     };
   }, [picker, query, shop]);
-  const update = (key: keyof ProductForm, value: string | boolean) => {
+  const update = (
+    key: keyof ProductForm,
+    value: string | boolean,
+    cameraFormat?: string,
+  ) => {
     setNotice((previous) =>
       previous === t("productOfflineDraft") ? "" : previous,
     );
@@ -206,7 +215,11 @@ export function NewProduct({
       setError("");
       setNotice("");
     }
-    setDraft((d) => ({ ...d, form: { ...d.form, [key]: value } }));
+    setDraft((d) => ({
+      ...d,
+      ...(key === "barcode" ? { cameraFormat } : {}),
+      form: { ...d.form, [key]: value },
+    }));
   };
   const run = async (fn: () => Promise<void>) => {
     if (lock.current) return;
@@ -224,7 +237,7 @@ export function NewProduct({
   };
   const button = (
     label: string,
-    icon: React.ComponentProps<typeof Feather>["name"],
+    icon: React.ComponentProps<typeof TillIcon>["name"],
     fn: () => void,
     primary = false,
     disabled = false,
@@ -243,7 +256,7 @@ export function NewProduct({
         },
       ]}
     >
-      <Feather name={icon} size={21} color={primary ? "white" : c.accent} />
+      <TillIcon name={icon} size={21} color={primary ? "white" : c.accent} />
       <Text
         style={{
           color: primary ? "white" : c.ink,
@@ -286,64 +299,61 @@ export function NewProduct({
       />
     </View>
   );
-  async function scan(code: string) {
-    if (
-      !code ||
-      code.length > 128 ||
-      /[\x00-\x1f\x7f]/.test(code) ||
-      /^(https?:|upi:|posnic:)/i.test(code)
-    )
-      throw Error("invalidScan");
+  async function lookupBarcode(code: string, format?: string) {
+    const api = new ProductApi(shop);
+    const result = await api.lookup(code);
+    const alternate = cameraAlternate(code, format);
+    if (!alternate) return result.rows;
+    const other = await api.lookup(alternate);
+    return combineScans(result.rows, other.rows);
+  }
+  async function scan(code: string, format = draft.cameraFormat) {
     setScanner(false);
-    update("barcode", code);
+    if (!isItemScan(code, 128)) throw Error("invalidScan");
+    update("barcode", code, format);
     setMatches([]);
     try {
-      const result = await new ProductApi(shop).lookup(code);
+      const rows = await lookupBarcode(code, format);
       retryBarcode.current = "";
-      setMatches(result.rows as Item[]);
+      setMatches(rows as Item[]);
       setNotice(
-        result.rows.length ? t("productAlreadyExists") : t("productNewBarcode"),
+        rows.length ? t("productAlreadyExists") : t("productNewBarcode"),
       );
     } catch (e) {
-      if (e instanceof ApiError && e.message === "networkError")
+      if (e instanceof ApiError && e.message === "networkError") {
         retryBarcode.current = code;
+      }
       setNotice("");
       throw e;
     }
   }
-  async function photo() {
-    if (!(await Picker.requestCameraPermissionsAsync()).granted)
-      throw Error("permissionDenied");
-    const picked = await Picker.launchCameraAsync({
-      mediaTypes: ["images"],
-      quality: 0.8,
-      exif: false,
-    });
-    if (picked.canceled) return;
-    const a = picked.assets[0]!;
-    const converted = await manipulateAsync(
-      a.uri,
-      [{ resize: a.width > a.height ? { width: 1200 } : { height: 1200 } }],
-      { base64: true, compress: 0.65, format: SaveFormat.JPEG },
-    );
-    try {
-      if (!converted.base64 || converted.base64.length > 1400000)
-        throw Error("photoInvalid");
-      const image = "data:image/jpeg;base64," + converted.base64;
-      update("image", image);
-      if (localPhotoReading) {
-        setTexts((await readLocalPhoto(image)).filter(Boolean).slice(0, 40));
-        setNotice(t("productPhotoReview"));
-      } else setNotice(t("photoLocalUnavailable"));
-    } finally {
-      try {
-        new File(converted.uri).delete();
-      } catch {}
+  async function photo(source: "camera" | "gallery") {
+    const image = await itemLabel(source, t);
+    if (!image) return;
+    update("image", image);
+    setTexts([]);
+    if (localPhotoReading) {
+      setTexts((await readLocalPhoto(image)).filter(Boolean).slice(0, 40));
+      setNotice(t("productPhotoReview"));
     }
   }
   async function submit(next: boolean, add = false) {
     productPayload(draft.form);
     retryBarcode.current = "";
+    // A reopened draft has no in-memory matches. Check both encodings
+    // before the first save, but never interrupt an idempotent replay.
+    if (
+      !draft.submitted &&
+      cameraAlternate(draft.form.barcode, draft.cameraFormat)
+    ) {
+      const rows = await lookupBarcode(draft.form.barcode, draft.cameraFormat);
+      if (rows.length) {
+        setMatches(rows as Item[]);
+        setReview(false);
+        setNotice(t("productAlreadyExists"));
+        return;
+      }
+    }
     const pending = { ...draft, submitted: true };
     await repo.saveProductDraft(pending);
     setDraft(pending);
@@ -423,6 +433,25 @@ export function NewProduct({
       taxes: "taxId",
       units: "unit",
     }[picker] as keyof ProductForm;
+    const rows = (options?.[picker] ?? []).filter((r) =>
+      r.name.toLowerCase().includes(query.trim().toLowerCase()),
+    );
+    const searchLabel = t(
+      picker === "suppliers"
+        ? "itemSupplierSearch"
+        : picker === "categories"
+          ? "categories"
+          : picker === "taxes"
+            ? "tax"
+            : "productUnit",
+    );
+    const select = (index: number) => {
+      const entry = rows[index];
+      if (!entry) return;
+      update(key, picker === "units" ? entry.name : entry.id);
+      setPicker(null);
+      setCursor(-1);
+    };
     return (
       <View style={s.root}>
         {button(t("back"), "arrow-left", () => setPicker(null))}
@@ -436,26 +465,51 @@ export function NewProduct({
           )}
         </Text>
         <TextInput
-          accessibilityLabel={t("search")}
-          placeholder={t("search")}
+          accessibilityLabel={searchLabel}
+          placeholder={searchLabel}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(value) => {
+            setQuery(value);
+            setCursor(-1);
+          }}
+          onKeyPress={(e) => {
+            const k = e.nativeEvent.key;
+            if (k === "Escape") {
+              e.preventDefault();
+              setCursor(-1);
+              setPicker(null);
+              return;
+            }
+            if (!rows.length || (k !== "ArrowDown" && k !== "ArrowUp")) return;
+            e.preventDefault();
+            setCursor((index) =>
+              index < 0
+                ? k === "ArrowDown"
+                  ? 0
+                  : rows.length - 1
+                : (index + (k === "ArrowDown" ? 1 : -1) + rows.length) %
+                  rows.length,
+            );
+          }}
+          onSubmitEditing={() => select(Math.max(cursor, 0))}
           style={[s.input, { borderColor: c.line, color: c.ink }]}
         />
         {button(t("none"), "minus", () => {
           update(key, "");
           setPicker(null);
         })}
-        {options?.[picker]
-          .filter((r) => r.name.toLowerCase().includes(query.toLowerCase()))
-          .map((r) => (
-            <View key={r.id}>
-              {button(r.name, "chevron-right", () => {
-                update(key, picker === "units" ? r.name : r.id);
-                setPicker(null);
-              })}
-            </View>
-          ))}
+        {rows.map((r, i) => (
+          <View
+            key={r.id}
+            style={
+              cursor === i
+                ? { borderColor: c.accent, borderWidth: 2 }
+                : undefined
+            }
+          >
+            {button(r.name, "chevron-right", () => select(i))}
+          </View>
+        ))}
       </View>
     );
   }
@@ -465,25 +519,25 @@ export function NewProduct({
         {button(t("back"), "arrow-left", () => setScanner(false))}
         {permission?.granted ? (
           <CameraView
-            style={{ height: 360 }}
-            barcodeScannerSettings={{
-              barcodeTypes: [
-                "ean13",
-                "ean8",
-                "upc_a",
-                "upc_e",
-                "code128",
-                "code39",
-                "qr",
-                "datamatrix",
-              ],
-            }}
-            onBarcodeScanned={({ data }) => {
-              if (!lock.current) void run(() => scan(data));
+            style={{ minHeight: 360, maxHeight: 360 }}
+            barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+            onBarcodeScanned={({ data, type }) => {
+              if (!lock.current) void run(() => scan(data, type));
             }}
           />
         ) : (
-          button(t("scan"), "maximize", () => void requestPermission())
+          <>
+            {cameraRecovery && (
+              <Text accessibilityRole="alert" style={{ color: c.ink }}>
+                {t("cameraSettings")}
+              </Text>
+            )}
+            {button(
+              t(cameraRecovery ?? "scan"),
+              "maximize",
+              () => void requestPermission(cameraRecovery === "settings"),
+            )}
+          </>
         )}
       </View>
     );
@@ -574,6 +628,25 @@ export function NewProduct({
         </>
       ) : (
         <>
+          {field("name", t("name"))}
+          {field("price", t("price"), true)}
+          {button(
+            t("productReview"),
+            "check",
+            () =>
+              void run(async () => {
+                productPayload(draft.form);
+                await repo.saveProductDraft(draft);
+                setReview(true);
+              }),
+            true,
+            !!matches.length ||
+              !draft.form.name.trim() ||
+              !draft.form.price.trim(),
+          )}
+          <Text accessibilityRole="header" style={[s.title, { color: c.ink }]}>
+            {t("optional")}
+          </Text>
           <View style={s.row}>
             {button(
               t("scan"),
@@ -585,11 +658,18 @@ export function NewProduct({
             {button(
               t("productPhoto"),
               "camera",
-              () => void run(photo),
+              () => void run(() => photo("camera")),
               false,
               draft.submitted,
             )}
           </View>
+          {button(
+            t("photoGallery"),
+            "image",
+            () => void run(() => photo("gallery")),
+            false,
+            draft.submitted,
+          )}
           {field("barcode", t("productBarcode"))}
           {button(
             t("productCheckBarcode"),
@@ -663,8 +743,6 @@ export function NewProduct({
               ))}
             </View>
           )}
-          {field("name", t("name"))}
-          {field("price", t("price"), true)}
           {toggle("taxInclusive", t("productTaxIncluded"))}
           {(["categories", "suppliers", "taxes"] as const).map((kind) => {
             const key = {
@@ -680,6 +758,7 @@ export function NewProduct({
                   "chevron-down",
                   () => {
                     setQuery("");
+                    setCursor(-1);
                     setPicker(kind);
                   },
                   false,
@@ -692,6 +771,7 @@ export function NewProduct({
           {!!options?.units.length &&
             button(t("productChooseUnit"), "list", () => {
               setQuery("");
+              setCursor(-1);
               setPicker("units");
             })}
           {toggle("weighed", t("productFractional"))}
@@ -710,18 +790,6 @@ export function NewProduct({
           {field("brand", t("productBrand"))}
           {field("sku", t("productSku"))}
           {toggle("available", t("availableForSale"))}
-          {button(
-            t("productReview"),
-            "check",
-            () =>
-              void run(async () => {
-                productPayload(draft.form);
-                await repo.saveProductDraft(draft);
-                setReview(true);
-              }),
-            true,
-            !!matches.length,
-          )}
           {button(
             t("productKeepDraft"),
             "save",

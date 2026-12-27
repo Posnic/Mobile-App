@@ -1,3 +1,4 @@
+import { dirname, resolve } from "node:path";
 import { test, expect, chromium } from "@playwright/test";
 import { trainingShop } from "../../src/data/training";
 
@@ -901,7 +902,11 @@ for (const edition of [
         await page
           .getByRole("button", { name: "Attach file", exact: true })
           .click();
-        await (await workbook).setFiles("tests/fixtures/assist-prices.xlsx");
+        await (
+          await workbook
+        ).setFiles(
+          resolve(dirname(test.info().file), "../fixtures/assist-prices.xlsx"),
+        );
         expect(previews).toBe(1);
         await page
           .getByRole("button", { name: /Review SKU and selling price/ })
@@ -1363,7 +1368,7 @@ for (const edition of [
         expect(sent.slice(-2)).toEqual([misheard, corrected]);
       }
       await page.getByLabel("Close", { exact: true }).click();
-      await page.getByRole("tab", { name: "More", exact: true }).click();
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
       await page
         .getByRole("button", { name: "AI Assist", exact: true })
         .click();
@@ -1393,7 +1398,7 @@ for (const edition of [
         assistEnabled = false;
         await page.clock.fastForward(31000);
         await expect(
-          page.getByRole("tab", { name: "More", exact: true }),
+          page.getByRole("tab", { name: "Menu", exact: true }),
         ).toHaveAttribute("aria-selected", "true");
         await expect(assistMenu).toHaveCount(0);
         await expect(page.getByTestId("open-ai-assist")).toHaveCount(0);

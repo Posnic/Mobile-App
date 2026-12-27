@@ -1,4 +1,7 @@
 import type { Shop, UpiAccount } from "./types";
+// The till records at most 100 characters for staff-confirmed payments.
+export const paymentReferenceLimit = 100;
+
 export function upiUri(
   account: UpiAccount,
   amount: number,

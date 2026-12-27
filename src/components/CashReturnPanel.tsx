@@ -1,6 +1,12 @@
+import { detailLabel } from "../domain/display";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
-import { ApiError, PosnicApi, type ServerReceipt } from "../services/api";
+import {
+  isCashReceipt,
+  ApiError,
+  PosnicApi,
+  type ServerReceipt,
+} from "../services/api";
 import type { Item, Line } from "../domain/types";
 import { normalizeDigits, totals } from "../domain/money";
 type Quote = Awaited<ReturnType<PosnicApi["returnPreview"]>>;
@@ -9,6 +15,7 @@ interface Props {
   snapshotVersion: string;
   search?: (q: string) => Promise<Item[]>;
   receipt: ServerReceipt;
+  invalidateResults: () => void;
   base: string;
   t: (key: string) => string;
   run: (fn: () => Promise<void>) => Promise<void>;
@@ -30,6 +37,7 @@ interface Props {
 }
 export function CashReturnPanel({
   receipt,
+  invalidateResults,
   search,
   snapshotVersion,
   base,
@@ -63,8 +71,15 @@ export function CashReturnPanel({
   const [done, setDone] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [pending, setPending] = useState(receipt.pendingRefund);
-  const digital = receipt.method !== "cash";
-  if (!receipt.returnJournal || !receipt.returnIds) return null;
+  const [missingReference, setMissingReference] = useState(false);
+  const digital = !isCashReceipt(receipt);
+  if (!receipt.returnJournal || !receipt.returnIds) {
+    // The receipt header already warns about a restricted pending review.
+    if (receipt.pendingRefund) return null;
+    return !digital || receipt.method === "multiple" || receipt.verifiedUpi
+      ? help(t("refundAtTill"))
+      : null;
+  }
   const labels = {
     start: t(digital ? "returnOriginal" : "cashReturnStart"),
     reason: t("refundReason"),
@@ -77,9 +92,16 @@ export function CashReturnPanel({
     saved: t(digital ? "refundSaved" : "cashSaved"),
     retry: t(digital ? "refundCheck" : "refundRetry"),
   };
-  const lines = receipt.lines.filter(
-    (l) => l.returnKey && Number.isInteger(l.quantity),
-  );
+  // Preserve original receipt quantities for display. Only the scoped till
+  // balance can tell us what is still eligible after a previous return.
+  const prior = receipt.returnIds.length > 0;
+  const lines = receipt.lines.flatMap((line) => {
+    if (!line.returnKey || !Number.isSafeInteger(line.quantity)) return [];
+    const quantity = line.returnableQuantity ?? (prior ? 0 : line.quantity);
+    return quantity > 0 && quantity <= line.quantity
+      ? [{ ...line, quantity }]
+      : [];
+  });
   function accept(
     outcome: Awaited<ReturnType<PosnicApi["returnConfirm"]>>,
     review: {
@@ -90,6 +112,15 @@ export function CashReturnPanel({
       cash?: number;
     },
   ) {
+    // A confirm may have posted even when the provider is still settling.
+    // Keep the outcome visible but never reopen the stale search result.
+    invalidateResults();
+    // A payment ID is not a refund receipt. Keep the same review available
+    // for status checks without directing staff to pay cash prematurely.
+    const unverified =
+      outcome.status === "processed" &&
+      !!outcome.digital &&
+      !/^rfnd_[a-zA-Z0-9]+$/.test(outcome.reference ?? "");
     if (review.replacement || outcome.replacement) {
       if (
         !review.replacement ||
@@ -99,9 +130,8 @@ export function CashReturnPanel({
         outcome.digital !== (review.digital ?? 0)
       )
         throw Error("invalidServer");
-      if (outcome.status === "processed") {
+      if (outcome.status === "processed" && !unverified) {
         setPending(undefined);
-        if (outcome.digital && !outcome.reference) throw Error("invalidServer");
         setExchangeSaved(true);
         setDone(
           [
@@ -132,7 +162,8 @@ export function CashReturnPanel({
         !outcome.status
       )
         throw Error("invalidServer");
-      if (outcome.status !== "processed") {
+      if (outcome.status !== "processed" || unverified) {
+        setMissingReference(unverified);
         setPending({
           review: review.review,
           replacement: review.replacement,
@@ -161,13 +192,13 @@ export function CashReturnPanel({
   if (pending)
     return (
       <>
-        {help(
-          pending.replacement
-            ? t("exchangeWait")
-            : uncertain
-              ? t("refundFailed")
-              : t("refundWait") + " · " + money(pending.digital),
-        )}
+        {pending.replacement && help(t("exchangeWait"))}
+        {missingReference
+          ? help(t("refundCheckWarning"))
+          : uncertain
+            ? help(t("refundFailed"))
+            : !pending.replacement &&
+              help(t("refundWait") + " · " + money(pending.digital))}
         {digital && help(t("refundSafety"))}
         {button(
           pending.replacement ? t("exchangeCheck") : t("refundCheck"),
@@ -196,13 +227,27 @@ export function CashReturnPanel({
       <>{help(labels.saved + " · " + money(quote!.amount) + " · " + done)}</>
     );
   const linked = receipt.returnIds.length
-    ? help(receipt.returnIds.join(" · "))
+    ? help(
+        receipt.returnIds
+          .map((id) => t("returnAmount") + " · " + id)
+          .join("\n"),
+      )
     : null;
+  if (
+    prior &&
+    receipt.lines.some((l) => l.returnKey && l.returnableQuantity === undefined)
+  )
+    return (
+      <>
+        {linked}
+        {help(t("serverUpgrade"))}
+      </>
+    );
   if (
     !lines.length ||
     new Set(lines.map((l) => l.returnKey)).size !== lines.length
   )
-    return <>{linked}</>;
+    return <>{linked ?? help(t("refundAtTill"))}</>;
   if (!open)
     return (
       <>
@@ -243,8 +288,9 @@ export function CashReturnPanel({
               i.name +
                 " × " +
                 i.quantity +
-                " · " +
-                (i.damaged ? labels.damaged : labels.restock),
+                (i.quickSale
+                  ? ""
+                  : " · " + (i.damaged ? labels.damaged : labels.restock)),
             )}
           </View>
         ))}
@@ -298,6 +344,7 @@ export function CashReturnPanel({
                 );
                 accept(outcome, quote);
               } catch (error) {
+                invalidateResults();
                 setUncertain(
                   !(
                     error instanceof ApiError &&
@@ -339,7 +386,11 @@ export function CashReturnPanel({
         return (
           <View key={key}>
             {field(
-              l.name + " (0–" + l.quantity + ")",
+              l.name +
+                (l.quickSale ? " · " + money(l.price) : "") +
+                " (0–" +
+                l.quantity +
+                ")",
               current.value,
               (value) => {
                 const v = normalizeDigits(value);
@@ -348,7 +399,8 @@ export function CashReturnPanel({
               },
               { numeric: true, testID: "return-qty-" + n },
             )}
-            {Number(current.value) > 0 &&
+            {!l.quickSale &&
+              Number(current.value) > 0 &&
               button(current.damaged ? labels.damaged : labels.restock, () =>
                 setDraft({
                   ...draft,
@@ -395,7 +447,7 @@ export function CashReturnPanel({
           {results.map((i) => (
             <View key={i.id}>
               {button(
-                "+ " + i.name + " · " + i.code + " · " + money(i.price),
+                "+ " + detailLabel(i.name, i.code, money(i.price)),
                 () => {
                   setBasket((prev) =>
                     prev.some((l) => l.itemId === i.id)

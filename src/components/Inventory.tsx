@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Keyboard,
+  Modal,
+  Platform,
   ActivityIndicator,
   Image,
   Pressable,
@@ -8,9 +11,15 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
 import * as Crypto from "expo-crypto";
 import type { Repository } from "../data/repository";
 import type { Shop } from "../domain/types";
@@ -22,16 +31,22 @@ import type {
   InventoryOperation,
   InventoryReference,
 } from "../domain/inventory";
-import { inventoryPayload } from "../domain/inventory";
+import {
+  inventoryPayload,
+  reviewRows,
+  checkpointCount,
+} from "../domain/inventory";
 import { normalizeDigits } from "../domain/money";
 import { InventoryApi } from "../services/inventory";
-import { QuickStock } from "./QuickStock";
+import { Choice, QuickStock } from "./QuickStock";
 import { ProductAvailability } from "./ProductAvailability";
 import { ApiError } from "../services/api";
 import { isUnreachable } from "../services/connectionFailure";
 import { isLocalServer } from "../services/serverAddress";
 type Props = {
   connectionError: string;
+  onOfflineChange: (offline: boolean) => void;
+  onChanged: () => void;
   reconnect: () => void;
   repo: Repository;
   shop: Shop;
@@ -53,6 +68,8 @@ export function Inventory({
   back,
   colors,
   connectionError,
+  onChanged,
+  onOfflineChange,
   reconnect,
 }: Props) {
   const store = useMemo(
@@ -64,20 +81,70 @@ export function Inventory({
     [shop.id, shop.branchId, shop.staffId, shop.baseUrl],
   );
   const [editing, setEditing] = useState(false);
+  type DetailField =
+    "name" | "sku" | "barcode" | "supplier" | "category" | "legacy";
+  const [detail, setDetail] = useState<DetailField>("legacy");
+  const [identifier, setIdentifier] = useState("");
+  const [fieldError, setFieldError] = useState("");
+  const searchInput = useRef<TextInput>(null);
+  const [focusNext, setFocusNext] = useState(false);
+  const quantityInput = useRef<TextInput>(null);
+  const quantityCard = useRef<View>(null);
+  const detailInput = useRef<TextInput>(null);
+  const [restoreQuantity, setRestoreQuantity] = useState(false);
+  function finishEdit() {
+    setEditing(false);
+    setFieldError("");
+    setRestoreQuantity(!!draft);
+  }
+  function beginEdit(field: DetailField) {
+    if (!selected) return;
+    setDetail(field);
+    setIdentifier(field === "sku" ? selected.sku : selected.barcode || "");
+    setFieldError("");
+    setEditName(selected.name);
+    setCategoryId(selected.categoryId);
+    setSupplier(null);
+    setChoices(null);
+    setEditing(true);
+    if (field === "supplier") return loadReferences("suppliers");
+    if (field === "category") return loadReferences("categories");
+  }
+  const [categoryId, setCategoryId] = useState("");
+  async function loadReferences(kind: "categories" | "suppliers") {
+    const request = ++sequence.current;
+    const options: InventoryReference[] = [];
+    let cursor = "";
+    const seen = new Set<string>();
+    do {
+      if (seen.has(cursor)) throw Error("itemEditFailed");
+      seen.add(cursor);
+      const page = await api.catalogue(kind, "", cursor);
+      if (!alive.current || request !== sequence.current) return;
+      if (!page.permissions.write) {
+        setCanWrite(false);
+        setEditing(false);
+        throw Error("permissionDenied");
+      }
+      options.push(...page.rows.filter((r) => r.active));
+      cursor = page.next || "";
+    } while (cursor);
+    setChoices(options);
+  }
   const [editName, setEditName] = useState("");
   const [supplier, setSupplier] = useState<InventoryReference | null>(null);
   const [choices, setChoices] = useState<InventoryReference[] | null>(null);
-  const [supplierQuery, setSupplierQuery] = useState("");
-  const [supplierNext, setSupplierNext] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const [quickActive, setQuickActive] = useState(false);
   const [view, setView] = useState("home"),
     [kind, setKind] = useState("items"),
     [query, setQuery] = useState("");
   const [barcodeFilter, setBarcodeFilter] = useState("");
+  const scannedFormat = useRef<string | undefined>(undefined);
   const [filter, setFilter] = useState<InventoryFilter | undefined>();
   const [rows, setRows] = useState<(InventoryItem | InventoryReference)[]>([]),
     [next, setNext] = useState<string | null>(null);
+  const [discardId, setDiscardId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<InventoryDraft[]>([]),
     [draft, setDraft] = useState<InventoryDraft | null>(null);
   const [operations, setOperations] = useState<InventoryOperation[]>([]),
@@ -92,15 +159,92 @@ export function Inventory({
     [message, setMessage] = useState(""),
     [offline, setOffline] = useState(false),
     [asOf, setAsOf] = useState("");
+  // Cached stock is local to this view. It does not invalidate the till session.
+  const showingCachedStock = offline && view !== "home";
+  React.useLayoutEffect(() => {
+    if (!showingCachedStock) return;
+    onOfflineChange(true);
+    return () => onOfflineChange(false);
+  }, [showingCachedStock, onOfflineChange]);
   const [canWrite, setCanWrite] = useState(
       shop.permissions.inventoryWrite === true,
     ),
     [scanning, setScanning] = useState(false);
-  const [permission, requestPermission] = useScanPermission();
+  // The original revision protects a draft from overwriting an intervening
+  // sale. A read for the on-hand label must never rebase that revision.
+  const [resumedCount, setResumedCount] = useState(false);
+  const [currentStock, setCurrentStock] = useState<InventoryItem | null>(null);
+  useEffect(() => {
+    if (view !== "item" || !resumedCount || !selected || offline) return;
+    let active = true;
+    setCurrentStock(null);
+    // A second till may have changed or reassigned the original barcode.
+    // Search hints can change. Only the saved item ID identifies this line.
+    const item = selected;
+    async function refreshBalance() {
+      const lookups: [string, string][] = [];
+      if (item.barcode) lookups.push(["", item.barcode]);
+      if (item.sku) lookups.push([item.sku, ""]);
+      if (item.name && item.name !== item.sku) lookups.push([item.name, ""]);
+      for (const [query, barcode] of lookups) {
+        const page = await api.catalogue("items", query, "", barcode);
+        if (!active || !page.permissions.read) return;
+        const match = page.rows.find((row) => row.id === item.id);
+        if (!match) continue;
+        if ("tracked" in match && match.tracked && match.active)
+          setCurrentStock(match);
+        return;
+      }
+    }
+    void refreshBalance().catch(() => {
+      // Never present a cached balance as current.
+      if (active) setCurrentStock(null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, view, resumedCount, selected, offline]);
+  const [permission, requestPermission] = useScanPermission(t);
   useEffect(
     () => setCanWrite(shop.permissions.inventoryWrite === true),
     [shop.permissions.inventoryWrite],
   );
+  useEffect(() => {
+    // Keep the request in the same render as navigation. A delayed effect from
+    // the quantity screen must not clear a newer request after saving a draft.
+    if (!focusNext || busy) return;
+    if (view !== "find" || !draft || kind !== "items") {
+      setFocusNext(false);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      searchInput.current?.focus();
+      setFocusNext(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, busy, kind, draft, focusNext]);
+  useEffect(() => {
+    if (!restoreQuantity || busy || editing) return;
+    if (!draft || view !== "item") {
+      setRestoreQuantity(false);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      quantityInput.current?.focus();
+      // On web the success notice can push Save below the scroll area.
+      // Native keyboards are handled by GestureScroll.
+      const card = quantityCard.current;
+      if (
+        Platform.OS === "web" &&
+        card &&
+        "scrollIntoView" in card &&
+        typeof card.scrollIntoView === "function"
+      )
+        card.scrollIntoView({ block: "nearest" });
+      setRestoreQuantity(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restoreQuantity, busy, editing, draft, view]);
   const alive = useRef(true);
   const lock = useRef(false),
     sequence = useRef(0);
@@ -161,27 +305,44 @@ export function Inventory({
     forceOnline = false,
   ) {
     const request = ++sequence.current;
+    if (catalogue === "items" && search && !isItemScan(search)) {
+      setQuery("");
+      setBarcodeFilter("");
+      setMessage(t("invalidScan"));
+      searchInput.current?.focus();
+      return;
+    }
+    const alternate =
+      catalogue === "items"
+        ? cameraAlternate(exactBarcode, scannedFormat.current)
+        : "";
     const cachedPage = async (offset: number) => {
       if (!(Date.parse(shop.offlineUntil) > Date.now()))
         throw Error("grantExpired");
-      const found = await store.cached(
+      let found = await store.cached(
         catalogue,
         search,
         offset,
         201,
         catalogue === "items" ? selectedFilter || undefined : undefined,
+        exactBarcode,
       );
+      if (alternate && !offset && request === sequence.current) {
+        found = combineScans(
+          found,
+          await store.cached(
+            catalogue,
+            alternate,
+            0,
+            201,
+            selectedFilter || undefined,
+            alternate,
+          ),
+        );
+      }
       if (request !== sequence.current) return;
-      const exact = exactBarcode
-        ? found.filter(
-            (r) =>
-              "tracked" in r &&
-              (r.barcode === exactBarcode ||
-                r.barcodes?.includes(exactBarcode)),
-          )
-        : found;
       setRows((old) =>
-        offset ? [...old, ...exact.slice(0, 200)] : exact.slice(0, 200),
+        offset ? [...old, ...found.slice(0, 200)] : found.slice(0, 200),
       );
       setNext(found.length > 200 ? "offline:" + (offset + 200) : null);
       setOffline(true);
@@ -206,6 +367,18 @@ export function Inventory({
           exactBarcode,
         );
         if (request !== sequence.current) return;
+        if (alternate && !cursor) {
+          const other = await api.catalogue(
+            catalogue,
+            alternate,
+            "",
+            alternate,
+          );
+          if (request !== sequence.current) return;
+          page.rows = combineScans(page.rows, other.rows);
+          page.permissions.write =
+            page.permissions.write && other.permissions.write;
+        }
         await store.cache(
           catalogue,
           search + ":" + cursor,
@@ -316,49 +489,100 @@ export function Inventory({
     await save(value);
     await browse("items", selectedFilter);
   }
-  async function openItem(item: InventoryItem) {
+  async function openItem(item: InventoryItem, fromReview = false) {
     setEditing(false);
     setAdjusting(false);
-    setSelected(item);
+    const pending = draft?.unfinished?.find((l) => l.item.id === item.id);
+    const saved = draft?.lines.find((line) => line.item.id === item.id);
+    // Search and scanning may find newer stock than the saved count.
+    // Only an explicit recount may replace the original stock revision.
+    const baseline =
+      pending?.item ?? (draft?.mode === "count" ? saved?.item : undefined);
+    setResumedCount(draft?.mode === "count" && (fromReview || !!baseline));
+    setCurrentStock(null);
+    setSelected(
+      baseline
+        ? {
+            ...item,
+            revision: baseline.revision,
+            quantity: baseline.quantity,
+          }
+        : item,
+    );
     setQuantity(
-      draft?.lines.find((l) => l.item.id === item.id)?.quantity !== undefined
-        ? String(
-            draft.lines.find((l) => l.item.id === item.id)!.quantity / 1000,
-          )
-        : draft?.mode === "count"
-          ? ""
-          : "1",
+      pending?.text ??
+        (saved
+          ? String(saved.quantity / 1000)
+          : draft?.mode === "count"
+            ? ""
+            : "1"),
     );
     setView("item");
   }
-  async function suppliers(search: string, after = "") {
-    const page = await api.catalogue("suppliers", search, after);
-    if (!page.permissions.write) {
-      setCanWrite(false);
-      setEditing(false);
-      return;
-    }
-    setChoices((old) => [
-      ...(after ? old || [] : []),
-      ...page.rows.filter((r) => r.active),
-    ]);
-    setSupplierNext(page.next);
-  }
   async function saveDetails() {
-    if (!selected || !canWrite || offline || !editing || draft) return;
+    if (
+      !selected ||
+      !canWrite ||
+      offline ||
+      !editing ||
+      (draft && draft.state !== "draft")
+    )
+      return;
     try {
-      const fresh = await api.editDetails(selected, {
-        ...(editName.trim() !== selected.name ? { name: editName.trim() } : {}),
+      const { fresh, previousRevision } = await api.editDetails(selected, {
+        ...(detail === "sku"
+          ? { sku: identifier.trim() }
+          : detail === "barcode"
+            ? { barcode: identifier.trim() }
+            : {}),
+        ...((detail === "name" || detail === "legacy") &&
+        editName.trim() !== selected.name
+          ? { name: editName.trim() }
+          : {}),
+        ...(detail === "category" &&
+        categoryId &&
+        categoryId !== selected.categoryId
+          ? { categoryId }
+          : {}),
         ...(supplier && supplier.id !== selected.supplierId
           ? { supplierId: supplier.id }
           : {}),
       });
+      await store.cache(
+        "items",
+        "details-confirmed:" + fresh.id,
+        [fresh],
+        new Date().toISOString(),
+      );
       setRows((old) => old.map((r) => (r.id === fresh.id ? fresh : r)));
-      setSelected(fresh);
-      setEditing(false);
+      // A details save must never rebase a count over intervening sales.
+      const refreshLine = (item: InventoryItem) =>
+        item.revision === previousRevision
+          ? fresh
+          : { ...fresh, revision: item.revision, quantity: item.quantity };
+      if (draft && reviewRows(draft).some((l) => l.item.id === fresh.id)) {
+        await save({
+          ...draft,
+          unfinished: draft.unfinished?.map((l) =>
+            l.item.id === fresh.id ? { ...l, item: refreshLine(l.item) } : l,
+          ),
+          lines: draft.lines.map((l) =>
+            l.item.id === fresh.id ? { ...l, item: refreshLine(l.item) } : l,
+          ),
+        });
+      }
+      onChanged();
+      setSelected(draft ? refreshLine(selected) : fresh);
+      finishEdit();
       setMessage(t("itemEditSaved"));
     } catch (e) {
       const status = (e as { status?: number })?.status;
+      if (status === 422 && (detail === "barcode" || detail === "sku")) {
+        setFieldError(t("itemCodeTaken"));
+        requestAnimationFrame(() => detailInput.current?.focus());
+        return;
+      }
+      requestAnimationFrame(() => detailInput.current?.focus());
       setMessage(
         t(
           status === 409
@@ -380,7 +604,47 @@ export function Inventory({
       return;
     }
     const next = Math.max(0, Math.round(Number(raw) * 1000) + delta * 1000);
-    if (next <= 999999999) setQuantity(String(next / 1000));
+    if (next <= 999999999) changeQuantity(String(next / 1000));
+  }
+  const checkpointVersion = useRef(0);
+  const [savingQuantity, setSavingQuantity] = useState(false);
+  function changeQuantity(text: string) {
+    if (
+      draft?.mode === "count" &&
+      selected &&
+      draft.state === "draft" &&
+      !busy
+    ) {
+      try {
+        const next = checkpointCount(draft, selected, text);
+        setDraft(next);
+        // A reload can interrupt the read that precedes the draft write. Install
+        // the web guard immediately, keeping it until this queued save settles.
+        const version = ++checkpointVersion.current;
+        const warn = (event: BeforeUnloadEvent) => {
+          event.preventDefault();
+          event.returnValue = true;
+        };
+        if (Platform.OS === "web")
+          window.addEventListener("beforeunload", warn);
+        setSavingQuantity(true);
+        void store
+          .save(next)
+          .catch(() => {
+            if (alive.current) setMessage(t("inventoryUncertain"));
+          })
+          .finally(() => {
+            if (Platform.OS === "web")
+              window.removeEventListener("beforeunload", warn);
+            if (alive.current && version === checkpointVersion.current)
+              setSavingQuantity(false);
+          });
+      } catch {
+        setMessage(t("inventoryLineLimit"));
+        return;
+      }
+    }
+    setQuantity(text);
   }
   async function add() {
     if (!selected || !canWrite || !selected.tracked || (!draft && !adjusting))
@@ -410,12 +674,18 @@ export function Inventory({
       throw Error("inventoryLineLimit");
     await save({
       ...target,
+      unfinished: target.unfinished?.filter((l) => l.item.id !== selected.id),
       lines: [
         ...target.lines.filter((l) => l.item.id !== selected.id),
         { item: selected, quantity: value },
       ],
     });
-    setView(adjusting ? "review" : "find");
+    if (!adjusting) {
+      setScanning(false);
+      setFocusNext(true);
+      setView("find");
+      if (query || barcodeFilter) await browse("items", target.filter || null);
+    } else setView("review");
     setAdjusting(false);
   }
   async function submit() {
@@ -451,15 +721,10 @@ export function Inventory({
     }
     setOffline(false);
     await save({ ...draft, operation });
-    setMessage(
-      t(
-        operation.state === "complete"
-          ? "inventoryComplete"
-          : "inventoryConflict",
-      ),
-    );
+    // The review already shows the operation state and conflict guidance.
+    setMessage("");
   }
-  type Glyph = React.ComponentProps<typeof Feather>["name"];
+  type Glyph = React.ComponentProps<typeof TillIcon>["name"];
   const modeIcon: Record<InventoryMode, Glyph> = {
     count: "clipboard",
     receive: "truck",
@@ -467,10 +732,10 @@ export function Inventory({
     loss: "minus-circle",
   };
   const glyph = (name: Glyph, size = 20, color = colors.accent) => (
-    <Feather name={name} size={size} color={color} />
+    <TillIcon name={name} size={size} color={color} />
   );
   const s = StyleSheet.create({
-    root: { gap: 16 },
+    root: { gap: view === "item" ? 10 : 16 },
     heading: { color: colors.ink, fontSize: 24, fontWeight: "700" },
     text: { color: colors.ink, fontSize: 16 },
     strong: { color: colors.ink, fontSize: 16, fontWeight: "600" },
@@ -548,7 +813,7 @@ export function Inventory({
       borderRadius: 13,
       backgroundColor: colors.tint,
     },
-    image: { width: 64, height: 64, borderRadius: 12 },
+    image: { width: 48, height: 48, borderRadius: 10 },
   });
   const actionIcon = (label: string): Glyph => {
     if (label === t("inventoryDiscard") || label === t("inventoryRemoveLine"))
@@ -591,7 +856,15 @@ export function Inventory({
       }
     >
       {glyph(icon || actionIcon(label), 19, primary ? "#fff" : colors.accent)}
-      <Text style={[s.strong, primary && { color: "#fff" }]}>{label}</Text>
+      <Text
+        style={[
+          s.strong,
+          { flexShrink: 1, textAlign: "center" },
+          primary && { color: "#fff" },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
   const iconButton = (
@@ -631,7 +904,7 @@ export function Inventory({
     if (view === "home") return back();
     if (view === "item") {
       if (editing || adjusting) {
-        setEditing(false);
+        finishEdit();
         setAdjusting(false);
         setMessage("");
         return;
@@ -662,18 +935,26 @@ export function Inventory({
     <View style={s.card}>
       <Text style={s.text}>{t("inventory" + o.state)}</Text>
       <Text style={s.muted}>{o.reason}</Text>
-      {o.lines.map((l) => (
-        <Text key={l.itemId} style={s.text}>
-          {l.name} · {(l.actualOpening ?? l.expected) / 1000} →{" "}
-          {l.actualClosing !== undefined
-            ? l.actualClosing / 1000
-            : o.mode === "count"
-              ? l.quantity / 1000
-              : (l.expected + (o.mode === "receive" ? 1 : -1) * l.quantity) /
-                1000}
-          {o.applied.includes(l.itemId) ? " ✓" : ""}
-        </Text>
-      ))}
+      {o.lines.map((l) =>
+        o.conflicts.includes(l.itemId) ? (
+          <Text key={l.itemId} style={s.text}>
+            {l.name} · {t("inventoryconflict")} ·{" "}
+            {t(o.mode === "count" ? "inventoryCounted" : "quantity")}:{" "}
+            {l.quantity / 1000}
+          </Text>
+        ) : (
+          <Text key={l.itemId} style={s.text}>
+            {l.name} · {(l.actualOpening ?? l.expected) / 1000} →{" "}
+            {l.actualClosing !== undefined
+              ? l.actualClosing / 1000
+              : o.mode === "count"
+                ? l.quantity / 1000
+                : (l.expected + (o.mode === "receive" ? 1 : -1) * l.quantity) /
+                  1000}
+            {o.applied.includes(l.itemId) ? " ✓" : ""}
+          </Text>
+        ),
+      )}
     </View>
   );
   const recovery = (
@@ -704,6 +985,69 @@ export function Inventory({
       )}
     </>
   );
+  const quantityHint =
+    view === "item" &&
+    !editing &&
+    selected?.tracked &&
+    canWrite &&
+    (adjusting || draft?.state === "draft")
+      ? adjusting
+        ? "itemAdjustHint"
+        : draft?.mode === "count"
+          ? "stockTotalHint"
+          : draft?.mode === "receive"
+            ? "stockDeliveryHint"
+            : null
+      : null;
+  const inlineHistory =
+    canWrite &&
+    (!draft || draft.state === "draft") &&
+    !offline &&
+    selected?.detailsRevision &&
+    selected.editIdentifiers;
+  function reviewDraft(value: InventoryDraft) {
+    setDraft(value);
+    setFilter(value.filter);
+    setKind("items");
+    setView("review");
+  }
+  // Opening Count stock starts a new draft. Keep a previous count visible
+  // even if a newer empty draft was created before leaving Inventory.
+  const countToReview =
+    view === "home" && canWrite
+      ? drafts
+          .filter(
+            (d) =>
+              d.mode === "count" &&
+              d.state === "draft" &&
+              (d.unfinished?.length || d.lines.length),
+          )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+      : undefined;
+  const firstRow = countToReview && reviewRows(countToReview)[0];
+  const reviewTitle = t("inventoryReview") + " · " + t("inventorycount");
+  const reviewDetail = firstRow
+    ? firstRow.item.name +
+      " · " +
+      (firstRow.text || "—") +
+      " " +
+      firstRow.item.unit
+    : "";
+  const historyAction =
+    view === "item" &&
+    selected &&
+    !editing &&
+    !adjusting &&
+    button(t("inventoryHistory"), async () => {
+      if (offline) {
+        setMessage(t("inventoryOnlineConfirm"));
+        return;
+      }
+      const page = await api.history(selected.id);
+      setMovements(page.rows);
+      setNext(page.next);
+      setView("itemHistory");
+    });
   return (
     <View style={s.root}>
       <View style={[s.row, { flexWrap: "nowrap" }]}>
@@ -726,13 +1070,14 @@ export function Inventory({
           )}
           {view !== "home" &&
             view !== "itemHistory" &&
+            (view === "availability" || !!draft || !!quantityHint) &&
             !["complete", "cancelled"].includes(
               draft?.operation?.state || "",
             ) && (
               <Text style={s.muted}>
                 {view === "availability"
                   ? "Review first. Changes apply only after server confirmation."
-                  : t("inventoryDraftHelp")}
+                  : t(quantityHint || "inventoryDraftHelp")}
               </Text>
             )}
         </View>
@@ -747,6 +1092,7 @@ export function Inventory({
         <>
           {shop.permissions.quickStock && canWrite && (
             <QuickStock
+              onChanged={onChanged}
               onActive={setQuickActive}
               key={shop.branchId + ":" + shop.staffId}
               api={api}
@@ -765,6 +1111,24 @@ export function Inventory({
                 },
                 true,
                 "search",
+              )}
+              {countToReview && firstRow && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={reviewTitle + " · " + reviewDetail}
+                  disabled={busy}
+                  style={s.list}
+                  onPress={() => reviewDraft(countToReview)}
+                >
+                  <View style={s.badge}>{glyph("file-text")}</View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={s.strong}>{reviewTitle}</Text>
+                    <Text style={s.muted} numberOfLines={2}>
+                      {reviewDetail}
+                    </Text>
+                  </View>
+                  {glyph("chevron-right", 18)}
+                </Pressable>
               )}
               <View style={s.row}>
                 {(
@@ -844,23 +1208,18 @@ export function Inventory({
                   accessibilityLabel={
                     t("inventory" + d.mode) +
                     " · " +
-                    d.lines.length +
+                    reviewRows(d).length +
                     " · " +
                     new Date(d.createdAt).toLocaleDateString()
                   }
                   style={s.list}
-                  onPress={() => {
-                    setDraft(d);
-                    setFilter(d.filter);
-                    setKind("items");
-                    setView("review");
-                  }}
+                  onPress={() => reviewDraft(d)}
                 >
                   <View style={s.badge}>{glyph(modeIcon[d.mode])}</View>
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={s.strong}>{t("inventory" + d.mode)}</Text>
                     <Text style={s.muted}>
-                      {d.lines.length} ·{" "}
+                      {reviewRows(d).length} ·{" "}
                       {new Date(d.createdAt).toLocaleDateString()}
                       {d.filter ? " · " + d.filter.name : ""}
                     </Text>
@@ -899,9 +1258,11 @@ export function Inventory({
           <View style={[s.row, { flexWrap: "nowrap" }]}>
             <View style={{ flex: 1 }}>
               <TextInput
+                ref={searchInput}
                 accessibilityLabel={t("search")}
                 value={query}
                 onChangeText={(value) => {
+                  setScanning(false);
                   setBarcodeFilter("");
                   setQuery(value);
                 }}
@@ -923,11 +1284,21 @@ export function Inventory({
             {iconButton(t("search"), "search", () => load())}
             {kind === "items" &&
               iconButton(t("scan"), "maximize", async () => {
+                if (scanning) {
+                  setScanning(false);
+                  return;
+                }
+                Keyboard.dismiss();
                 const p = permission?.granted
-                  ? permission
+                  ? { granted: true, blocked: false }
                   : await requestPermission();
-                if (p.granted) setScanning(true);
-                else setMessage(t("cameraPermission"));
+                if (p.granted) {
+                  setMessage("");
+                  setScanning(true);
+                } else
+                  setMessage(
+                    t(p.blocked ? "cameraSettings" : "cameraPermission"),
+                  );
               })}
           </View>
           {kind === "items" && (
@@ -973,25 +1344,20 @@ export function Inventory({
             )}
           {scanning && (
             <CameraView
-              style={{ height: 240 }}
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  "ean13",
-                  "ean8",
-                  "code128",
-                  "code39",
-                  "qr",
-                  "upc_a",
-                  "upc_e",
-                  "itf14",
-                ],
-              }}
-              onBarcodeScanned={({ data }) => {
+              style={{ minHeight: 240, maxHeight: 240 }}
+              barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+              onBarcodeScanned={({ data, type }) => {
                 setScanning(false);
+                if (!isItemScan(data)) {
+                  setMessage(t("invalidScan"));
+                  searchInput.current?.focus();
+                  return;
+                }
                 setQuery(data);
+                scannedFormat.current = type;
                 setBarcodeFilter(data);
                 void run(async () => {
-                  await load(data, "", "items", null, data);
+                  await load(data, "", "items", filter || null, data);
                   if (!draft) setView("availability");
                 });
               }}
@@ -1007,7 +1373,7 @@ export function Inventory({
           )}
           {draft &&
             button(
-              t("inventoryReview") + " · " + draft.lines.length,
+              t("inventoryReview") + " · " + reviewRows(draft).length,
               () => setView("review"),
               true,
               "shopping-bag",
@@ -1096,142 +1462,365 @@ export function Inventory({
       )}
       {view === "item" && selected && (
         <>
-          <View style={s.card}>
-            {selected.image && (
-              <Image source={{ uri: selected.image }} style={s.image} />
-            )}
-            <Text style={s.heading}>{selected.name}</Text>
-            {selected.tracked && (
-              <Text style={s.text}>
-                {t("inventoryOnHand")}:{" "}
-                {selected.quantity === null ? "—" : selected.quantity / 1000}{" "}
-                {selected.unit}
-              </Text>
-            )}
+          <View style={[s.card, { padding: 12, gap: 4 }]}>
+            <View style={[s.row, { flexWrap: "nowrap" }]}>
+              {selected.image && (
+                <Image source={{ uri: selected.image }} style={s.image} />
+              )}
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={s.heading}>{selected.name}</Text>
+                {selected.tracked && (
+                  <Text style={s.text}>
+                    {t(
+                      resumedCount ? "inventoryCountStart" : "inventoryOnHand",
+                    )}
+                    :{" "}
+                    {selected.quantity === null
+                      ? "—"
+                      : selected.quantity / 1000}{" "}
+                    {selected.unit}
+                  </Text>
+                )}
+                {selected.tracked && resumedCount && (
+                  <Text style={s.strong} accessibilityLiveRegion="polite">
+                    {t("inventoryOnHand")}:{" "}
+                    {offline || currentStock?.quantity == null
+                      ? "—"
+                      : currentStock.quantity / 1000 + " " + currentStock.unit}
+                  </Text>
+                )}
+              </View>
+            </View>
             <Text style={s.muted}>
-              {draft && selected.barcode
-                ? t("availabilityBarcode") + ": " + selected.barcode + " · "
-                : ""}
-              {selected.category} · {selected.supplierName}
+              {[
+                selected.sku && "SKU: " + selected.sku,
+                selected.barcode || selected.barcodes?.length
+                  ? t("availabilityBarcode") +
+                    ": " +
+                    [
+                      ...new Set([
+                        selected.barcode,
+                        ...(selected.barcodes || []),
+                      ]),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "",
+                selected.category,
+                selected.supplierName,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           </View>
-          {!draft && !adjusting && !editing && canWrite && (
-            <>
-              {selected.tracked &&
-                selected.quantity !== null &&
-                button(
-                  t("itemAdjust"),
-                  () => {
-                    setAdjusting(true);
-                    setQuantity(String(Math.max(0, selected.quantity!) / 1000));
-                  },
-                  true,
-                  "clipboard",
-                  true,
-                )}
-              {!offline &&
-                (selected.detailsRevision ? (
-                  button(
-                    t("itemEditDetails"),
-                    () => {
-                      setEditName(selected.name);
-                      setSupplier(null);
-                      setChoices(null);
-                      setSupplierQuery("");
-                      setEditing(true);
-                    },
+          {!editing &&
+            !offline &&
+            canWrite &&
+            draft?.mode === "count" &&
+            draft.state === "draft" &&
+            resumedCount &&
+            selected.tracked &&
+            currentStock?.id === selected.id &&
+            currentStock.quantity !== null &&
+            currentStock.revision !== selected.revision &&
+            button(
+              t("inventoryRecount"),
+              () => {
+                // Only an explicit recount can adopt the new stock revision.
+                // Keep the prior draft intact until a fresh quantity is entered.
+                setSelected(currentStock);
+                setCurrentStock(null);
+                setResumedCount(false);
+                setQuantity("");
+                requestAnimationFrame(() => quantityInput.current?.focus());
+              },
+              !savingQuantity,
+              "refresh-cw",
+            )}
+          {!editing &&
+            (adjusting || draft?.state === "draft") &&
+            canWrite &&
+            selected.tracked && (
+              <>
+                <Text style={s.text}>
+                  {t(
+                    adjusting || draft?.mode === "count"
+                      ? "inventoryCounted"
+                      : "quantity",
+                  )}
+                  {!!selected.unit.trim() && (
+                    <Text style={s.muted}> ({selected.unit.trim()})</Text>
+                  )}
+                </Text>
+                <View
+                  ref={quantityCard}
+                  testID="count-quantity-card"
+                  aria-busy={savingQuantity}
+                  style={[s.card, { gap: 10, padding: 12 }]}
+                >
+                  <View style={[s.row, { flexWrap: "nowrap" }]}>
+                    {iconButton(t("inventoryDecrease"), "minus", () =>
+                      stepQuantity(-1),
+                    )}
+                    <TextInput
+                      ref={quantityInput}
+                      accessibilityLabel={t("quantity")}
+                      style={[
+                        s.input,
+                        {
+                          flex: 1,
+                          minWidth: 0,
+                          width: 0,
+                          fontSize: 30,
+                          textAlign: "center",
+                          fontWeight: "600",
+                        },
+                      ]}
+                      keyboardType="decimal-pad"
+                      value={quantity}
+                      maxLength={32}
+                      onChangeText={changeQuantity}
+                    />
+                    {iconButton(t("inventoryIncrease"), "plus", () =>
+                      stepQuantity(1),
+                    )}
+                  </View>
+                  {button(
+                    t(adjusting ? "inventoryReview" : "save"),
+                    add,
+                    !!quantity.trim() &&
+                      (!adjusting ||
+                        Math.round(
+                          Number(
+                            normalizeDigits(quantity).replace(
+                              /[,\u066b]/g,
+                              ".",
+                            ),
+                          ) * 1000,
+                        ) !== selected.quantity),
+                    "check",
                     true,
-                    "edit-2",
-                  )
-                ) : (
-                  <Text style={s.muted}>{t("itemEditUpgrade")}</Text>
-                ))}
-            </>
-          )}
-          {editing && canWrite && !offline && (
-            <View style={s.card}>
-              <Text style={s.strong}>{t("itemEditName")}</Text>
-              <TextInput
-                accessibilityLabel={t("itemEditName")}
-                style={s.input}
-                value={editName}
-                onChangeText={setEditName}
-                maxLength={160}
-                editable={!busy}
-              />
-              {shop.permissions.supplierRead && (
-                <>
-                  <Text style={s.text}>
-                    {supplier?.name ||
-                      selected.supplierName ||
-                      t("availability11")}
-                  </Text>
-                  {!choices ? (
-                    button(
-                      t("itemEditSupplier"),
-                      () => suppliers(""),
-                      true,
-                      "users",
-                    )
-                  ) : (
-                    <>
-                      <TextInput
-                        style={s.input}
-                        accessibilityLabel={t("itemSupplierSearch")}
-                        placeholder={t("itemSupplierSearch")}
-                        value={supplierQuery}
-                        editable={!busy}
-                        onChangeText={(v) => {
-                          setSupplierQuery(v);
-                          setChoices([]);
-                          setSupplierNext(null);
-                        }}
-                        onSubmitEditing={() =>
-                          void run(() => suppliers(supplierQuery))
-                        }
-                      />
+                  )}
+                </View>
+              </>
+            )}
+          {!adjusting &&
+            !editing &&
+            canWrite &&
+            (!draft || draft.state === "draft") && (
+              <>
+                {!draft && selected.tracked && selected.quantity !== null && (
+                  <View style={[s.row, { flexWrap: "nowrap" }]}>
+                    {iconButton(t("inventoryDecrease"), "minus", () => {
+                      setAdjusting(true);
+                      setQuantity(
+                        String(Math.max(0, selected.quantity! / 1000 - 1)),
+                      );
+                    })}
+                    <View style={{ flex: 1 }}>
                       {button(
-                        t("itemSupplierSearch"),
-                        () => suppliers(supplierQuery),
+                        t("itemAdjust"),
+                        () => {
+                          setAdjusting(true);
+                          setQuantity(
+                            String(Math.max(0, selected.quantity!) / 1000),
+                          );
+                        },
                         true,
-                        "search",
+                        "clipboard",
+                        true,
                       )}
-                      {choices.map((r) => (
-                        <View key={r.id}>
+                    </View>
+                    {iconButton(t("inventoryIncrease"), "plus", () => {
+                      setAdjusting(true);
+                      setQuantity(
+                        String(Math.max(0, selected.quantity! / 1000) + 1),
+                      );
+                    })}
+                  </View>
+                )}
+                {offline ? (
+                  <Text style={s.muted}>{t("inventoryOnlineConfirm")}</Text>
+                ) : !selected.detailsRevision ? (
+                  <Text style={s.muted}>{t("itemEditUpgrade")}</Text>
+                ) : selected.editIdentifiers ? (
+                  <View style={[s.row, { flexWrap: "wrap" }]}>
+                    {(
+                      [
+                        "name",
+                        "sku",
+                        "barcode",
+                        "category",
+                        "supplier",
+                      ] as const
+                    ).map((field) =>
+                      (field === "category" && !selected.editCategory) ||
+                      (field === "supplier" &&
+                        !shop.permissions.supplierRead) ? null : (
+                        <View
+                          key={field}
+                          style={{ flexGrow: 1, flexBasis: "46%" }}
+                        >
                           {button(
-                            r.name,
-                            () => {
-                              setSupplier(r);
-                              setChoices(null);
-                              setSupplierQuery("");
-                            },
+                            t(
+                              {
+                                name: "itemRename",
+                                sku: "itemEditCode",
+                                barcode: "itemEditBarcode",
+                                category: "category",
+                                supplier: "itemEditSupplier",
+                              }[field],
+                            ),
+                            () => beginEdit(field),
                             true,
-                            "user",
+                            field === "supplier" ? "users" : "edit-2",
                           )}
                         </View>
-                      ))}
-                      {supplierNext &&
-                        button(t("loadMore"), () =>
-                          suppliers(supplierQuery, supplierNext),
-                        )}
-                    </>
+                      ),
+                    )}
+                    <View style={{ flexGrow: 1, flexBasis: "46%" }}>
+                      {historyAction}
+                    </View>
+                  </View>
+                ) : (
+                  <>
+                    {button(
+                      t("itemEditDetails"),
+                      () => beginEdit("legacy"),
+                      true,
+                      "edit-2",
+                    )}
+                    <Text style={s.muted}>{t("itemCodeUpgrade")}</Text>
+                  </>
+                )}
+              </>
+            )}
+          {editing && canWrite && !offline && (
+            <View style={s.card}>
+              {(detail === "sku" || detail === "barcode") && (
+                <>
+                  <Text style={s.strong}>
+                    {detail === "sku"
+                      ? t("itemEditCode") + " (SKU)"
+                      : t("itemEditBarcode")}
+                  </Text>
+                  <TextInput
+                    ref={detailInput}
+                    autoFocus
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    accessibilityLabel={
+                      detail === "sku" ? "SKU" : t("availabilityBarcode")
+                    }
+                    style={s.input}
+                    value={identifier}
+                    onChangeText={(v) => {
+                      setIdentifier(v);
+                      setFieldError("");
+                    }}
+                    editable={!busy}
+                  />
+                  {!!fieldError && (
+                    <Text accessibilityRole="alert" style={s.strong}>
+                      {fieldError}
+                    </Text>
+                  )}
+                  {identifier.length > (detail === "sku" ? 80 : 128) && (
+                    <Text style={s.muted}>
+                      {identifier.length} / {detail === "sku" ? 80 : 128}
+                    </Text>
                   )}
                 </>
               )}
+              {(detail === "legacy" || detail === "name") && (
+                <>
+                  <Text style={s.strong}>{t("itemEditName")}</Text>
+                  <TextInput
+                    ref={detailInput}
+                    autoFocus
+                    accessibilityLabel={t("itemEditName")}
+                    style={s.input}
+                    value={editName}
+                    onChangeText={setEditName}
+                    maxLength={160}
+                    editable={!busy}
+                  />
+                </>
+              )}
+              {detail === "category" &&
+                (!choices ? (
+                  !busy &&
+                  button(t("refresh"), () => loadReferences("categories"))
+                ) : choices.length ? (
+                  <Choice
+                    required
+                    label={t("category")}
+                    empty={selected.category}
+                    options={choices}
+                    value={categoryId}
+                    select={setCategoryId}
+                    colors={colors}
+                  />
+                ) : (
+                  <>
+                    <Text style={s.muted}>{t("noActiveCategories")}</Text>
+                    {!busy &&
+                      button(t("refresh"), () => loadReferences("categories"))}
+                  </>
+                ))}
+              {(detail === "supplier" || detail === "legacy") &&
+                shop.permissions.supplierRead &&
+                (choices?.length ? (
+                  <Choice
+                    required
+                    label={t("suppliers")}
+                    searchLabel={t("itemSupplierSearch")}
+                    empty={selected.supplierName || t("availability11")}
+                    options={choices}
+                    value={supplier?.id ?? selected.supplierId}
+                    select={(id) =>
+                      setSupplier(choices.find((row) => row.id === id) ?? null)
+                    }
+                    colors={colors}
+                  />
+                ) : (
+                  <>
+                    <Text style={s.text}>
+                      {selected.supplierName || t("availability11")}
+                    </Text>
+
+                    {!busy &&
+                      button(
+                        choices ? t("refresh") : t("itemEditSupplier"),
+                        () => loadReferences("suppliers"),
+                        true,
+                        "users",
+                      )}
+                  </>
+                ))}
               {button(
                 t("save"),
                 saveDetails,
-                !!editName.trim() &&
-                  (editName.trim() !== selected.name ||
-                    (!!supplier && supplier.id !== selected.supplierId)),
+                detail === "category"
+                  ? !!categoryId && categoryId !== selected.categoryId
+                  : detail === "sku" || detail === "barcode"
+                    ? !!identifier.trim() &&
+                      !fieldError &&
+                      identifier.length <= (detail === "sku" ? 80 : 128) &&
+                      identifier.trim() !== selected[detail]
+                    : !!editName.trim() &&
+                      (editName.trim() !== selected.name ||
+                        (!!supplier && supplier.id !== selected.supplierId)),
                 "check",
                 true,
               )}
-              {button(t("cancel"), () => setEditing(false))}
+              {button(t("cancel"), finishEdit)}
             </View>
           )}
+          {!inlineHistory && historyAction}
           {!draft && !adjusting && !editing && (
             <ProductAvailability
+              identifiersShown
               t={t}
               key={selected.id}
               items={[selected]}
@@ -1257,84 +1846,6 @@ export function Inventory({
               <Text style={s.text}>{t("stockEnableAtTill")}</Text>
             </View>
           )}
-          {!editing &&
-            !adjusting &&
-            button(t("inventoryHistory"), async () => {
-              const page = await api.history(selected.id);
-              setMovements(page.rows);
-              setNext(page.next);
-              setView("itemHistory");
-            })}
-          {(adjusting || draft?.state === "draft") &&
-            canWrite &&
-            selected.tracked && (
-              <>
-                {adjusting ? (
-                  <Text style={s.muted}>{t("itemAdjustHint")}</Text>
-                ) : (
-                  draft &&
-                  (draft.mode === "count" || draft.mode === "receive") && (
-                    <Text style={s.muted}>
-                      {t(
-                        draft.mode === "count"
-                          ? "stockTotalHint"
-                          : "stockDeliveryHint",
-                      )}
-                    </Text>
-                  )
-                )}
-                <Text style={s.text}>
-                  {t(
-                    adjusting || draft?.mode === "count"
-                      ? "inventoryCounted"
-                      : "quantity",
-                  )}
-                </Text>
-                <View style={[s.card, { gap: 12 }]}>
-                  <View style={[s.row, { flexWrap: "nowrap" }]}>
-                    {iconButton(t("inventoryDecrease"), "minus", () =>
-                      stepQuantity(-1),
-                    )}
-                    <TextInput
-                      accessibilityLabel={t("quantity")}
-                      style={[
-                        s.input,
-                        {
-                          flex: 1,
-                          minWidth: 0,
-                          width: 0,
-                          fontSize: 30,
-                          textAlign: "center",
-                          fontWeight: "600",
-                        },
-                      ]}
-                      keyboardType="decimal-pad"
-                      value={quantity}
-                      onChangeText={setQuantity}
-                    />
-                    {iconButton(t("inventoryIncrease"), "plus", () =>
-                      stepQuantity(1),
-                    )}
-                  </View>
-                  <Text style={[s.muted, { textAlign: "center" }]}>
-                    {selected.unit}
-                  </Text>
-                </View>
-                {button(
-                  t(adjusting ? "inventoryReview" : "save"),
-                  add,
-                  !adjusting ||
-                    (!!quantity.trim() &&
-                      Math.round(
-                        Number(
-                          normalizeDigits(quantity).replace(/[,\u066b]/g, "."),
-                        ) * 1000,
-                      ) !== selected.quantity),
-                  "check",
-                  true,
-                )}
-              </>
-            )}
         </>
       )}
       {view === "review" && draft && (
@@ -1343,21 +1854,31 @@ export function Inventory({
             {glyph(modeIcon[draft.mode])}
             <Text style={s.strong}>{t("inventory" + draft.mode)}</Text>
             <View style={{ flex: 1 }} />
-            <Text style={s.muted}>{draft.lines.length}</Text>
+            <Text style={s.muted}>{reviewRows(draft).length}</Text>
           </View>
           {draft.operation
             ? lineText(draft.operation)
-            : draft.lines.map((l) => (
+            : reviewRows(draft).map((l) => (
                 <View key={l.item.id} style={s.card}>
                   <Text style={s.text}>
-                    {l.item.name} · {l.quantity / 1000} {l.item.unit}
+                    {l.item.name} · {l.text || "—"} {l.item.unit}
                   </Text>
+                  {l.unfinished && (
+                    <Text style={s.muted}>
+                      {t("inventoryCounted")} · {t("edit")} → {t("save")}
+                    </Text>
+                  )}
                   {draft.state === "draft" && (
                     <View style={s.row}>
-                      {iconButton(t("edit"), "edit-2", () => openItem(l.item))}
+                      {iconButton(t("edit"), "edit-2", () =>
+                        openItem(l.item, true),
+                      )}
                       {iconButton(t("inventoryRemoveLine"), "trash-2", () =>
                         save({
                           ...draft,
+                          unfinished: draft.unfinished?.filter(
+                            (v) => v.item.id !== l.item.id,
+                          ),
                           lines: draft.lines.filter(
                             (v) => v.item.id !== l.item.id,
                           ),
@@ -1390,16 +1911,53 @@ export function Inventory({
               {button(
                 t("inventorySubmit"),
                 submit,
-                !!draft.lines.length && !!draft.reason.trim(),
+                !!draft.lines.length &&
+                  !draft.unfinished?.length &&
+                  !!draft.reason.trim(),
                 "arrow-right",
                 true,
               )}
-              {button(t("inventoryDiscard"), async () => {
-                await store.discard(draft);
-                setDraft(null);
-                setDrafts(await store.drafts());
-                setView("home");
+              {button(t("inventoryDiscard"), () => {
+                Keyboard.dismiss();
+                setDiscardId(draft.id);
               })}
+              <Modal
+                transparent
+                visible={discardId === draft.id}
+                onRequestClose={() => setDiscardId(null)}
+              >
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    padding: 24,
+                    backgroundColor: "rgba(0,0,0,0.45)",
+                  }}
+                >
+                  <View accessibilityViewIsModal style={s.card}>
+                    <Text accessibilityRole="header" style={s.strong}>
+                      {t("inventoryDiscard")}?
+                    </Text>
+                    <Text style={s.text}>
+                      {t("inventory" + draft.mode)} · {reviewRows(draft).length}
+                    </Text>
+                    {button(
+                      t("cancel"),
+                      () => setDiscardId(null),
+                      true,
+                      "x",
+                      true,
+                    )}
+                    {button(t("inventoryDiscard"), async () => {
+                      setDiscardId(null);
+                      await store.discard(draft);
+                      setDraft(null);
+                      setView("home");
+                      setDrafts(await store.drafts());
+                    })}
+                  </View>
+                </View>
+              </Modal>
             </>
           ) : (
             <>

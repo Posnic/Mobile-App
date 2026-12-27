@@ -7,6 +7,7 @@ import { trainingItems, trainingShop } from "../src/data/training";
 import { SyncWorker } from "../src/services/sync";
 import { ApiError } from "../src/services/api";
 import { receiptHtml } from "../src/services/receipt";
+import { receiptText } from "../src/services/receiptText";
 
 class MemoryStore implements Storage {
   records = new Map<string, unknown>();
@@ -233,14 +234,25 @@ test("successful sync acknowledges once; permanent rejection keeps paid receipt 
   assert.equal((await repo.load()).outbox.length, 0);
   await repo.addItem(trainingItems[0]!);
   cart = (await repo.load()).cart;
-  await repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 });
+  const paid = await repo.checkout(cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  await repo.queueTillPrint(paid.id);
   await new SyncWorker(repo, () => ({
     upload: async () => {
       throw new ApiError("permissionDenied", 403);
     },
   })).run();
   assert.equal((await repo.load()).outbox[0]?.state, "review");
-  assert.ok((await repo.load()).sales.some((s) => s.sync === "review"));
+  const rejected = (await repo.load()).sales.find((s) => s.sync === "review");
+  assert.ok(rejected);
+  await assert.rejects(repo.queueTillPrint(rejected.id), /review/);
+  assert.equal(
+    (await repo.load()).sales.find((s) => s.id === rejected.id)?.tillPrint,
+    undefined,
+  );
 });
 test("receipt escapes merchant and item markup", async () => {
   const { repo } = setup();
@@ -359,6 +371,65 @@ test("manual recovery bypasses backoff and a restarted worker sends the durable 
     (await reopened.load()).sales.find((s) => s.id === sale.id)?.sync,
     "synced",
   );
+});
+
+test("lost sale reply survives restart and concurrent retries reuse the held sale", async () => {
+  const { repo, storage } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  await repo.hold("Counter");
+  await repo.refreshCatalogue(
+    { ...shop, snapshotVersion: "updated" },
+    trainingItems.map((item) => ({ ...item, price: item.price + 100 })),
+  );
+  await repo.resume(cart.id);
+  const sale = await repo.checkout(cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  assert.equal(sale.cart.lines[0]?.price, trainingItems[0]!.price);
+  const uploads: (typeof sale)[] = [];
+  const connect = () => ({
+    upload: async (sent: typeof sale) => {
+      uploads.push(structuredClone(sent));
+      if (uploads.length === 1) throw new Error("connection reset");
+      return {
+        saleId: sent.id,
+        shopId: sent.shopId,
+        branchId: sent.branchId,
+        serverId: "original-sale",
+      };
+    },
+  });
+  await new SyncWorker(repo, connect).run();
+  const reopened = new Repository(
+    storage,
+    () => "next-cart",
+    () => 1000,
+  );
+  const pending = await reopened.load();
+  assert.equal(pending.outbox.length, 1);
+  assert.equal(pending.outbox[0]?.saleId, sale.id);
+  assert.equal(pending.outbox[0]?.attempts, 1);
+  assert.equal(pending.held.length, 0);
+  assert.equal(pending.cart.lines.length, 0);
+  const worker = new SyncWorker(reopened, connect);
+  await Promise.all([worker.run(true), worker.run(true)]);
+  await worker.run(true);
+  assert.deepEqual(uploads, [sale, sale]);
+  const saved = await reopened.load();
+  assert.equal(saved.outbox.length, 0);
+  assert.equal(saved.sales.length, 1);
+  assert.equal(saved.sales[0]?.serverId, "original-sale");
+  assert.equal(saved.sales[0]?.sync, "synced");
 });
 
 test("offline till print survives restart and sale acknowledgement", async () => {
@@ -688,6 +759,15 @@ test("weighed item requires an explicit quantity and reductions keep the void AC
   assert.match(
     receiptHtml(sale, "Shop", (s) => s),
     /0.25 kg/,
+  );
+  assert.match(
+    receiptText(sale, "Shop", "en", (s) => s),
+    /× 0\.25 kg\n/,
+  );
+  sale.cart.lines[0]!.unit = "k\u001bg\nQA";
+  assert.match(
+    receiptText(sale, "Shop", "en", (s) => s),
+    /× 0\.25 k g QA\n/,
   );
 });
 
@@ -1110,6 +1190,63 @@ test("branch customer selection is scoped and keeps only the masked phone suffix
   assert.equal(stored.customers.length, 0);
 });
 
+for (const method of ["card", "upi", "split"] as const) {
+  test(
+    method +
+      " preserves the complete reference and rejects overflow before checkout",
+    async () => {
+      const { repo } = setup();
+      const account = {
+        id: "qa",
+        name: "QA",
+        vpa: "synthetic@example",
+        active: true,
+        verification: "manual" as const,
+      };
+      const shop = {
+        ...trainingShop,
+        mode: "live" as const,
+        baseUrl: "https://shop.example/api",
+        permissions: {
+          ...trainingShop.permissions,
+          manualUpi: true,
+          splitUpi: true,
+        },
+        countryCode: "IN",
+        paymentMethods: ["cash" as const, "upi" as const, "card" as const],
+        upiAccounts: [account],
+        capabilities: { ...trainingShop.capabilities, saleSync: true },
+      };
+      await repo.pair(shop, trainingItems);
+      await repo.addItem(trainingItems[0]!);
+      const cart = (await repo.load()).cart;
+
+      const base = {
+        status: "staff-confirmed" as const,
+        reference: "0".repeat(100),
+      };
+      const payment =
+        method === "card"
+          ? { ...base, method }
+          : method === "upi"
+            ? { ...base, method, account }
+            : { ...base, method, account, cashAmount: 1000, upiAmount: 2500 };
+      await assert.rejects(
+        repo.checkout(cart.id, { ...payment, reference: base.reference + "1" }),
+      );
+      const current = await repo.load();
+      assert.equal(current.sales.length, 0);
+      assert.deepEqual(current.cart, cart);
+      const paid = await repo.checkout(cart.id, payment);
+      assert.equal(paid.payment.method, method);
+      assert.equal(
+        "reference" in paid.payment && paid.payment.reference,
+        base.reference,
+      );
+    },
+  );
+}
+
 test("staff-confirmed split requires an exact balance and prints both tenders", async () => {
   const { repo } = setup();
   const account = {
@@ -1196,4 +1333,405 @@ test("price review keeps a reason, enforces the granted cap and survives recall"
     receiptHtml(sale, "QA", (k) => k),
     /₹35 → ₹31.50/,
   );
+});
+
+for (const outcome of ["paid", "cancelled"] as const) {
+  test(
+    "UPI cancellation survives failed writes and restart before " + outcome,
+    async () => {
+      const { repo, storage } = setup();
+      const gatewayId = "a".repeat(64);
+      await repo.pair(
+        {
+          ...trainingShop,
+          mode: "live",
+          baseUrl: "https://shop.example/api",
+          countryCode: "IN",
+          currency: "INR",
+          paymentMethods: ["cash", "upi"],
+          razorpay: { id: gatewayId, test: true },
+          capabilities: { ...trainingShop.capabilities, saleSync: true },
+        },
+        trainingItems,
+      );
+      await repo.addItem(trainingItems[0]!);
+      const cart = (await repo.load()).cart;
+      const payment = {
+        method: "upi",
+        status: "awaiting-provider",
+        gatewayId,
+      } as const;
+      const draft = await repo.checkout(cart.id, payment);
+      assert.equal(await repo.prepareUpiPoll(cart.id), false);
+      storage.fail = true;
+      await assert.rejects(repo.prepareUpiPoll(cart.id, true), /disk full/);
+      await assert.rejects(repo.prepareUpiPoll(cart.id), /disk full/);
+      storage.fail = false;
+      assert.equal(await repo.prepareUpiPoll(cart.id), true);
+      const restarted = new Repository(
+        storage,
+        () => "fresh-cart",
+        () => 1001,
+      );
+      assert.equal(await restarted.prepareUpiPoll(cart.id), true);
+      assert.deepEqual((await restarted.load()).upiDraft, draft);
+      await assert.rejects(
+        restarted.checkBranchSwitch(true),
+        /connectionPending/,
+      );
+      await assert.rejects(
+        restarted.checkout(cart.id, {
+          method: "cash",
+          received: 5000,
+          change: 0,
+        }),
+        /connectionPending/,
+      );
+      const ack =
+        outcome === "paid"
+          ? {
+              serverId: "server",
+              payment: { gatewayId, reference: "pay_Sandbox1" },
+            }
+          : null;
+      if (ack) {
+        await assert.rejects(
+          restarted.resolveUpi(draft, { ...ack, serverId: "   " }),
+          /invalidServer/,
+        );
+        assert.equal((await restarted.load()).upiDraft?.id, draft.id);
+      }
+      storage.fail = true;
+      await assert.rejects(restarted.resolveUpi(draft, ack), /disk full/);
+      storage.fail = false;
+      assert.equal(await restarted.prepareUpiPoll(cart.id), true);
+      const result = await restarted.resolveUpi(draft, ack);
+      await assert.rejects(restarted.resolveUpi(draft, ack), /invalidServer/);
+      await assert.rejects(restarted.prepareUpiPoll(cart.id), /invalidServer/);
+      const state = await restarted.load();
+      assert.equal(state.upiDraft, null);
+      assert.equal(await storage.get("upi-cancel"), null);
+      assert.equal(state.outbox.length, 0);
+      assert.notEqual(state.cart.id, cart.id);
+      if (outcome === "paid") {
+        assert.equal(result?.sync, "synced");
+        assert.equal(state.sales.length, 1);
+        assert.equal(state.cart.lines.length, 0);
+      } else {
+        assert.equal(result, null);
+        assert.equal(state.sales.length, 0);
+        assert.deepEqual(state.cart.lines, cart.lines);
+        const next = await restarted.checkout(state.cart.id, payment);
+        assert.equal(await restarted.prepareUpiPoll(next.id), false);
+      }
+    },
+  );
+}
+
+test("UPC camera lookup preserves exact codes and refuses two different items", async () => {
+  const upc = "012345678905";
+  const ean = "0" + upc;
+  const product = { ...trainingItems[0]!, barcode: upc };
+  const other = { ...trainingItems[1]!, barcode: ean };
+  let { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+  };
+  await repo.pair(shop, [product]);
+  assert.equal((await repo.scanItem(ean, "ean13")).id, product.id);
+  for (const format of [undefined, "code128", "qr", "datamatrix"])
+    await assert.rejects(repo.scanItem(ean, format), /noMatch/);
+  repo = setup().repo;
+  await repo.pair(shop, [other]);
+  assert.equal((await repo.scanItem(upc, "upc_a")).id, other.id);
+  repo = setup().repo;
+  await repo.pair(shop, [{ ...product, barcodes: [ean] }]);
+  assert.equal((await repo.scanItem(ean, "ean13")).id, product.id);
+  repo = setup().repo;
+  await repo.pair(shop, [product, other]);
+  await assert.rejects(repo.scanItem(ean, "ean13"), /multipleMatches/);
+  await assert.rejects(repo.scanItem(upc, "upc_a"), /multipleMatches/);
+  assert.equal((await repo.scanItem(ean)).id, other.id);
+  assert.equal((await repo.scanItem(upc)).id, product.id);
+  assert.equal((await repo.load()).cart.lines.length, 0);
+});
+async function paidOfflineSale() {
+  const { repo, storage } = setup();
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      capabilities: { ...trainingShop.capabilities, saleSync: true },
+    },
+    trainingItems,
+  );
+  await repo.addItem(trainingItems[0]!);
+  const sale = await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  return { repo, storage, sale };
+}
+
+test("empty acknowledgements keep the paid sale queued across restart", async () => {
+  const { repo, storage, sale } = await paidOfflineSale();
+  const sent: string[] = [];
+  const connect = (serverId: string) => () => ({
+    upload: async (s: typeof sale) => {
+      sent.push(s.id);
+      return { saleId: s.id, shopId: s.shopId, branchId: s.branchId, serverId };
+    },
+  });
+  await new SyncWorker(repo, connect("")).run();
+  const reopened = new Repository(
+    storage,
+    () => "next-cart",
+    () => 1000,
+  );
+  assert.equal((await reopened.load()).outbox.length, 1);
+  await new SyncWorker(reopened, connect("   ")).run(true);
+  const pending = await reopened.load();
+  assert.equal(pending.outbox[0]?.attempts, 2);
+  assert.equal(pending.outbox[0]?.error, "savedLocally");
+  assert.equal(pending.sales[0]?.sync, "pending");
+  await new SyncWorker(reopened, connect("saved")).run(true);
+  const saved = await reopened.load();
+  assert.equal(saved.outbox.length, 0);
+  assert.equal(saved.sales[0]?.serverId, "saved");
+  assert.deepEqual(sent, [sale.id, sale.id, sale.id]);
+});
+
+test("a late upload error cannot reopen an acknowledged receipt", async () => {
+  for (const status of [0, 409]) {
+    const { repo, sale } = await paidOfflineSale();
+    const stale = new SyncWorker(repo, () => ({
+      upload: async () => {
+        await repo.acknowledge(sale.id, "accepted");
+        throw new ApiError("networkError", status);
+      },
+    }));
+    await stale.run();
+    const state = await repo.load();
+    assert.equal(state.outbox.length, 0);
+    assert.equal(state.sales[0]?.sync, "synced");
+    assert.equal(state.sales[0]?.serverId, "accepted");
+    assert.equal(stale.lastError, null);
+  }
+});
+
+test("offline receipts sync in checkout order after a restart even with reversed storage and a lost reply", async () => {
+  const { repo, storage } = setup();
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      capabilities: { ...trainingShop.capabilities, saleSync: true },
+    },
+    trainingItems,
+  );
+  storage.records.set("receipt-sequence", 8);
+  const sell = async () => {
+    await repo.addItem(trainingItems[0]!);
+    return repo.checkout((await repo.load()).cart.id, {
+      method: "cash",
+      received: 5000,
+      change: 0,
+    });
+  };
+  const first = await sell();
+  const second = await sell();
+  // Both checkouts share a timestamp. Key order must not give 10 priority over 9.
+  assert.equal(first.createdAt, second.createdAt);
+  assert.match(first.receipt, /-9$/);
+  assert.match(second.receipt, /-10$/);
+  storage.records = new Map([...storage.records].reverse());
+  const uploads: string[] = [];
+  const worker = () =>
+    new SyncWorker(
+      new Repository(
+        storage,
+        () => "unused",
+        () => Date.now() + 60000,
+      ),
+      () => ({
+        upload: async (sale) => {
+          uploads.push(sale.receipt);
+          if (uploads.length === 1) throw new Error("reply lost");
+          return {
+            saleId: sale.id,
+            shopId: sale.shopId,
+            branchId: sale.branchId,
+            serverId: "saved-" + sale.id,
+          };
+        },
+      }),
+    );
+  await worker().run();
+  assert.deepEqual(uploads, [first.receipt]);
+  // The first sale is backing off. A normal timer tick must not send the second.
+  await worker().run();
+  assert.deepEqual(uploads, [first.receipt]);
+  await worker().run(true);
+  assert.deepEqual(uploads, [first.receipt, first.receipt, second.receipt]);
+  assert.equal((await repo.load()).outbox.length, 0);
+});
+
+test("direct quick checkout is atomic, protects a mixed basket and retries once", async () => {
+  const { repo, storage } = setup();
+  await repo.startTraining();
+  const id = (await repo.load()).cart.id;
+  const quick = { name: "", price: 345 };
+  const cash = { method: "cash" as const, received: 345, change: 0 };
+  await assert.rejects(repo.checkout(id, { ...cash, received: 344 }, quick));
+  storage.fail = true;
+  await assert.rejects(repo.checkout(id, cash, quick));
+  storage.fail = false;
+  assert.equal((await repo.load()).cart.lines.length, 0);
+  const [a, b] = await Promise.all([
+    repo.checkout(id, cash, quick),
+    repo.checkout(id, cash, quick),
+  ]);
+  assert.equal(a.id, b.id);
+  assert.equal(a.total, 345);
+  assert.equal(a.cart.lines[0]?.name, "Custom amount");
+  assert.equal(a.cart.lines[0]?.itemId, undefined);
+  const next = (await repo.load()).cart.id;
+  await repo.addItem(trainingItems[0]!);
+  await repo.addQuick(10, "Fee", next);
+  await repo.addQuick(25, "Fee", next);
+  await assert.rejects(repo.checkout(next, cash, quick));
+  await assert.rejects(repo.addQuick(10, "Late", id));
+  const state = await repo.load();
+  assert.equal(state.sales.length, 1);
+  assert.deepEqual(
+    state.cart.lines.slice(1).map((l) => l.price),
+    [10, 25],
+  );
+});
+
+test("split survives a restart, failed storage, stale confirmations and repeated final checkout", async () => {
+  const { storage, repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    paymentMethods: ["cash", "card"] as ("cash" | "card")[],
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+    tenderMethods: [
+      { id: "cash", kind: "cash" as const, label: "Cash" },
+      { id: "card", kind: "card" as const, label: "Card" },
+      { id: "bank", kind: "transfer" as const, label: "Bank transfer" },
+    ],
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addQuick(10000, "Consultation");
+  const id = (await repo.load()).cart.id;
+  await repo.updateTender(id, {
+    type: "edit",
+    id: "first",
+    methodId: "cash",
+    received: 500,
+  });
+  await repo.updateTender(id, { type: "cancel" });
+  assert.ok(!(await repo.load()).cart.tenderPlan);
+  for (const [n, methodId, received] of [
+    ["1", "cash", 3000],
+    ["2", "card", 4000],
+    ["3", "bank", 2000],
+    ["4", "card", 1000],
+  ] as const) {
+    const plan = await repo.updateTender(id, {
+      type: "edit",
+      id: n,
+      methodId,
+      received,
+    });
+    const confirm = {
+      type: "confirm" as const,
+      expected: plan.rows.at(-1)!,
+      reference: "test-" + n,
+    };
+    if (n === "2") {
+      storage.fail = true;
+      await assert.rejects(repo.updateTender(id, confirm));
+      storage.fail = false;
+      assert.equal(
+        (await repo.load()).cart.tenderPlan?.rows.filter(
+          (row) => row.confirmation,
+        ).length,
+        1,
+      );
+      await assert.rejects(repo.updateTender(id, { type: "cancel" }));
+      await assert.rejects(repo.checkBranchSwitch(true));
+      await assert.rejects(repo.hold("unsafe"));
+      await assert.rejects(repo.addItem(trainingItems[0]!));
+      await assert.rejects(repo.checkout(id, { method: "multiple", rows: [] }));
+      await assert.rejects(
+        repo.checkout(id, { method: "cash", received: 10000, change: 0 }),
+      );
+    }
+    await repo.updateTender(id, confirm);
+    await repo.updateTender(id, confirm);
+  }
+  const restored = new Repository(
+    storage,
+    () => "new-id",
+    () => 1000,
+  );
+  const finish = () => restored.checkout(id, { method: "multiple", rows: [] });
+  const [a, b] = await Promise.all([finish(), finish()]);
+  assert.equal(a.id, b.id);
+  assert.equal(a.payment.method, "multiple");
+  if (a.payment.method === "multiple")
+    assert.deepEqual(
+      a.payment.rows.map((r) => r.applied),
+      [3000, 4000, 2000, 1000],
+    );
+  const state = await restored.load();
+  assert.equal(state.sales.length, 1);
+  assert.equal(state.outbox.length, 1);
+  assert.ok(!state.cart.tenderPlan);
+  assert.ok(!a.cart.tenderPlan);
+});
+
+test("selected counter remains bound to the sale across settings changes and restarts", async () => {
+  const { repo, storage } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    capabilities: {
+      ...trainingShop.capabilities,
+      saleSync: true,
+      tillPrint: true,
+      receiptCounters: true,
+    },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.settings({ locale: "en", printer: "till", autoPrint: true });
+  const { counterScope } = await import("../src/domain/counters");
+  const scope = counterScope(shop);
+  const choice = { id: "a".repeat(64), name: "Front" };
+  await repo.selectCounter(scope, choice);
+  await repo.addItem(trainingItems[0]!);
+  const sale = await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  await repo.selectCounter(scope, { id: "b".repeat(64), name: "Rear" });
+  await assert.rejects(repo.selectCounter("another-branch", choice));
+  const reopened = new Repository(storage, () => "next-cart");
+  assert.equal((await reopened.load()).sales[0]?.tillPrint, "pending");
+  assert.equal((await reopened.load()).sales[0]?.receiptCounter?.id, choice.id);
+  await reopened.acknowledge(sale.id, "server-sale");
+  assert.equal((await reopened.load()).sales[0]?.tillPrint, "pending");
+  await reopened.queueTillPrint(sale.id, true);
+  await reopened.queueTillPrint(sale.id);
+  assert.equal((await reopened.load()).sales[0]?.tillPrint, "queued");
 });

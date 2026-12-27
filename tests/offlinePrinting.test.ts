@@ -217,3 +217,60 @@ test("submitted Bluetooth output does not trap the cashier after sale acknowledg
   await repo.signOut();
   assert.equal((await repo.load()).shop, null);
 });
+test("reprint stays bound to the prepared printer and attempt", async () => {
+  const { repo, sale } = await setup();
+  const settings = (await repo.load()).settings;
+  const printer = settings.directPrinter!;
+  const first = await repo.prepareDirectPrint(sale.id);
+  await repo.completeDirectPrint(sale.id, "submitted");
+  const prepared = { printer, attempts: first.attempts };
+  await repo.settings({ ...settings, printer: "system" });
+  await assert.rejects(
+    repo.prepareDirectPrint(sale.id, true, prepared),
+    /printUnknown/,
+  );
+  for (const change of [
+    { address: "usb:other" },
+    { width: 576 as const },
+    { cashDrawer: 1 as const },
+  ]) {
+    await repo.settings({
+      ...settings,
+      directPrinter: { ...printer, ...change },
+    });
+    await assert.rejects(
+      repo.prepareDirectPrint(sale.id, true, prepared),
+      /printUnknown/,
+    );
+    const [job] = await repo.directPrintJobs();
+    assert.equal(job?.state, "submitted");
+    assert.equal(job?.attempts, 1);
+  }
+  await repo.settings(settings);
+  const retry = await repo.prepareDirectPrint(sale.id, true, prepared);
+  assert.equal(retry.attempts, 2);
+  assert.equal(retry.drawerPulse, undefined);
+  await repo.completeDirectPrint(sale.id, "submitted");
+  await assert.rejects(
+    repo.prepareDirectPrint(sale.id, true, prepared),
+    /printCheckPaper/,
+  );
+  assert.equal((await repo.directPrintJobs())[0]?.attempts, 2);
+});
+
+test("staff note survives a held custom line but never enters receipt text", async () => {
+  const { repo } = await setup();
+  await repo.addQuick(345, "Service", undefined, true, "PRIVATE-937");
+  const id = (await repo.load()).cart.id;
+  await repo.hold("counter");
+  await repo.resume(id);
+  const sale = await repo.checkout(id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  assert.equal(sale.cart.lines[0]?.staffNote, "PRIVATE-937");
+  const text = receiptText(sale, "Shop", "en", (key) => key);
+  assert.match(text, /Service/);
+  assert.doesNotMatch(text, /PRIVATE-937/);
+});

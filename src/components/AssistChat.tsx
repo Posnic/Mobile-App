@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import TillIcon from "./TillIcon";
 import { ApiError, PosnicApi } from "../services/api";
 import {
   MobileAssist,
@@ -405,7 +405,7 @@ export function AssistChat({
   }
   const canApplyChanges = !!access?.cloud && access.mode !== "read";
   const control = (
-    name: React.ComponentProps<typeof Feather>["name"],
+    name: React.ComponentProps<typeof TillIcon>["name"],
     label: string,
     action: () => void,
     disabled = busy,
@@ -417,7 +417,7 @@ export function AssistChat({
       onPress={action}
       style={{ padding: 10, opacity: disabled ? 0.45 : 1 }}
     >
-      <Feather name={name} color={p.accent} size={20} />
+      <TillIcon name={name} color={p.accent} size={20} />
     </Pressable>
   );
   const taxControl = (id?: string | null) => {

@@ -10,11 +10,11 @@ export function Brand({ dark = false }: { dark?: boolean }) {
       accessible
       accessibilityRole="image"
       accessibilityLabel="Posnic"
-      style={{ width: 122, height: 40 }}
+      style={{ width: "100%", maxWidth: 122, height: 40 }}
     >
       <SvgXml
         xml={dark ? logo.replaceAll("#3576BC", "#91BEF0") : logo}
-        width={122}
+        width="100%"
         height={40}
       />
     </View>

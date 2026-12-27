@@ -9,6 +9,14 @@ export function responseReason(
   const msg = typeof message === "string" ? message : "";
   if (status === 403) {
     if (code === "DEVICE_REVOKED") return "phoneDisabled";
+    if (path === "/mobile/v1/sales") {
+      if (
+        msg === "UPI is disabled for this branch or account." ||
+        msg === "Split payments are disabled." ||
+        msg === "Payment method is disabled."
+      )
+        return "paymentDisabled";
+    }
     if (msg.startsWith("Enable Mobile POS")) return "mobileDisabled";
     if (
       msg === "This account cannot use Mobile POS." ||

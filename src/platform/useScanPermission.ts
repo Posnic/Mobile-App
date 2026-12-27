@@ -1,1 +1,1 @@
-export { useCameraPermissions as useScanPermission } from "expo-camera";
+export { useScanPermission } from "./useScanAccess";

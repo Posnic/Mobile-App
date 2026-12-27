@@ -1,4 +1,14 @@
-import { mobileUpiAccounts } from "../domain/payments";
+import { queueCounter, counterScope } from "../domain/counters";
+import {
+  editTender,
+  removeTender,
+  confirmTender,
+  settleTenders,
+  tenderBalance,
+  type TenderEdit,
+  type TenderPlan,
+} from "../domain/tenders";
+import { mobileUpiAccounts, paymentReferenceLimit } from "../domain/payments";
 import {
   catalogueCollector,
   type CatalogueQuery,
@@ -21,7 +31,11 @@ import type {
 import { quickCode, totals } from "../domain/money";
 import { receiptSources } from "../services/receiptWording";
 import { trainingItems, trainingShop } from "./training";
-import { resolveProductScan } from "../domain/scanning";
+import {
+  resolveProductScan,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import type { DirectPrintJob } from "../domain/types";
 import { receiptsToPrune, printNeedsAttention } from "../domain/retention";
 import { photoReady, photoScore, type PhotoDraft } from "../domain/photoOrders";
@@ -95,6 +109,8 @@ export class Repository {
     );
   }
   private async checkTransition(park = false) {
+    if ((await this.store.get<Cart>("cart"))?.tenderPlan)
+      throw Error("connectionPending");
     if (await this.store.get("upi-draft")) throw Error("connectionPending");
     const sales = await this.store.list<Sale>("sale:");
     const prints = await this.store.list<DirectPrintJob>("print:");
@@ -403,6 +419,8 @@ export class Repository {
   }
   async leaveTraining() {
     return this.serial(async () => {
+      if ((await this.store.get<Cart>("cart"))?.tenderPlan)
+        throw Error("connectionPending");
       const shop = await this.store.get<Shop>("shop");
       const sales = await this.store.list<Sale>("sale:");
       if (
@@ -478,7 +496,12 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
-  private async authorized(action: keyof Shop["permissions"]): Promise<Shop> {
+  private async authorized(
+    action: keyof Shop["permissions"],
+    settling = false,
+  ): Promise<Shop> {
+    if (!settling && (await this.store.get<Cart>("cart"))?.tenderPlan)
+      throw Error("connectionPending");
     if (await this.store.get("upi-draft")) throw Error("connectionPending");
     const shop = await this.store.get<Shop>("shop");
     if (!shop || shop.permissions[action] !== true)
@@ -805,32 +828,64 @@ export class Repository {
       return cart.id;
     });
   }
-  async scanItem(input: string): Promise<Item> {
+  async scanItem(input: string, format?: string): Promise<Item> {
     const barcode = input.replace(/[\r\n]+$/, "");
-    const { items } = await this.catalogue({ barcode, limit: 2 });
-    return resolveProductScan(items, input);
+    // Keep both encodings on the same catalogue revision during a refresh.
+    return this.serial(async () => {
+      const { items } = await this.queryCatalogue({ barcode, limit: 2 });
+      const alternate = cameraAlternate(barcode, format);
+      const matches = alternate
+        ? combineScans(
+            items,
+            (await this.queryCatalogue({ barcode: alternate, limit: 2 })).items,
+          )
+        : items;
+      return resolveProductScan(matches, input, format);
+    });
   }
   async scanProduct(input: string): Promise<string> {
     const item = await this.scanItem(input);
     await this.addItem(item);
     return item.name;
   }
-  async addQuick(price: number, name: string) {
+  private quickLine(
+    shop: Shop,
+    price: number,
+    name: string,
+    staffNote?: string,
+  ): Line {
+    if (!shop.permissions.quickSale || !shop.permissions.sell)
+      throw Error("permissionDenied");
+    if (!Number.isSafeInteger(price) || price <= 0)
+      throw Error("invalidAmount");
+    return {
+      snapshotVersion: shop.snapshotVersion,
+      offlineUntil: shop.offlineUntil,
+      id: this.uuid(),
+      name: name.trim() || "Custom amount",
+      ...(staffNote?.trim()
+        ? { staffNote: staffNote.trim().slice(0, 240) }
+        : {}),
+      quantity: 1,
+      price,
+      taxBps: shop.quickTaxBps,
+      taxInclusive: shop.quickTaxInclusive,
+    };
+  }
+  async addQuick(
+    price: number,
+    name: string,
+    cartId?: string,
+    receiptOnly = false,
+    staffNote?: string,
+  ) {
     return this.serial(async () => {
       const shop = await this.authorized("quickSale");
-      if (!shop.permissions.sell) throw new Error("permissionDenied");
-      if (!Number.isSafeInteger(price) || price <= 0)
-        throw new Error("invalidAmount");
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
+      if (cartId && cart.id !== cartId) throw Error("emptyCart");
       cart.lines.push({
-        snapshotVersion: shop.snapshotVersion,
-        offlineUntil: shop.offlineUntil,
-        id: this.uuid(),
-        name: name.trim() || "Quick sale",
-        quantity: 1,
-        price,
-        taxBps: shop.quickTaxBps,
-        taxInclusive: shop.quickTaxInclusive,
+        ...this.quickLine(shop, price, name, staffNote),
+        ...(receiptOnly ? { receiptOnly: true } : {}),
       });
       totals(cart.lines);
       await this.store.batch([{ key: "cart", value: cart }]);
@@ -1044,15 +1099,112 @@ export class Repository {
       this.catalogueCache = null;
     });
   }
-  async checkout(cartId: string, payment: Payment): Promise<Sale> {
+  private tenderMethods(shop: Shop) {
+    if (!shop.tenderMethods?.length || !shop.capabilities.saleSync)
+      throw Error("serverUpgrade");
+    return shop.tenderMethods.filter((m) =>
+      m.kind === "cash" || m.kind === "card"
+        ? shop.paymentMethods?.includes(m.kind)
+        : m.kind === "transfer",
+    );
+  }
+  private planFor(cart: Cart, shop: Shop): TenderPlan {
+    const total = totals(cart.lines).total;
+    const plan = cart.tenderPlan ?? {
+      cartId: cart.id,
+      shopId: shop.id,
+      branchId: shop.branchId,
+      staffId: shop.staffId,
+      currency: shop.currency,
+      total,
+      rows: [],
+    };
+    if (
+      plan.total !== total ||
+      plan.cartId !== cart.id ||
+      plan.shopId !== shop.id ||
+      plan.branchId !== shop.branchId ||
+      plan.staffId !== shop.staffId ||
+      plan.currency !== shop.currency
+    )
+      throw Error("connectionPending");
+    tenderBalance(plan);
+    return plan;
+  }
+  async updateTender(cartId: string, edit: TenderEdit) {
+    return this.serial(async () => {
+      const shop = await this.authorized("sell", true);
+      const cart = await this.store.get<Cart>("cart");
+      if (!cart || cart.id !== cartId || !cart.lines.length)
+        throw Error("emptyCart");
+      let plan = this.planFor(cart, shop);
+      if (edit.type === "cancel") {
+        if (plan.rows.some((r) => r.confirmation))
+          throw Error("connectionPending");
+        plan = { ...plan, rows: [] };
+      } else if (edit.type === "remove") plan = removeTender(plan, edit.id);
+      else {
+        const methods = this.tenderMethods(shop);
+        if (edit.type === "confirm") {
+          if (
+            !plan.rows.some((r) => r.confirmation) &&
+            edit.expected.received >= plan.total
+          )
+            throw Error("invalidAmount");
+          plan = confirmTender(plan, edit.expected, methods, edit.reference);
+        } else {
+          const method = methods.find((m) => m.id === edit.methodId);
+          if (!method) throw Error("unavailable");
+          plan = editTender(plan, edit.id, method, edit.received);
+        }
+      }
+      const next = { ...cart };
+      if (plan.rows.length) next.tenderPlan = plan;
+      else delete next.tenderPlan;
+      await this.store.batch([{ key: "cart", value: next }]);
+      return plan;
+    });
+  }
+  async checkout(
+    cartId: string,
+    payment: Payment,
+    quick?: { price: number; name: string; staffNote?: string },
+  ): Promise<Sale> {
     return this.serial(async () => {
       // A double-tap or retry after an ambiguous local response returns the same sale.
       const saved = await this.store.get<Sale>("sale:" + cartId);
       if (saved) return saved;
-      const shop = await this.authorized("sell");
+      const shop = await this.authorized("sell", payment.method === "multiple");
       if (shop.mode === "live" && !shop.capabilities.saleSync)
         throw new Error("serverUpgrade");
       const cart = await this.store.get<Cart>("cart");
+      if (payment.method === "multiple") {
+        if (!cart?.tenderPlan || cart.id !== cartId || quick)
+          throw Error("connectionPending");
+        const rows = settleTenders(
+          this.planFor(cart, shop),
+          this.tenderMethods(shop),
+        );
+        payment = { method: "multiple", rows };
+        delete cart.tenderPlan;
+      }
+      // Construct the line in the same commit as payment. A failed checkout
+      // leaves no draft line that could be added again on retry.
+      if (quick) {
+        if (
+          !cart ||
+          cart.id !== cartId ||
+          cart.lines.length ||
+          payment.method !== "cash" ||
+          (shop.quickDefaults && shop.quickDefaults.method !== "cash")
+        )
+          throw Error("unavailable");
+        cart.lines.push(
+          this.quickLine(shop, quick.price, quick.name, quick.staffNote),
+        );
+        if (payment.received !== totals(cart.lines).total)
+          throw Error("invalidAmount");
+      }
       if (!cart?.lines.length || cart.id !== cartId)
         throw new Error("emptyCart");
       for (const line of cart.lines) {
@@ -1081,10 +1233,11 @@ export class Repository {
           );
       }
       if (cart.lines.some((line) => !line.itemId))
-        await this.authorized("quickSale");
-      if (cart.customer) await this.authorized("customerWrite");
+        await this.authorized("quickSale", payment.method === "multiple");
+      if (cart.customer)
+        await this.authorized("customerWrite", payment.method === "multiple");
       if (cart.customer?.id.startsWith("branch_"))
-        await this.authorized("customerLookup");
+        await this.authorized("customerLookup", payment.method === "multiple");
       if (
         cart.lines.some(
           (line) =>
@@ -1123,10 +1276,12 @@ export class Repository {
           payment.upiAmount <= 0 ||
           payment.cashAmount + payment.upiAmount !== amount.total ||
           (payment.status === "staff-confirmed" &&
-            (!payment.reference.trim() || payment.reference.length > 100))
+            (!payment.reference.trim() ||
+              payment.reference.length > paymentReferenceLimit))
         )
           throw Error("invalidAmount");
       } else if (
+        payment.method !== "multiple" &&
         shop.paymentMethods &&
         !shop.paymentMethods.includes(payment.method)
       )
@@ -1146,11 +1301,19 @@ export class Repository {
         if (
           !shop.paymentMethods?.includes("card") ||
           payment.status !== "staff-confirmed" ||
-          (payment.reference && payment.reference.length > 100)
+          (payment.reference &&
+            payment.reference.length > paymentReferenceLimit)
         )
           throw new Error("unavailable");
-      } else if (payment.status !== "awaiting-provider") {
-        if (payment.status !== "staff-confirmed") throw Error("upiUnavailable");
+      } else if (
+        payment.method !== "multiple" &&
+        payment.status !== "awaiting-provider"
+      ) {
+        if (
+          payment.status !== "staff-confirmed" ||
+          payment.reference.length > paymentReferenceLimit
+        )
+          throw Error("upiUnavailable");
         const accountId = payment.account.id;
         const account = mobileUpiAccounts(shop).find(
           (a) => a.id === accountId && a.active,
@@ -1181,6 +1344,7 @@ export class Repository {
         payment,
         createdAt: new Date(this.now()).toISOString(),
         currency: shop.currency,
+        ...(shop.timeZone ? { timeZone: shop.timeZone } : {}),
         receipt: `${shop.mode === "training" ? "TRAIN" : "M"}-${cart.id.slice(0, 8)}-${sequence}`,
         training: shop.mode === "training",
         sync: shop.mode === "training" ? "synced" : "pending",
@@ -1209,6 +1373,9 @@ export class Repository {
             "trainingReceipt",
             "receipt",
             "offlineReceipt",
+            "review",
+            "split",
+            "multiple",
             "total",
             "tax",
             "cash",
@@ -1241,7 +1408,7 @@ export class Repository {
         printSettings?.autoPrint &&
         printSettings.printer === "till"
       )
-        sale.tillPrint = "pending";
+        queueCounter(sale, shop, printSettings);
       const writes: Change[] = [
         { key: "sale:" + sale.id, value: sale },
         { key: "receipt-sequence", value: sequence },
@@ -1283,6 +1450,21 @@ export class Repository {
       return sale;
     });
   }
+  // Cancellation belongs to this draft only. Keep it separate from the
+  // immutable sale payload used by the server for idempotency.
+  private cancellingUpi: string | null = null;
+  async prepareUpiPoll(draftId: string, cancel = false): Promise<boolean> {
+    return this.serial(async () => {
+      if (cancel) this.cancellingUpi = draftId;
+      const draft = await this.store.get<Sale>("upi-draft");
+      if (!draft || draft.id !== draftId) throw Error("invalidServer");
+      if ((await this.store.get<string>("upi-cancel")) === draftId) return true;
+      if (this.cancellingUpi !== draftId) return false;
+      // If storage fails, retry this write before making any network request.
+      await this.store.batch([{ key: "upi-cancel", value: draftId }]);
+      return true;
+    });
+  }
   async resolveUpi(
     draft: Sale,
     ack: null | {
@@ -1309,15 +1491,20 @@ export class Repository {
         p.status !== "awaiting-provider"
       )
         throw Error("invalidServer");
-      const changes: Change[] = [{ key: "upi-draft", value: null }];
+      const changes: Change[] = [
+        { key: "upi-draft", value: null },
+        { key: "upi-cancel", value: null },
+      ];
       if (!ack) {
         await this.store.batch([
           ...changes,
           { key: "cart", value: { ...cart, id: this.uuid() } },
         ]);
+        this.cancellingUpi = null;
         return null;
       }
-      if (ack.payment.gatewayId !== p.gatewayId) throw Error("invalidServer");
+      if (!ack.serverId.trim() || ack.payment.gatewayId !== p.gatewayId)
+        throw Error("invalidServer");
       const sale: Sale = {
         ...saved,
         payment: { ...p, status: "verified", reference: ack.payment.reference },
@@ -1328,7 +1515,7 @@ export class Repository {
         ((await this.store.get<number>("receipt-sequence")) ?? 0) + 1;
       const settings = await this.store.get<Settings>("settings");
       if (settings?.autoPrint && shop.permissions.receiptPrint) {
-        if (settings.printer === "till") sale.tillPrint = "pending";
+        if (settings.printer === "till") queueCounter(sale, shop, settings);
         if (settings.printer === "bluetooth" && settings.directPrinter)
           changes.push({
             key: "print:" + sale.id,
@@ -1348,7 +1535,34 @@ export class Repository {
         { key: "receipt-sequence", value: sequence },
         { key: "cart", value: this.newCart() },
       ]);
+      this.cancellingUpi = null;
       return sale;
+    });
+  }
+  async selectCounter(scope: string, counter: { id: string; name: string }) {
+    await this.serial(async () => {
+      const shop = await this.authorized("receiptPrint");
+      if (
+        scope !== counterScope(shop) ||
+        !shop.capabilities.receiptCounters ||
+        !shop.capabilities.tillPrint
+      )
+        throw Error("counterUnavailable");
+      const settings = (await this.store.get<Settings>("settings")) ?? {
+        locale: "en",
+        autoPrint: false,
+        counters: {},
+      };
+      await this.store.batch([
+        {
+          key: "settings",
+          value: {
+            ...settings,
+            printer: "till",
+            counters: { ...settings.counters, [scope]: counter },
+          },
+        },
+      ]);
     });
   }
   async settings(settings: Settings) {
@@ -1363,6 +1577,7 @@ export class Repository {
   async prepareDirectPrint(
     saleId: string,
     reprint = false,
+    prepared?: Pick<DirectPrintJob, "printer" | "attempts">,
   ): Promise<DirectPrintJob> {
     return this.serial(async () => {
       const shop = await this.authorized("receiptPrint");
@@ -1381,10 +1596,25 @@ export class Repository {
       if (prior && !reprint && !["queued", "failed"].includes(prior.state))
         throw new Error("printCheckPaper");
       if (prior?.state === "sending") throw new Error("printCheckPaper");
+      // Permissions and PDF rendering happen before this serialized claim.
+      // A later printer choice or an intervening copy needs a fresh request.
+      const printer =
+        prior && !reprint ? prior.printer : settings.directPrinter;
+      if (prepared) {
+        if (prepared.attempts !== (prior?.attempts ?? 0))
+          throw new Error("printCheckPaper");
+        if (
+          settings.printer !== "bluetooth" ||
+          printer.address !== prepared.printer.address ||
+          printer.width !== prepared.printer.width ||
+          printer.cashDrawer !== prepared.printer.cashDrawer
+        )
+          throw new Error("printUnknown");
+      }
       const job: DirectPrintJob = {
         id: saleId,
         saleId,
-        printer: prior && !reprint ? prior.printer : settings.directPrinter,
+        printer,
         state: "sending",
         attempts: (prior?.attempts ?? 0) + 1,
         ...(!reprint &&
@@ -1487,6 +1717,7 @@ export class Repository {
     return this.serial(async () => {
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale) return;
+      if (!serverId.trim()) throw Error("savedLocally");
       await this.store.batch([
         { key: "sale:" + id, value: { ...sale, sync: "synced", serverId } },
         { key: "outbox:" + id, value: null },
@@ -1495,12 +1726,23 @@ export class Repository {
   }
   async queueTillPrint(id: string, queued = false) {
     return this.serial(async () => {
-      if (!queued) await this.authorized("receiptPrint");
+      const shop = !queued ? await this.authorized("receiptPrint") : null;
       const sale = await this.store.get<Sale>("sale:" + id);
       if (!sale || sale.training) throw new Error("deviceUnavailable");
+      if (sale.sync === "review") throw new Error("review");
       if (await this.store.get("print:" + id))
         throw new Error("printCheckPaper");
       if (sale.tillPrint === "queued" && !queued) return;
+      if (shop && !sale.tillPrint) {
+        if (shop.id !== sale.shopId || shop.branchId !== sale.branchId)
+          throw Error("permissionDenied");
+        queueCounter(
+          sale,
+          shop,
+          (await this.store.get<Settings>("settings")) ?? undefined,
+        );
+        if (!sale.tillPrint) throw Error("selectCounter");
+      }
       await this.store.batch([
         {
           key: "sale:" + id,
@@ -1539,12 +1781,22 @@ export class Repository {
   }
   async retry(entry: Outbox, message: string, review = false) {
     return this.serial(async () => {
-      const attempts = entry.attempts + 1;
+      // A late failure must never recreate an acknowledged sale or undo a
+      // newer retry decision. Check inside the same queue as acknowledge().
+      const current = await this.store.get<Outbox>("outbox:" + entry.id);
+      if (
+        !current ||
+        current.state !== "pending" ||
+        current.saleId !== entry.saleId ||
+        current.attempts !== entry.attempts
+      )
+        return false;
+      const attempts = current.attempts + 1;
       const changes: Change[] = [
         {
           key: "outbox:" + entry.id,
           value: {
-            ...entry,
+            ...current,
             attempts,
             error: message,
             state: review ? "review" : "pending",
@@ -1558,10 +1810,15 @@ export class Repository {
         if (sale)
           changes.push({
             key: "sale:" + sale.id,
-            value: { ...sale, sync: "review" },
+            value: {
+              ...sale,
+              sync: "review",
+              ...(sale.tillPrint === "pending" ? { tillPrint: undefined } : {}),
+            },
           });
       }
       await this.store.batch(changes);
+      return true;
     });
   }
 }

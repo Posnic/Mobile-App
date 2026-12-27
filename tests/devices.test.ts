@@ -28,6 +28,9 @@ test("scanner rejects control frames, payment data, sign-in links and oversized 
     "upi://pay?pa=test@bank",
     "https://example.test",
     "posnic://pair",
+    "   POSNIC://pair",
+    "  UPI://pay",
+    "  ",
     "%B4111111111111111^TEST",
     ";4111111111111111=123",
   ]) {
@@ -67,4 +70,20 @@ test("device workflows respect permissions, expiry and negotiated Till support",
   );
   assert.equal(receiptJobMessage.needs_attention, "review");
   assert.equal(receiptJobMessage.done, "printReportedDone");
+});
+
+test("camera equivalence requires one leading zero and a valid check digit", () => {
+  const item = { ...trainingItems[0]!, barcode: "012345678906" };
+  assert.throws(
+    () => resolveProductScan([item], "0012345678906", "ean13"),
+    /noMatch/,
+  );
+  assert.throws(
+    () => resolveProductScan([item], "1012345678906", "ean13"),
+    /noMatch/,
+  );
+  assert.throws(
+    () => resolveProductScan([{ ...item, barcode: "123" }], "0123", "ean13"),
+    /noMatch/,
+  );
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { credentials } from "../platform/credentials";
-import { PosnicApi } from "./api";
+import { ApiError, PosnicApi } from "./api";
 import type { Shop } from "../domain/types";
 import type {
   InventoryDraft,
@@ -33,6 +33,8 @@ const row = z
   .object({ id: z.string(), name: z.string(), active: z.boolean() })
   .passthrough();
 const inventoryItem = row.extend({
+  editIdentifiers: z.boolean().optional(),
+  editCategory: z.boolean().optional(),
   detailsRevision: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -193,14 +195,33 @@ export class InventoryApi {
   }
   async editDetails(
     item: InventoryItem,
-    changes: { name?: string; supplierId?: string },
+    changes: {
+      name?: string;
+      supplierId?: string;
+      categoryId?: string;
+      sku?: string;
+      barcode?: string;
+    },
   ) {
-    if (!item.detailsRevision) throw Error("serverUpgrade");
+    if (
+      !item.detailsRevision ||
+      (changes.categoryId !== undefined && !item.editCategory)
+    )
+      throw Error("serverUpgrade");
+    if (
+      (changes.sku !== undefined || changes.barcode !== undefined) &&
+      !item.editIdentifiers
+    )
+      throw Error("serverUpgrade");
     const page = z
       .object({
         shopId: z.string(),
         branchId: z.string(),
         staffId: z.string(),
+        previousRevision: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
         item: inventoryItem,
       })
       .parse(
@@ -219,7 +240,10 @@ export class InventoryApi {
       throw Error("invalidServer");
     if (page.item.image?.startsWith("/"))
       page.item.image = new URL(page.item.image, this.shop.baseUrl).toString();
-    return page.item as InventoryItem;
+    return {
+      fresh: page.item as InventoryItem,
+      previousRevision: page.previousRevision,
+    };
   }
   async availability(
     id: string,
@@ -285,6 +309,22 @@ export class InventoryApi {
       );
   }
   async history(itemId: string, before = "") {
+    const path =
+      "/mobile/v1/inventory/items/" +
+      encodeURIComponent(itemId) +
+      "/history" +
+      (before ? "?before=" + encodeURIComponent(before) : "");
+    const token = await credentials.get(this.shop.baseUrl!);
+    if (!token) throw Error("serverSignIn");
+    // Retry this read once without replaying stock changes or switching sessions.
+    const read = () => this.api.request(path, undefined, token);
+    const response = await read().catch(async (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 502) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      if ((await credentials.get(this.shop.baseUrl!)) !== token)
+        throw Error("serverSignIn");
+      return read();
+    });
     return z
       .object({
         rows: z.array(
@@ -301,13 +341,6 @@ export class InventoryApi {
         ),
         next: z.string().nullable(),
       })
-      .parse(
-        await this.request(
-          "items/" +
-            encodeURIComponent(itemId) +
-            "/history" +
-            (before ? "?before=" + encodeURIComponent(before) : ""),
-        ),
-      );
+      .parse(response);
   }
 }

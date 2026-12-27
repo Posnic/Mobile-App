@@ -7,6 +7,7 @@ export async function signInToTestTill(
   page: Page,
   catalogue: () => Promise<Item[] | null>,
   base = "http://192.168.50.4:5555/api",
+  timeZone?: string,
 ) {
   let revision = 0;
   await page.route(base + "/**", async (route) => {
@@ -20,6 +21,7 @@ export async function signInToTestTill(
         json: {
           shop: {
             ...trainingShop,
+            timeZone,
             mode: "live",
             snapshotVersion: String(++revision),
             capabilities: {

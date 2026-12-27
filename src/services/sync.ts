@@ -1,3 +1,4 @@
+import { counterScope } from "../domain/counters";
 import type { Repository } from "../data/repository";
 import { ApiError, PosnicApi } from "./api";
 import { ShopConnection } from "./routes";
@@ -61,13 +62,29 @@ export class SyncWorker {
           error instanceof Error ? error.message : "networkError";
       }
     }
-    for (const entry of state.outbox) {
-      if (
-        entry.state === "review" ||
-        (!force && entry.nextAttemptAt > Date.now())
-      )
-        continue;
-      const sale = state.sales.find((s) => s.id === entry.saleId);
+    // Storage enumerates random sale IDs. Use the counter already persisted
+    // on each receipt, including sales queued before this version. Phone
+    // timestamps can tie or move backwards while the till is offline.
+    const sales = new Map(
+      state.outbox.length
+        ? state.sales.map((sale) => [sale.id, sale] as const)
+        : [],
+    );
+    const pending = state.outbox
+      .filter((entry) => entry.state !== "review")
+      .map((entry) => {
+        const sale = sales.get(entry.saleId);
+        const suffix = sale?.receipt.match(/-(\d+)$/)?.[1];
+        return {
+          entry,
+          sale,
+          sequence: suffix ? Number(suffix) : Number.MAX_SAFE_INTEGER,
+        };
+      })
+      .sort((a, b) => a.sequence - b.sequence);
+    for (const { entry, sale } of pending) {
+      // A newer sale must not overtake an earlier one during retry backoff.
+      if (!force && entry.nextAttemptAt > Date.now()) break;
       if (
         !sale ||
         entry.authority !== state.shop.baseUrl ||
@@ -84,11 +101,12 @@ export class SyncWorker {
         const review =
           error instanceof ApiError &&
           [400, 403, 409, 422].includes(error.status);
-        await this.repository.retry(
+        const recorded = await this.repository.retry(
           entry,
           error instanceof Error ? error.message : "networkError",
           review,
         );
+        if (!recorded) continue;
         this.lastError =
           error instanceof Error ? error.message : "networkError";
         if (!review) break;
@@ -125,7 +143,15 @@ export class SyncWorker {
     for (const sale of updated.sales) {
       if (sale.tillPrint !== "pending" || sale.sync !== "synced") continue;
       try {
-        await new PosnicApi(state.shop.baseUrl!).printReceipt(sale.id);
+        if (
+          sale.receiptCounter &&
+          sale.receiptCounter.scope !== counterScope(state.shop)
+        )
+          throw Error("selectCounter");
+        await new PosnicApi(state.shop.baseUrl!).printReceipt(
+          sale.id,
+          sale.receiptCounter?.id,
+        );
         await this.repository.queueTillPrint(sale.id, true);
       } catch (error) {
         this.lastError =
