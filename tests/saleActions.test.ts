@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { trainingShop } from "../src/data/training";
 import type { Cart } from "../src/domain/types";
 import { reprice } from "../src/domain/saleActions";
-import { totals } from "../src/domain/money";
+import { saleBreakdown, totals } from "../src/domain/money";
 const make = (): Cart => ({
   id: "checkout",
   createdAt: "",
@@ -88,5 +88,25 @@ test("rounded fixed savings remain exact across weighed lines", () => {
     c.details!.discount!.value = i;
     reprice(c, trainingShop);
     assert.equal(totals(c.lines).total, 666 - i);
+  }
+});
+
+test("sale options show shelf prices and add only exclusive tax after discounts", () => {
+  for (const [first, second, addedTax] of [
+    [false, false, 85],
+    [true, false, 45],
+    [false, true, 40],
+    [true, true, 0],
+  ] as const) {
+    const cart = make();
+    cart.lines[0]!.taxInclusive = first;
+    cart.lines[1]!.taxInclusive = second;
+    reprice(cart, trainingShop);
+    const b = saleBreakdown(cart.lines);
+    assert.deepEqual(b, { items: 2000, item: 100, sale: 200, addedTax });
+    assert.equal(
+      b.items - b.item - b.sale + b.addedTax,
+      totals(cart.lines).total,
+    );
   }
 });

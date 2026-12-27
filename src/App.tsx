@@ -65,6 +65,7 @@ import { useShopWording } from "./i18n/useShopWording";
 import {
   cashShortcuts,
   lineAmounts,
+  saleBreakdown,
   formatMoney,
   currencyPlacement,
   normalizeDigits,
@@ -2214,6 +2215,17 @@ function Till() {
     )
       return null;
     const l = currentLine;
+    const breakdown: [string, string][] = [];
+    if (!panel.quick && !l) {
+      const { items, item, sale, addedTax } = saleBreakdown(state.cart.lines);
+      breakdown.push(
+        [t("items"), money(items)],
+        [t("itemSavings"), money(item)],
+        [t("saleDiscount"), money(sale)],
+      );
+      if (addedTax) breakdown.push([t("tax"), money(addedTax)]);
+      breakdown.push([t("amountDue"), money(sum.total)]);
+    }
     const policy = shop.saleActions;
     const initial = panel.quick
       ? { ...quickDetails, staffNote }
@@ -2235,16 +2247,7 @@ function Till() {
       <SaleSheet
         initial={panel.key}
         details={initial}
-        breakdown={
-          !panel.quick && !l
-            ? [
-                [t("items"), money(sum.total + summaryOf(state.cart).saved)],
-                [t("itemSavings"), money(summaryOf(state.cart).item)],
-                [t("saleDiscount"), money(summaryOf(state.cart).sale)],
-                [t("amountDue"), money(sum.total)],
-              ]
-            : undefined
-        }
+        breakdown={breakdown.length ? breakdown : undefined}
         item={l?.name}
         policy={policy}
         palette={palette}
