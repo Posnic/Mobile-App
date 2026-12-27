@@ -59,19 +59,35 @@ const groups = await request(
     new URLSearchParams({
       "filter[app]": app,
       "filter[name]": pilot,
+      "fields[betaGroups]": "name,isInternalGroup,publicLinkEnabled,publicLink",
       limit: "200",
     }),
 );
 const matches = groups.data.filter((g) => g.attributes.name === pilot);
-if (
-  matches.length !== 1 ||
-  matches[0].attributes.isInternalGroup !== true ||
-  matches[0].attributes.publicLinkEnabled !== false
-)
-  throw Error(
-    "Expected one internal pilot group without a public invitation link",
-  );
-const group = matches[0].id;
+const target = matches.length === 1 ? matches[0] : undefined;
+const attributes = target?.attributes;
+const group = target?.id;
+console.log(
+  "Pilot metadata",
+  JSON.stringify({
+    matches: matches.length,
+    internal: attributes?.isInternalGroup ?? null,
+    publicLinkEnabled: attributes?.publicLinkEnabled ?? null,
+    hasPublicLink: Boolean(attributes?.publicLink),
+  }),
+);
+function requireInternalPilot() {
+  if (
+    !group ||
+    attributes?.isInternalGroup !== true ||
+    (attributes.publicLinkEnabled !== false &&
+      attributes.publicLinkEnabled != null) ||
+    attributes.publicLink != null
+  )
+    throw Error(
+      "Expected one internal pilot group without a public invitation link",
+    );
+}
 let build;
 for (let attempt = 0; attempt < 40; attempt++) {
   const list = await request(
@@ -126,9 +142,7 @@ async function assigned(groupId = group) {
   return false;
 }
 const initial = await request("builds/" + build + "/buildBetaDetail");
-const stateField = matches[0].attributes.isInternalGroup
-  ? "internalBuildState"
-  : "externalBuildState";
+const stateField = "internalBuildState";
 console.log(
   "Apple testing states for build",
   number,
@@ -139,6 +153,7 @@ if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE")
   throw Error(
     `Build ${number} is waiting for an export compliance declaration in App Store Connect. After the account manager completes it, rerun with existing_build=${number}.`,
   );
+requireInternalPilot();
 if (!(await assigned()))
   await request("betaGroups/" + group + "/relationships/builds", {
     data: [{ type: "builds", id: build }],
