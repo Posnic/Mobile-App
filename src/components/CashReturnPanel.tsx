@@ -1,7 +1,12 @@
 import { detailLabel } from "../domain/display";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
-import { ApiError, PosnicApi, type ServerReceipt } from "../services/api";
+import {
+  isCashReceipt,
+  ApiError,
+  PosnicApi,
+  type ServerReceipt,
+} from "../services/api";
 import type { Item, Line } from "../domain/types";
 import { normalizeDigits, totals } from "../domain/money";
 type Quote = Awaited<ReturnType<PosnicApi["returnPreview"]>>;
@@ -67,11 +72,11 @@ export function CashReturnPanel({
   const [uncertain, setUncertain] = useState(false);
   const [pending, setPending] = useState(receipt.pendingRefund);
   const [missingReference, setMissingReference] = useState(false);
-  const digital = receipt.method !== "cash";
+  const digital = !isCashReceipt(receipt);
   if (!receipt.returnJournal || !receipt.returnIds) {
     // The receipt header already warns about a restricted pending review.
     if (receipt.pendingRefund) return null;
-    return receipt.method === "cash" || receipt.verifiedUpi
+    return !digital || receipt.method === "multiple" || receipt.verifiedUpi
       ? help(t("refundAtTill"))
       : null;
   }

@@ -69,7 +69,7 @@ async function login(page: Page) {
     .getByRole("textbox", { name: "Password", exact: true })
     .fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Create item", exact: true }).click();
 }
 
@@ -113,7 +113,13 @@ for (const retry of [false, true])
         json = {
           ...scope,
           categories: [{ id: "food", name: "Food" }],
-          suppliers: [{ id: "supplier", name: "Market supplier" }],
+          suppliers: [
+            { id: "supplier", name: "Market supplier" },
+            ...Array.from({ length: 12 }, (_, i) => ({
+              id: "s" + i,
+              name: "Warehouse " + i,
+            })),
+          ],
           taxes: [],
           units: [],
           trackStock: false,
@@ -156,9 +162,27 @@ for (const retry of [false, true])
       .getByRole("textbox", { name: "Selling price", exact: true })
       .fill("65");
     await page.getByRole("button", { name: "Suppliers", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Market supplier", exact: true })
-      .click();
+    const picker = page.getByRole("textbox", {
+      name: "Search suppliers",
+      exact: true,
+    });
+    await expect(
+      page.getByRole("button", { name: "Warehouse 11", exact: true }),
+    ).toBeVisible();
+    await picker.fill("rKeT");
+    await picker.press("ArrowDown");
+    await picker.press("Escape");
+    await page.getByRole("button", { name: "Suppliers", exact: true }).click();
+    await picker.fill("rKeT");
+    await picker.press("ArrowDown");
+    await picker.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Market supplier", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: test.info().outputPath("create-item.png"),
+      fullPage: true,
+    });
     await expect(
       page.getByText("Turn on Track stock to enter opening stock."),
     ).toBeVisible();
@@ -199,7 +223,7 @@ for (const retry of [false, true])
     expect(writes[0].product.supplierId).toBe("supplier");
     expect(writes[0].product.price).toBe(6500);
     await expect(
-      page.getByRole("tab", { name: "Items", exact: true }),
+      page.getByRole("textbox", { name: "Search items", exact: true }),
     ).toBeVisible();
   });
 
@@ -320,7 +344,7 @@ test("offline barcode and expired draft access recover without losing stock or p
   await button("Review new item").click();
   await button("Save").click();
   await expect(
-    page.getByRole("tab", { name: "Items", exact: true }),
+    page.getByRole("textbox", { name: "Search items", exact: true }),
   ).toBeVisible();
   expect(writes).toBe(1);
 });
@@ -391,7 +415,7 @@ test("Create item checks both UPC encodings after reopening and clears the scan 
   await button("Save draft on phone").click();
   await expect(page.getByText(/Draft saved on this phone/)).toBeVisible();
   await button("Back").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await button("Create item").click();
   await expect(field("Name")).toHaveValue("QA draft");
   await expect(field("Barcode")).toHaveValue(

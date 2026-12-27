@@ -68,6 +68,7 @@ async function login(page: Page) {
     .getByRole("textbox", { name: "Password", exact: true })
     .fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   const inventory = page.getByRole("button", {
     name: "Inventory",
     exact: true,
@@ -220,6 +221,7 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
           page.getByText("No drafts", { exact: true }),
         ).toBeVisible();
         await page.reload();
+        await page.getByRole("tab", { name: "Menu", exact: true }).click();
         await page
           .getByRole("button", { name: "Inventory", exact: true })
           .click();
@@ -259,6 +261,7 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
           page.getByRole("button", { name: new RegExp("^" + mode + " ·") }),
         ).toHaveCount(0);
         await page.reload();
+        await page.getByRole("tab", { name: "Menu", exact: true }).click();
         await page
           .getByRole("button", { name: "Inventory", exact: true })
           .click();
@@ -300,6 +303,7 @@ for (const mode of ["Count stock", "Receive stock", "Damage", "Loss"])
         page.getByRole("button", { name: new RegExp("^" + mode + " ·") }),
       ).toHaveCount(0);
       await page.reload();
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
       await page
         .getByRole("button", { name: "Inventory", exact: true })
         .click();
@@ -403,6 +407,7 @@ test("count requires explicit quantity and a saved zero survives app restart", a
   const quantity = await startCountBeforeStockChange(page);
   // The browser does not persist credentials across a cold start.
   await page.reload();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
   const resume = page.getByRole("button", {
     name: "Review · Count stock · Warehouse beans · 7 piece",
@@ -415,6 +420,7 @@ test("count requires explicit quantity and a saved zero survives app restart", a
     page.getByRole("button", { name: "Review · 0", exact: true }),
   ).toBeVisible();
   await page.reload();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
   await expect(resume).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "test-results/inventory-resume-count.png" });
@@ -432,6 +438,7 @@ test("count requires explicit quantity and a saved zero survives app restart", a
     page.getByRole("button", { name: "Review · 1", exact: true }),
   ).toBeVisible();
   await page.reload();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
   await expect(
     page.getByRole("button", {
@@ -710,6 +717,7 @@ test("supplier selection filters later catalogue pages and preserves the receivi
     fullPage: true,
   });
   await page.reload();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
   await expect(page.getByText("Market", { exact: false }).last()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -1640,6 +1648,7 @@ for (const entry of ["Count stock", "Find stock"])
         await btn("Save").click();
         await expect(btn("Review · 1")).toBeVisible();
         await page.reload();
+        await page.getByRole("tab", { name: "Menu", exact: true }).click();
         await btn("Inventory").click();
         await page.getByRole("button", { name: /Count stock · 1/ }).click();
         await expect(
@@ -1657,6 +1666,10 @@ for (const entry of ["Count stock", "Find stock"])
         await field("Username").fill("owner");
         await field("Password").fill("test-password");
         await btn("Sign in").click();
+        // Menu is already present on the previous connection screen.
+        // Wait until the selected branch has actually reopened Sell.
+        await expect(field("Search items")).toBeVisible();
+        await page.getByRole("tab", { name: "Menu", exact: true }).click();
         await btn("Inventory").click();
         await btn(entry).click();
         await page

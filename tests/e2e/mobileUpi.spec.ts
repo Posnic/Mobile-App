@@ -261,7 +261,7 @@ for (const [countryCode, currency, active, shown, provider, unpaid] of [
         .fill("test-password");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await page
-        .getByRole("tab", { name: "Quick amount", exact: true })
+        .getByRole("button", { name: "Custom amount", exact: true })
         .click({ timeout: 6000 });
       await page.getByRole("button", { name: "5", exact: true }).click();
       await page.getByRole("button", { name: "Add item", exact: true }).click();

@@ -53,6 +53,9 @@ export interface Item {
   unit?: string;
 }
 export interface Line {
+  receiptOnly?: boolean;
+  /** Device-local staff context. Never sent to the till or rendered on a receipt. */
+  staffNote?: string;
   picks?: number[][];
   adjustment?: {
     original: number;
@@ -80,6 +83,7 @@ export interface Customer {
   phone: string;
 }
 export interface Cart {
+  tenderPlan?: import("./tenders").TenderPlan;
   holdLabel?: string;
   id: string;
   lines: Line[];
@@ -115,6 +119,7 @@ export interface Shop {
     data: Record<string, unknown>;
     assetsComplete: boolean;
   } | null;
+  quickDefaults?: { name: string; method: "cash" | "card" | "upi" | "review" };
   quickTaxBps: number;
   quickTaxInclusive: boolean;
   permissions: {
@@ -134,6 +139,7 @@ export interface Shop {
     receiptPrint?: boolean;
   };
   discountLimit?: number;
+  tenderMethods?: import("./tenders").TenderMethod[];
   paymentMethods?: ("cash" | "card" | "upi")[];
   razorpay?: { id: string; test: boolean };
   upiAccounts: UpiAccount[];
@@ -145,6 +151,7 @@ export interface Shop {
     tillProof?: boolean;
     devicePairing: boolean;
     tillPrint: boolean;
+    receiptCounters?: boolean;
     printStatus?: boolean;
     cloudDelivery?: boolean;
     terminal: boolean;
@@ -156,6 +163,7 @@ export type GatewayPayment = (
     { status: "awaiting-provider" } | { status: "verified"; reference: string }
   );
 export type Payment =
+  | { method: "multiple"; rows: import("./tenders").SavedTender[] }
   | GatewayPayment
   | {
       method: "split";
@@ -184,6 +192,7 @@ export interface Sale {
   id: string;
   snapshotVersion?: string;
   tillPrint?: "pending" | "queued";
+  receiptCounter?: { id: string; scope: string };
   shopId: string;
   branchId: string;
   staffId: string;
@@ -211,6 +220,7 @@ export interface Outbox {
   state: "pending" | "review";
 }
 export interface Settings {
+  counters?: Record<string, { id: string; name: string }>;
   locale: Locale;
   printer: "system" | "till" | "bluetooth";
   directPrinter?: {

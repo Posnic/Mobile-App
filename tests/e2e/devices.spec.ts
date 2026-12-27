@@ -5,7 +5,7 @@ test("rapid HID submissions save every item and incomplete input clears on blur"
 }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Devices", exact: true }).click();
   await page.getByTestId("device-hid").click();
   const input = page.getByTestId("scanner-input");
@@ -33,7 +33,7 @@ test("deliberate scanner mode adds repeated products offline and stops on exit",
 }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Devices", exact: true }).click();
   await expect(page.getByTestId("device-till-print")).toBeDisabled();
   await page.screenshot({ path: "test-results/devices.png", fullPage: true });
@@ -93,7 +93,7 @@ test("weighed product scan asks for quantity before saving and prints the unit",
     db.close();
   });
   await page.reload();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Devices", exact: true }).click();
   await page.getByTestId("device-hid").click();
   await page.getByTestId("scanner-input").fill("RICE-001");

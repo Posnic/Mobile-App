@@ -576,7 +576,9 @@ test("switch branches on one cloud server with fresh approval and the same staff
     .getByRole("button", { name: "Choose a branch", exact: true })
     .click();
   await expect(picker).toContainText(current.name);
-  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Custom amount", exact: true })
+    .click();
   for (const name of ["1", "5", "0", "Add item"])
     await page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -781,7 +783,9 @@ for (const reload of [false, true])
 
     const click = async (name: string) =>
       page.getByRole("button", { name, exact: true }).click();
-    await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Custom amount", exact: true })
+      .click();
     await click("1");
     await click("5");
     await click("0");

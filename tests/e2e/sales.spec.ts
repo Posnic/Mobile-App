@@ -105,7 +105,7 @@ test("PIN locks the till without losing its cart and rejects a wrong PIN", async
   await page.goto("/");
   await page.getByTestId("start-training").click();
   await page.getByTestId("item-coffee").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Set unlock PIN", { exact: true }).click();
   await page.getByRole("textbox", { name: "PIN", exact: true }).fill("4829");
   await page
@@ -113,7 +113,7 @@ test("PIN locks the till without losing its cart and rejects a wrong PIN", async
     .fill("4829");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("view-cart")).toContainText("35");
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Lock now", exact: true }).click();
   await expect(
     page.getByRole("tab", { name: "Sell", exact: true }),
@@ -163,6 +163,7 @@ test("offline cash sale survives reload, quick codes remain internal, and langua
   await page.goto("/");
   await page.getByTestId("start-training").click();
   await page.getByTestId("item-coffee").click();
+  await page.getByTestId("all-items").click();
   await page.getByTestId("item-sandwich").click();
   await expect(page.getByTestId("view-cart")).toContainText("115");
   await page.reload();
@@ -181,13 +182,14 @@ test("offline cash sale survives reload, quick codes remain internal, and langua
   await page.getByRole("tab", { name: "Receipts", exact: true }).click();
   await expect(page.getByText("₹115", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Sell", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Enter item quick code" }).click();
   await page
     .getByRole("textbox", { name: "Quick code", exact: true })
     .fill("12");
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await expect(page.getByTestId("view-cart")).toContainText("25");
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Language", { exact: true }).click();
   await expect(page.getByRole("radio")).toHaveCount(18);
   await page.getByRole("radio").filter({ hasText: "தமிழ்" }).click();
@@ -207,7 +209,7 @@ test("Arabic direction and labels persist on a narrow phone", async ({
 }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Language", { exact: true }).click();
   const arabic = page.getByRole("radio").filter({ hasText: "العربية" });
   await arabic.click();
@@ -234,7 +236,9 @@ test("quick amount keeps digits, edits and cents entered before the next render"
 }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
-  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Custom amount", exact: true })
+    .click();
   const one = page.getByRole("button", { name: "1", exact: true });
   // Dispatch all presses in one task to exercise batched state updates.
   await one.evaluate(() => {
@@ -256,7 +260,9 @@ test("quick amount keeps digits, edits and cents entered before the next render"
       button.click();
     }
   });
-  await expect(page.getByText("₹123.45", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("quick-amount")).toHaveValue("123.45");
+  const total = page.getByText("Total", { exact: true }).locator("..");
+  await expect(total.getByText("₹123.45", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await expect(page.getByTestId("take-payment")).toContainText("₹123.45");
   await page.getByTestId("take-payment").click();
@@ -273,7 +279,9 @@ test("quick amount keeps digits, edits and cents entered before the next render"
 test("quick amount, hold and resume keep correct amount", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("start-training").click();
-  await page.getByRole("tab", { name: "Quick amount", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Custom amount", exact: true })
+    .click();
   await page.getByRole("button", { name: "1", exact: true }).click();
   await page.getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "0", exact: true }).click();
@@ -345,7 +353,7 @@ test("locked till can sign out without a PIN when no sales or carts are pending"
     page.getByText("Your own server", { exact: true }),
   ).toBeVisible();
   await page.getByTestId("start-training").click();
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByText("Set unlock PIN", { exact: true }).click();
   await page.getByRole("textbox", { name: "PIN", exact: true }).fill("4829");
   await page
@@ -353,7 +361,7 @@ test("locked till can sign out without a PIN when no sales or carts are pending"
     .fill("4829");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("item-coffee")).toBeVisible({ timeout: 15000 });
-  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Lock now", exact: true }).click();
   await page
     .getByRole("button", { name: "Sign out / switch user", exact: true })
@@ -455,6 +463,7 @@ for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
       await page.goto("/");
       await page.getByTestId("start-training").click();
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: "Enter item quick code" }).click();
       const key = (name: string) =>
         page.getByRole("button", { name, exact: true });
@@ -536,6 +545,7 @@ for (const code of ["kn", "ar"] as const) {
       await page.getByTestId("start-training").click();
       const key = (name: string) =>
         page.getByRole("button", { name, exact: true });
+      await page.getByRole("tab", { name: t("tillMenu"), exact: true }).click();
       await key(t("code")).click();
       await expect(key("1")).toBeVisible();
       expect((await key("1").boundingBox())!.x).toBeLessThan(
@@ -567,7 +577,7 @@ for (const code of ["ar", "en"] as const) {
       await page.getByTestId("start-training").click();
       await page.getByTestId("item-coffee").click();
       if (code === "ar") {
-        await page.getByRole("tab", { name: "More", exact: true }).click();
+        await page.getByRole("tab", { name: "Menu", exact: true }).click();
         await page.getByText("Language", { exact: true }).click();
         const option = page.getByRole("radio").filter({ hasText: "العربية" });
         await option.click();

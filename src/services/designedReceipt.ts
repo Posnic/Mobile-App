@@ -5,6 +5,26 @@ import { lineAmounts } from "../domain/money";
 import contract from "../vendor/receiptContract";
 import { receiptDesigner } from "../vendor/receiptDesigner";
 import JsBarcode from "../vendor/barcode";
+function monthFirst(locale: string, date: Date) {
+  const formatter = new Intl.DateTimeFormat(locale);
+  if (typeof formatter.formatToParts === "function") {
+    return (
+      formatter
+        .formatToParts(date)
+        .find((part) => part.type === "day" || part.type === "month")?.type ===
+      "month"
+    );
+  }
+  // Probe a stable date with distinct two-digit fields using the locale's digits.
+  const sample = new Intl.DateTimeFormat(locale, {
+    month: "2-digit",
+    day: "2-digit",
+    calendar: "gregory",
+  }).format(new Date(2020, 10, 23, 12));
+  const digits = new Intl.NumberFormat(locale);
+  const month = sample.indexOf(digits.format(11));
+  return month >= 0 && month < sample.indexOf(digits.format(23));
+}
 const esc = (v: unknown) =>
   String(v ?? "").replace(
     /[&<>"']/g,
@@ -53,7 +73,11 @@ export function designedReceipt(
   locale = "en",
   requested?: "58" | "80",
 ): string | null {
-  if (!shop.receiptProfile) return null;
+  if (!shop.receiptProfile) {
+    if (shop.mode === "training" && sale.training) return null;
+    throw Error("receiptDesignMissing");
+  }
+  if (!shop.receiptProfile.assetsComplete) throw Error("receiptDesignAssets");
   if (sale.receiptWording) {
     const original = t,
       saved = sale.receiptWording;
@@ -75,13 +99,9 @@ export function designedReceipt(
     sales_id: sale.receipt,
     receipt_date: receiptTime(sale, locale),
     // Custom layouts parse slash dates as day-first unless the locale is month-first.
-    receipt_date_order:
-      new Intl.DateTimeFormat(locale)
-        .formatToParts(new Date(sale.createdAt))
-        .find((part) => part.type === "day" || part.type === "month")?.type ===
-      "month"
-        ? "mdy"
-        : "dmy",
+    receipt_date_order: monthFirst(locale, new Date(sale.createdAt))
+      ? "mdy"
+      : "dmy",
     currency_type: sale.currency,
     customer_name: sale.cart.customer?.name || "",
     customer_phone: sale.cart.customer?.phone || "",
@@ -126,21 +146,31 @@ export function designedReceipt(
     },
     {
       rows: () =>
-        sale.payment.method === "split"
-          ? [
-              { method: t("cash"), amount: sale.payment.cashAmount / 100 },
-              { method: t("upi"), amount: sale.payment.upiAmount / 100 },
-            ]
-          : sale.payment.method === "cash" && sale.payment.change > 0
+        sale.payment.method === "multiple"
+          ? sale.payment.rows.flatMap((r) => [
+              { method: r.label, amount: r.applied / 100 },
+              ...(r.change
+                ? [
+                    { method: t("cashReceived"), amount: r.received / 100 },
+                    { method: t("change"), amount: r.change / 100 },
+                  ]
+                : []),
+            ])
+          : sale.payment.method === "split"
             ? [
-                { method: t("cash"), amount: sale.total / 100 },
-                {
-                  method: t("cashReceived"),
-                  amount: sale.payment.received / 100,
-                },
-                { method: t("change"), amount: sale.payment.change / 100 },
+                { method: t("cash"), amount: sale.payment.cashAmount / 100 },
+                { method: t("upi"), amount: sale.payment.upiAmount / 100 },
               ]
-            : [{ method: t(sale.payment.method), amount: sale.total / 100 }],
+            : sale.payment.method === "cash" && sale.payment.change > 0
+              ? [
+                  { method: t("cash"), amount: sale.total / 100 },
+                  {
+                    method: t("cashReceived"),
+                    amount: sale.payment.received / 100,
+                  },
+                  { method: t("change"), amount: sale.payment.change / 100 },
+                ]
+              : [{ method: t(sale.payment.method), amount: sale.total / 100 }],
     },
     plain,
     barcode,
