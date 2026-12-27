@@ -40,6 +40,7 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
   const design = engine.defaults({
     branch_name: "Shop",
     footer_print: "Custom footer",
+    print_sale_notes: true,
     receipt_barcode: true,
   });
   const shop = {
@@ -150,6 +151,27 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
   }
   for (const format of ["58", "80"] as const) {
     const html = designedReceipt(sale, shop, (k) => k, "en", format)!;
+    const annotated = structuredClone(sale);
+    annotated.cart.details = {
+      receiptNote: "Thanks <b>",
+      staffNote: "PRIVATE948",
+    };
+    annotated.cart.lines[0]!.details = {
+      receiptNote: "Gift <bag>",
+      staffNote: "PRIVATE948",
+    };
+    const output = designedReceipt(annotated, shop, (k) => k, "en", format)!;
+    assert.match(output, /Thanks &lt;b&gt;/);
+    assert.match(output, /Gift &lt;bag&gt;/);
+    assert.doesNotMatch(output, /PRIVATE948/);
+    for (const rendered of [
+      receiptText(annotated, "Shop", "en", key),
+      receiptHtml(annotated, "Shop", key),
+    ]) {
+      assert.match(rendered, /Gift/);
+      assert.match(rendered, /Thanks/);
+      assert.doesNotMatch(rendered, /PRIVATE948/);
+    }
     const tendered: Sale = {
       ...sale,
       payment: { method: "cash", received: 20000, change: 7000 },

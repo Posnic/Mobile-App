@@ -103,7 +103,7 @@ export function designedReceipt(
       ? "mdy"
       : "dmy",
     currency_type: sale.currency,
-    notes: sale.cart.details?.receiptNote ?? "",
+    sales_description: sale.cart.details?.receiptNote ?? "",
     discount:
       sale.cart.lines.reduce(
         (s, l) => s + (l.savings?.item ?? 0) + (l.savings?.sale ?? 0),
@@ -121,7 +121,7 @@ export function designedReceipt(
             (line.price / 100).toFixed(2) +
             ")"
           : ""),
-      item_description: line.details?.receiptNote ?? "",
+      receipt_item_note: line.details?.receiptNote ?? "",
       item_quantity: line.quantity,
       item_unit: line.unit || "",
       item_price: line.price / 100,

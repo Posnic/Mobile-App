@@ -234,6 +234,12 @@ export function SaleSheet({
               )}
             {panel === "person" && (
               <>
+                {policy?.required && !details.sellerId && (
+                  <Text style={{ color: p.ink }}>{t("sellerRequired")}</Text>
+                )}
+                {!people.length && (
+                  <Text style={{ color: p.ink }}>{t("notFound")}</Text>
+                )}
                 <TextInput
                   style={input}
                   accessibilityLabel={t("salesperson")}
@@ -278,7 +284,10 @@ export function SaleSheet({
                 ))}
               </>
             )}
-            {panel === "discount" && (
+            {panel === "discount" && !policy && (
+              <Text style={{ color: p.ink }}>{t("serverUpgrade")}</Text>
+            )}
+            {panel === "discount" && policy && (
               <>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {button(

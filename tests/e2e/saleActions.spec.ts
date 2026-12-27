@@ -182,3 +182,31 @@ for (const width of [320, 390, 430]) {
     },
   );
 }
+
+test("Quick sale More applies a percentage without creating a basket and keeps the staff field private", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByTestId("quick-sale").click();
+  await page.getByTestId("quick-amount").fill("20");
+  await page.getByTestId("quick-more").click();
+  await page.getByRole("button", { name: "Sale discount" }).click();
+  await page.getByRole("button", { name: "%", exact: true }).click();
+  await page.getByLabel("Discount", { exact: true }).fill("10");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByTestId("quick-record")).toContainText("18");
+  await page.getByRole("tab", { name: "Staff note" }).click();
+  await page.getByRole("textbox", { name: /Staff note/ }).fill("STAFF948");
+  await page.getByTestId("quick-more").click();
+  await page.getByRole("button", { name: "Sale note" }).click();
+  await expect(page.getByLabel(/Staff only/)).toHaveValue("STAFF948");
+  await page.getByLabel(/Note on receipt/).fill("Thank you");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("quick-sale.png") });
+  await page.getByTestId("quick-record").click();
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+  await expect(page.getByText("STAFF948")).toHaveCount(0);
+  await expect(page.getByText(/₹18/).first()).toBeVisible();
+});
