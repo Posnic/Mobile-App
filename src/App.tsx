@@ -242,13 +242,13 @@ function Till() {
   const palette = useMemo(
     () => ({
       paper: dark ? "#182D28" : "#ffffff",
-      ink: dark ? "#EDF5EF" : "#193C39",
-      muted: dark ? "#A7BEB2" : "#596F64",
-      line: dark ? "#344C41" : "#E1E8E0",
-      wash: dark ? "#10231D" : "#FFFEFA",
-      accent: dark ? "#9CD8BC" : "#176C5C",
+      ink: dark ? "#EDF5EF" : "#102642",
+      muted: dark ? "#A7BEB2" : "#526780",
+      line: dark ? "#344C41" : "#DBE5F2",
+      wash: dark ? "#10231D" : "#FFFFFF",
+      accent: dark ? "#9CD8BC" : "#1255DF",
       onAccent: dark ? "#102D23" : "#ffffff",
-      soft: dark ? "#29483B" : "#EAF3EE",
+      soft: dark ? "#29483B" : "#EDF3FF",
       danger: dark ? "#FFB5B5" : "#B32F3D",
     }),
     [dark],
@@ -476,6 +476,16 @@ function Till() {
     };
   }, [screen, locked, state?.catalogueUpdatedAt]);
   const money = (value: number) => formatMoney(value, currency, locale);
+  const currencyParts = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+  }).formatToParts(0);
+  const currencyMark =
+    currencyParts.find((part) => part.type === "currency")?.value ?? currency;
+  const prefixCurrency =
+    currencyParts.findIndex((part) => part.type === "currency") <
+    currencyParts.findIndex((part) => part.type === "integer");
+
   const catalogueSearchActive = screen === "sell" && keyboardOpen;
   const itemSummary = (lines: Sale["cart"]["lines"]) => {
     const weighed = lines.some(
@@ -1687,6 +1697,11 @@ function Till() {
   const icon = (glyph: IconName, size = 20) => (
     <TillIcon name={glyph} size={size} color={palette.ink} />
   );
+  const tillAction = (id?: string) =>
+    id === "quick-sale" ||
+    id === "custom-amount" ||
+    id === "sell-scan" ||
+    id === "sell-payment";
   const button = (
     label: string,
     onPress: () => void,
@@ -1702,13 +1717,52 @@ function Till() {
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        tillAction(testID) && {
+          flexDirection: "row",
+          gap: 6,
+          minHeight: dimensions.width <= 340 ? 46 : 53,
+          marginVertical: 0,
+          paddingVertical: 6,
+          paddingHorizontal: dimensions.width <= 340 ? 4 : 8,
+          backgroundColor: palette.soft,
+          borderWidth: 0,
+          borderRadius: 14,
+        },
+        testID === "quick-payment" &&
+          directCash && {
+            borderWidth: 0,
+            minHeight: 44,
+            paddingHorizontal: 0,
+            backgroundColor: palette.paper,
+          },
         primary && styles.primary,
         ((busy && !locked) || disabled) && styles.disabled,
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.buttonText, primary && styles.onAccent]}>
-        {label}
+      {testID === "sell-scan" && (
+        <TillIcon name="maximize" size={17} color={palette.onAccent} />
+      )}
+      {testID === "quick-sale" && (
+        <Text style={{ fontSize: 19, color: palette.accent }}>
+          {currencyMark}
+        </Text>
+      )}
+      {testID === "custom-amount" && (
+        <TillIcon name="plus" size={18} color={palette.accent} />
+      )}
+      <Text
+        style={[
+          styles.buttonText,
+          tillAction(testID) && {
+            color: palette.accent,
+            fontSize: 14,
+            flexShrink: 1,
+          },
+          primary && styles.onAccent,
+        ]}
+      >
+        {testID === "sell-scan" ? t("scanBarcode") : label}
       </Text>
     </Pressable>
   );
@@ -1878,7 +1932,7 @@ function Till() {
     onChange: React.Dispatch<React.SetStateAction<string>>,
     moneyPad: boolean,
   ) => (
-    <View style={styles.keypad}>
+    <View style={[styles.keypad, moneyPad && { gap: 4 }]}>
       {[
         "1",
         "2",
@@ -1895,13 +1949,19 @@ function Till() {
       ].map((key) => (
         <Pressable
           key={key}
+          tabIndex={moneyPad && Platform.OS === "web" ? -1 : undefined}
           accessibilityRole="button"
           accessibilityLabel={
             key === "delete" ? t("remove") : key === "clear" ? t("clear") : key
           }
           style={({ pressed }) => [
             styles.key,
-            moneyPad && { minHeight: dimensions.height < 760 ? 44 : 50 },
+            moneyPad && {
+              minHeight: dimensions.height < 760 ? 44 : 58,
+              backgroundColor: dark ? palette.soft : "#F2F5FA",
+              borderWidth: 0,
+              borderRadius: 12,
+            },
             screen === "code" &&
               !locked &&
               dimensions.height < 780 && { minHeight: 48 },
@@ -3011,20 +3071,60 @@ function Till() {
               )}
             {screen === "quick" && (
               <View style={styles.searchRow}>
-                {back("sell")}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => go("sell")}
+                  style={[styles.searchRow, { minHeight: 44, flex: 1, gap: 3 }]}
+                >
+                  {icon("chevron-left", 16)}
+                  <Text style={{ color: palette.ink, flexShrink: 1 }}>
+                    {t("back")}
+                  </Text>
+                </Pressable>
                 <Text
                   accessibilityRole="header"
-                  style={[styles.menuTitle, { flex: 1 }]}
+                  style={[
+                    styles.menuTitle,
+                    { flexShrink: 1, textAlign: "center", fontSize: 18 },
+                  ]}
                 >
                   {t(customOnly ? "customAmount" : "quickSale")}
                 </Text>
+                <View style={{ flex: 1, alignItems: "flex-end" }}>
+                  {quickStandalone && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("add")}
+                      testID="quick-add"
+                      disabled={busy || !quickPrice}
+                      onPress={() => submitQuick("add")}
+                      style={[
+                        styles.searchRow,
+                        { minHeight: 44, gap: 4 },
+                        !quickPrice && styles.disabled,
+                      ]}
+                    >
+                      {icon("shopping-cart", 16)}
+                      <Text style={{ color: palette.ink, flexShrink: 1 }}>
+                        {t("add")}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
             )}
             {screen === "sell" && !catalogueSearchActive && (
               <View style={styles.searchRow}>
                 <Text
                   accessibilityRole="header"
-                  style={[styles.menuTitle, { flex: 1, fontSize: 22 }]}
+                  style={[
+                    styles.menuTitle,
+                    {
+                      flex: 1,
+                      fontSize: dimensions.width <= 340 ? 24 : 28,
+                      fontWeight: "700",
+                    },
+                  ]}
                 >
                   {t(state.cart.lines.length ? "cart" : "newSale")}
                 </Text>
@@ -3040,43 +3140,87 @@ function Till() {
                     "held",
                   )}
                 <View style={styles.searchRow}>
-                  <TextInput
-                    accessibilityLabel={t("search")}
-                    placeholder={t("search")}
-                    placeholderTextColor={palette.muted}
-                    value={query}
-                    onChangeText={setQuery}
-                    style={[styles.input, { flex: 1, minWidth: 0, margin: 0 }]}
-                    returnKeyType="search"
-                    onSubmitEditing={() => {
-                      if (query)
-                        void run(async () => {
-                          const exact = await repo.catalogue({
-                            code: normalizeDigits(query),
-                            limit: 2,
+                  <View
+                    style={[
+                      styles.searchRow,
+                      {
+                        flex: 1,
+                        paddingStart: 12,
+                        backgroundColor: dark ? palette.paper : "#F6F8FB",
+                        borderWidth: 1,
+                        borderColor: palette.line,
+                        borderRadius: 16,
+                      },
+                    ]}
+                  >
+                    <TillIcon name="search" size={18} color={palette.muted} />
+                    <TextInput
+                      accessibilityLabel={t("search")}
+                      placeholder={t("search")}
+                      placeholderTextColor={palette.muted}
+                      value={query}
+                      onChangeText={setQuery}
+                      style={[
+                        styles.input,
+                        {
+                          flex: 1,
+                          minWidth: 0,
+                          margin: 0,
+                          paddingHorizontal: 0,
+                          minHeight: 50,
+                          borderWidth: 0,
+                          backgroundColor: "transparent",
+                        },
+                      ]}
+                      returnKeyType="search"
+                      onSubmitEditing={() => {
+                        if (query)
+                          void run(async () => {
+                            const exact = await repo.catalogue({
+                              code: normalizeDigits(query),
+                              limit: 2,
+                            });
+                            if (exact.total === 1) {
+                              if (
+                                exact.items[0]!.groups ||
+                                exact.items[0]!.variant
+                              )
+                                await openOptions(exact.items[0]!);
+                              else if (exact.items[0]!.quantityScale === 1000)
+                                enterQuantity(exact.items[0]!);
+                              else await repo.addItem(exact.items[0]!);
+                              setQuery("");
+                            } else if (exact.total > 1)
+                              throw Error("multipleMatches");
                           });
-                          if (exact.total === 1) {
-                            if (
-                              exact.items[0]!.groups ||
-                              exact.items[0]!.variant
-                            )
-                              await openOptions(exact.items[0]!);
-                            else if (exact.items[0]!.quantityScale === 1000)
-                              enterQuantity(exact.items[0]!);
-                            else await repo.addItem(exact.items[0]!);
-                            setQuery("");
-                          } else if (exact.total > 1)
-                            throw Error("multipleMatches");
-                        });
-                    }}
-                  />
+                      }}
+                    />
+                  </View>
                   {!!query && iconButton("x", t("clear"), () => setQuery(""))}
                   {!catalogueSearchActive &&
                     (localPhotoReading ? (
-                      iconButton("plus", t("add"), () => {
-                        setLabelMenu(!labelMenu);
-                        setLabelText(null);
-                      })
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t("add")}
+                        onPress={() => {
+                          setLabelMenu(!labelMenu);
+                          setLabelText(null);
+                        }}
+                        style={{
+                          width: 51,
+                          height: 51,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: palette.soft,
+                          borderRadius: 14,
+                        }}
+                      >
+                        <TillIcon
+                          name="plus"
+                          size={24}
+                          color={palette.accent}
+                        />
+                      </Pressable>
                     ) : shop.permissions.quickSale ? (
                       <View style={{ maxWidth: "46%" }}>
                         {button(
@@ -3137,7 +3281,13 @@ function Till() {
                 {!catalogueSearchActive && (
                   <View style={styles.searchRow}>
                     <View style={{ flex: 1 }}>
-                      {button(t("scan"), () => go("scanner"), true)}
+                      {button(
+                        t("scan"),
+                        () => go("scanner"),
+                        true,
+                        false,
+                        "sell-scan",
+                      )}
                     </View>
                     {state.cart.lines.length > 0 ? (
                       <View style={{ flex: 1 }}>
@@ -3164,103 +3314,164 @@ function Till() {
                     )}
                   </View>
                 )}
-                {!catalogueSearchActive && (
-                  <View style={styles.searchRow}>
-                    <ScrollView
-                      style={{ flex: 1 }}
-                      scrollsToTop={false}
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={[
-                        styles.categories,
-                        { flexWrap: "nowrap" },
+                {!catalogueSearchActive &&
+                  (homeList ? (
+                    <View
+                      style={[
+                        styles.searchRow,
+                        { marginTop: dimensions.height < 720 ? 0 : 6 },
                       ]}
                     >
+                      <Text
+                        accessibilityRole="header"
+                        style={{
+                          flex: 1,
+                          fontWeight: "700",
+                          fontSize: 18,
+                          color: palette.ink,
+                        }}
+                      >
+                        {t("popularItems")}
+                      </Text>
                       <Pressable
                         testID="favourites-filter"
                         accessibilityRole="button"
-                        accessibilityState={{ selected: favouritesOnly }}
-                        onPress={() => setFavouritesOnly(!favouritesOnly)}
+                        accessibilityLabel={t("favourites")}
+                        onPress={() => setFavouritesOnly(true)}
+                        style={{
+                          minWidth: 44,
+                          minHeight: 44,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {icon("star", 17)}
+                      </Pressable>
+                      <Pressable
+                        testID="all-items"
+                        accessibilityRole="button"
+                        accessibilityLabel={t("all")}
+                        onPress={() => setBrowseAll(true)}
                         style={[
-                          styles.chip,
-                          favouritesOnly && styles.chipActive,
+                          styles.searchRow,
+                          { minHeight: 44, maxWidth: "42%" },
                         ]}
                       >
-                        <Text style={styles.small}>
-                          {"☆ " + t("favourites")}
-                        </Text>
-                      </Pressable>
-                      {!homeList && (
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => {
-                            setBrowseAll(false);
-                            setCategory("");
-                            setFavouritesOnly(false);
-                            setItemPage(0);
-                            setQuery("");
+                        <Text
+                          style={{
+                            color: palette.accent,
+                            flexShrink: 1,
+                            fontWeight: "500",
                           }}
-                          style={styles.chip}
                         >
-                          <Text style={styles.small}>{t("sell")}</Text>
-                        </Pressable>
-                      )}
-                      {[
-                        "",
-                        ...state.catalogue.categories.filter(
-                          (c) =>
-                            !(
-                              state.catalogue.categories.length === 1 &&
-                              c === t("items") &&
-                              shown.length === state.catalogue.count &&
-                              shown.every((item) => item.category === c)
-                            ),
-                        ),
-                      ].map((cat) => (
+                          {t("viewAll")}
+                        </Text>
+                        <TillIcon
+                          name="chevron-right"
+                          size={18}
+                          color={palette.accent}
+                        />
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={styles.searchRow}>
+                      <ScrollView
+                        style={{ flex: 1 }}
+                        scrollsToTop={false}
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={[
+                          styles.categories,
+                          { flexWrap: "nowrap" },
+                        ]}
+                      >
                         <Pressable
-                          key={cat}
-                          testID={cat ? undefined : "all-items"}
-                          onPress={() => {
-                            setCategory(cat);
-                            setFavouritesOnly(false);
-                            setItemPage(0);
-                            setBrowseAll(true);
-                          }}
+                          testID="favourites-filter"
                           accessibilityRole="button"
-                          aria-selected={
-                            !homeList && !favouritesOnly && category === cat
-                          }
-                          accessibilityState={{
-                            selected:
-                              !homeList && !favouritesOnly && category === cat,
-                          }}
+                          accessibilityState={{ selected: favouritesOnly }}
+                          onPress={() => setFavouritesOnly(!favouritesOnly)}
                           style={[
                             styles.chip,
-                            !homeList &&
-                              !favouritesOnly &&
-                              category === cat &&
-                              styles.chipActive,
+                            favouritesOnly && styles.chipActive,
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.small,
-                              category === cat && { color: palette.accent },
-                            ]}
-                          >
-                            {cat || t("all")}
+                          <Text style={styles.small}>
+                            {"☆ " + t("favourites")}
                           </Text>
                         </Pressable>
-                      ))}
-                    </ScrollView>
-                    {iconButton(
-                      "refresh-cw",
-                      t("refresh"),
-                      () => void refreshList(),
-                      syncing || refreshingList,
-                    )}
-                  </View>
-                )}
+                        {!homeList && (
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              setBrowseAll(false);
+                              setCategory("");
+                              setFavouritesOnly(false);
+                              setItemPage(0);
+                              setQuery("");
+                            }}
+                            style={styles.chip}
+                          >
+                            <Text style={styles.small}>{t("sell")}</Text>
+                          </Pressable>
+                        )}
+                        {[
+                          "",
+                          ...state.catalogue.categories.filter(
+                            (c) =>
+                              !(
+                                state.catalogue.categories.length === 1 &&
+                                c === t("items") &&
+                                shown.length === state.catalogue.count &&
+                                shown.every((item) => item.category === c)
+                              ),
+                          ),
+                        ].map((cat) => (
+                          <Pressable
+                            key={cat}
+                            testID={cat ? undefined : "all-items"}
+                            onPress={() => {
+                              setCategory(cat);
+                              setFavouritesOnly(false);
+                              setItemPage(0);
+                              setBrowseAll(true);
+                            }}
+                            accessibilityRole="button"
+                            aria-selected={
+                              !homeList && !favouritesOnly && category === cat
+                            }
+                            accessibilityState={{
+                              selected:
+                                !homeList &&
+                                !favouritesOnly &&
+                                category === cat,
+                            }}
+                            style={[
+                              styles.chip,
+                              !homeList &&
+                                !favouritesOnly &&
+                                category === cat &&
+                                styles.chipActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.small,
+                                category === cat && { color: palette.accent },
+                              ]}
+                            >
+                              {cat || t("all")}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                      {iconButton(
+                        "refresh-cw",
+                        t("refresh"),
+                        () => void refreshList(),
+                        syncing || refreshingList,
+                      )}
+                    </View>
+                  ))}
                 <FlatList
                   keyboardShouldPersistTaps="handled"
                   scrollsToTop={false}
@@ -3273,8 +3484,8 @@ function Till() {
                   numColumns={columns}
                   data={shown}
                   keyExtractor={(item) => item.id}
-                  columnWrapperStyle={{ gap: 8 }}
-                  contentContainerStyle={{ gap: 8 }}
+                  columnWrapperStyle={{ gap: homeList ? 11 : 8 }}
+                  contentContainerStyle={{ gap: homeList ? 11 : 8 }}
                   ListEmptyComponent={
                     catalogueView ? (
                       <View style={{ gap: 12, paddingVertical: 20 }}>
@@ -3302,7 +3513,7 @@ function Till() {
                       <ActivityIndicator color={palette.accent} />
                     )
                   }
-                  renderItem={({ item }) => (
+                  renderItem={({ item, index }) => (
                     <View
                       style={[
                         styles.tile,
@@ -3327,6 +3538,18 @@ function Till() {
                             styles.art,
                             item.shape === "circle" && { borderRadius: 40 },
                             item.shape === "diamond" && { borderRadius: 12 },
+                            homeList && {
+                              width: "100%",
+                              height: dimensions.height < 720 ? 64 : 85,
+                              marginTop: 0,
+                              marginStart: 0,
+                              borderRadius: 0,
+                              backgroundColor: dark
+                                ? palette.soft
+                                : ["#E5F1FC", "#FFF1D9", "#FFF0DE", "#E4F4EC"][
+                                    index % 4
+                                  ],
+                            },
                           ]}
                         >
                           {cachedImages[itemImageKey(item)] &&
@@ -3343,13 +3566,27 @@ function Till() {
                               resizeMode="cover"
                             />
                           ) : itemGlyph(item.visual) ? (
-                            <Text style={{ fontSize: 25 }}>
+                            <Text style={{ fontSize: homeList ? 46 : 25 }}>
                               {itemGlyph(item.visual)}
                             </Text>
                           ) : (
                             icon("package", 25)
                           )}
                         </View>
+                        {homeList && (
+                          <View
+                            style={[
+                              styles.itemCount,
+                              { backgroundColor: palette.paper },
+                            ]}
+                          >
+                            <TillIcon
+                              name="plus"
+                              size={17}
+                              color={palette.accent}
+                            />
+                          </View>
+                        )}
                         {state.cart.lines.some(
                           (line) => line.itemId === item.id,
                         ) && (
@@ -3402,7 +3639,7 @@ function Till() {
                         }
                         style={{
                           position: "absolute",
-                          end: 0,
+                          start: 0,
                           top: 0,
                           width: 44,
                           height: 44,
@@ -3412,7 +3649,7 @@ function Till() {
                       >
                         <TillIcon
                           name="star"
-                          size={18}
+                          size={16}
                           color={
                             state.favourites?.includes(item.id)
                               ? palette.accent
@@ -3438,6 +3675,16 @@ function Till() {
                     )}
                   </View>
                 )}
+                {homeList && !catalogueSearchActive && !!shown.length && (
+                  <View style={{ alignSelf: "flex-end" }}>
+                    {iconButton(
+                      "refresh-cw",
+                      t("refresh"),
+                      () => void refreshList(),
+                      syncing || refreshingList,
+                    )}
+                  </View>
+                )}
                 {!catalogueSearchActive &&
                   homeList &&
                   state.cart.lines.length > 0 &&
@@ -3445,26 +3692,82 @@ function Till() {
               </>
             ) : (
               <>
-                <TextInput
-                  accessibilityLabel={t("amount")}
-                  testID="quick-amount"
-                  inputMode="decimal"
-                  keyboardType="decimal-pad"
-                  returnKeyType="next"
-                  onSubmitEditing={() => quickDescription.current?.focus()}
-                  value={amount}
-                  onChangeText={setAmount}
-                  placeholder={money(0)}
-                  placeholderTextColor={palette.muted}
+                <Text
+                  style={[styles.small, { textAlign: "center", fontSize: 14 }]}
+                >
+                  {shop.branchName || shop.name}
+                </Text>
+                <View
                   style={[
-                    styles.input,
-                    { fontSize: 26, textAlign: "center", margin: 0 },
+                    styles.searchRow,
+                    { justifyContent: "center", gap: 0 },
                   ]}
-                />
+                >
+                  {!!amount && prefixCurrency && (
+                    <Text style={styles.quickValue}>{currencyMark}</Text>
+                  )}
+                  <View
+                    style={{ maxWidth: "78%", minWidth: amount ? 24 : 120 }}
+                  >
+                    <Text
+                      accessible={false}
+                      aria-hidden={true}
+                      numberOfLines={1}
+                      style={[
+                        styles.quickValue,
+                        { opacity: 0, paddingHorizontal: 3 },
+                      ]}
+                    >
+                      {amount || money(0)}
+                    </Text>
+                    <TextInput
+                      accessibilityLabel={t("amount")}
+                      testID="quick-amount"
+                      inputMode="decimal"
+                      keyboardType="decimal-pad"
+                      returnKeyType="next"
+                      onSubmitEditing={() => quickDescription.current?.focus()}
+                      value={amount}
+                      onChangeText={setAmount}
+                      placeholder={money(0)}
+                      placeholderTextColor={palette.muted}
+                      style={[
+                        styles.quickValue,
+                        {
+                          position: "absolute",
+                          top: 0,
+                          bottom: 0,
+                          start: 0,
+                          width: "100%",
+                          padding: 0,
+                        },
+                      ]}
+                    />
+                  </View>
+                  {!!amount && !prefixCurrency && (
+                    <Text style={styles.quickValue}>{currencyMark}</Text>
+                  )}
+                </View>
+                {keypad(setAmount, true)}
+                <View
+                  style={[
+                    styles.searchRow,
+                    {
+                      marginTop: dimensions.height < 720 ? 8 : 18,
+                      justifyContent: "space-between",
+                    },
+                  ]}
+                >
+                  <Text style={{ color: palette.accent, fontWeight: "600" }}>
+                    {t("itemEditName")}
+                  </Text>
+                  <Text style={styles.small}>{t("optional")}</Text>
+                </View>
+
                 <TextInput
                   ref={quickDescription}
                   accessibilityLabel={t("description") + " · " + t("optional")}
-                  placeholder={quickLabel + " · " + t("optional")}
+                  placeholder={quickLabel}
                   placeholderTextColor={palette.muted}
                   value={note}
                   onChangeText={setNote}
@@ -3480,7 +3783,6 @@ function Till() {
                   }
                   style={[styles.input, { margin: 0, minHeight: 44 }]}
                 />
-                {keypad(setAmount, true)}
               </>
             )}
           </>
@@ -6022,7 +6324,7 @@ function Till() {
       glyph:
         shop && !shop.permissions.sell && shop.capabilities.inventory
           ? "package"
-          : "shopping-bag",
+          : "shopping-cart",
     },
     { target: "receipts", label: "receipts", glyph: "file-text" },
     { target: "more", label: "tillMenu", glyph: "menu" },
@@ -6207,183 +6509,194 @@ function Till() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={[styles.shell, rtl && { direction: "rtl" }]}>
-          <View
-            style={[
-              styles.header,
-              shop &&
-                !locked && {
-                  paddingVertical: 6,
-                  paddingHorizontal: 14,
-                  minHeight: 48,
-                },
-            ]}
-          >
-            <View style={{ flex: 1, minWidth: 0 }}>
-              {(!shop ||
-                locked ||
-                (screen !== "sell" && screen !== "quick")) && (
-                <Brand dark={dark} />
-              )}
-              {shop?.mode === "live" &&
-              !locked &&
-              (screen === "sell" || screen === "quick") ? (
-                <Pressable
-                  testID="branch-picker"
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    t("switchBranch") + " · " + shop.branchName
-                  }
-                  hitSlop={6}
-                  onPress={() => {
-                    setBranchRequested(true);
-                    go("serverSettings");
-                  }}
-                  style={{
-                    flexDirection: "row",
-                    gap: 4,
-                    alignItems: "center",
-                    minHeight: 32,
-                  }}
-                >
-                  <Text
-                    numberOfLines={2}
-                    style={[
-                      styles.small,
-                      {
-                        color: palette.accent,
-                        fontWeight: "600",
-                        flexShrink: 1,
-                      },
-                    ]}
-                  >
-                    {shop.branchName || shop.name}
-                  </Text>
-                  <TillIcon
-                    name="chevron-down"
-                    size={16}
-                    color={palette.accent}
-                  />
-                </Pressable>
-              ) : (
-                <Text style={styles.small} numberOfLines={1}>
-                  {shop
-                    ? shop.name +
-                      (shop.branchName !== shop.name
-                        ? " · " + shop.branchName
-                        : "")
-                    : t("connect")}
-                </Text>
-              )}
-            </View>
-            {!shop && iconButton("globe", t("language"), () => go("language"))}
-            {shop?.mode === "live" && !locked && (
-              <View style={{ flexDirection: "row", gap: 4 }}>
-                {([true, false] as const).map((local) => (
+          {(screen !== "quick" || locked) && (
+            <View
+              style={[
+                styles.header,
+                screen === "sell" && { borderBottomWidth: 0 },
+                shop &&
+                  !locked && {
+                    paddingVertical: 6,
+                    paddingHorizontal: 14,
+                    minHeight: 48,
+                  },
+              ]}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                {(!shop ||
+                  locked ||
+                  (screen !== "sell" && screen !== "quick")) && (
+                  <Brand dark={dark} />
+                )}
+                {shop?.mode === "live" &&
+                !locked &&
+                (screen === "sell" || screen === "quick") ? (
                   <Pressable
-                    key={String(local)}
-                    testID={local ? "route-wifi" : "route-internet"}
+                    testID="branch-picker"
                     accessibilityRole="button"
                     accessibilityLabel={
-                      t("connection") +
-                      " · " +
-                      t(local ? "connectionWifi" : "connectionInternet")
+                      t("switchBranch") + " · " + shop.branchName
                     }
-                    accessibilityState={{
-                      selected: isLocalServer(shop.baseUrl!) === local,
-                    }}
-                    aria-pressed={isLocalServer(shop.baseUrl!) === local}
+                    hitSlop={6}
                     onPress={() => {
-                      if (
-                        isLocalServer(shop.baseUrl!) === local &&
-                        !connectionError
-                      )
-                        return;
-                      setWifiRequested(local);
-                      setInternetRequested(!local);
+                      setBranchRequested(true);
                       go("serverSettings");
                     }}
                     style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 14,
+                      flexDirection: "row",
+                      gap: 4,
                       alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor:
-                        isLocalServer(shop.baseUrl!) === local
-                          ? palette.soft
-                          : "transparent",
-                      borderWidth: 1,
-                      borderColor:
-                        isLocalServer(shop.baseUrl!) === local
-                          ? palette.accent
-                          : palette.line,
+                      minHeight: 32,
                     }}
                   >
+                    {icon("shopping-bag", 18)}
+                    <Text
+                      numberOfLines={2}
+                      style={[
+                        styles.small,
+                        {
+                          fontSize: 15,
+                          color: palette.ink,
+                          fontWeight: "600",
+                          flexShrink: 1,
+                        },
+                      ]}
+                    >
+                      {shop.branchName || shop.name}
+                    </Text>
                     <TillIcon
-                      name={local ? "wifi" : "globe"}
-                      size={21}
-                      color={
-                        isLocalServer(shop.baseUrl!) === local
-                          ? palette.accent
-                          : palette.muted
-                      }
+                      name="chevron-down"
+                      size={16}
+                      color={palette.accent}
                     />
                   </Pressable>
-                ))}
+                ) : (
+                  <Text style={styles.small} numberOfLines={1}>
+                    {shop
+                      ? shop.name +
+                        (shop.branchName !== shop.name
+                          ? " · " + shop.branchName
+                          : "")
+                      : t("connect")}
+                  </Text>
+                )}
               </View>
-            )}
-            {shop && !locked && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("connection")}
-                onPress={() => go("connection")}
-                style={[
-                  styles.status,
-                  keepCheckoutStable && {
-                    width: 112,
-                    justifyContent: "center",
-                  },
-                ]}
-              >
-                <View
+              {!shop &&
+                iconButton("globe", t("language"), () => go("language"))}
+              {shop?.mode === "live" && !locked && (
+                <View style={{ flexDirection: "row", gap: 4 }}>
+                  {([true, false] as const).map((local) => (
+                    <Pressable
+                      key={String(local)}
+                      testID={local ? "route-wifi" : "route-internet"}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        t("connection") +
+                        " · " +
+                        t(local ? "connectionWifi" : "connectionInternet")
+                      }
+                      accessibilityState={{
+                        selected: isLocalServer(shop.baseUrl!) === local,
+                      }}
+                      aria-pressed={isLocalServer(shop.baseUrl!) === local}
+                      onPress={() => {
+                        if (
+                          isLocalServer(shop.baseUrl!) === local &&
+                          !connectionError
+                        )
+                          return;
+                        setWifiRequested(local);
+                        setInternetRequested(!local);
+                        go("serverSettings");
+                      }}
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 14,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor:
+                          isLocalServer(shop.baseUrl!) === local
+                            ? palette.soft
+                            : "transparent",
+                        borderWidth: 1,
+                        borderColor:
+                          isLocalServer(shop.baseUrl!) === local
+                            ? palette.accent
+                            : palette.line,
+                      }}
+                    >
+                      <TillIcon
+                        name={local ? "wifi" : "globe"}
+                        size={21}
+                        color={
+                          isLocalServer(shop.baseUrl!) === local
+                            ? palette.accent
+                            : palette.muted
+                        }
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              {shop && !locked && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("connection")}
+                  onPress={() => go("connection")}
                   style={[
-                    styles.statusDot,
-                    {
-                      backgroundColor:
-                        connectionError ||
-                        networkDisconnected ||
-                        inventoryOffline ||
-                        state?.outbox.length
-                          ? palette.muted
-                          : palette.accent,
+                    styles.status,
+                    screen === "sell" && {
+                      backgroundColor: "transparent",
+                      paddingHorizontal: 0,
+                    },
+                    keepCheckoutStable && {
+                      width: 112,
+                      justifyContent: "center",
                     },
                   ]}
-                />
-                <Text
-                  style={[
-                    styles.statusText,
-                    !!state?.outbox.length && { color: palette.muted },
-                  ]}
                 >
-                  {t(
-                    shop.mode === "training"
-                      ? "training"
-                      : reviewCount > 0
-                        ? "review"
-                        : connectionError && connectionError !== "savedLocally"
-                          ? verifiedArrival || isUnreachable(connectionError)
-                            ? "offlineWorking"
-                            : "review"
-                          : state?.outbox.length
-                            ? "pending"
-                            : networkDisconnected || inventoryOffline
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {
+                        backgroundColor:
+                          connectionError ||
+                          networkDisconnected ||
+                          inventoryOffline ||
+                          state?.outbox.length
+                            ? palette.muted
+                            : "#139672",
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.statusText,
+                      !!state?.outbox.length && { color: palette.muted },
+                    ]}
+                  >
+                    {t(
+                      shop.mode === "training"
+                        ? "training"
+                        : reviewCount > 0
+                          ? "review"
+                          : connectionError &&
+                              connectionError !== "savedLocally"
+                            ? verifiedArrival || isUnreachable(connectionError)
                               ? "offlineWorking"
-                              : "ready",
-                  )}
-                </Text>
-              </Pressable>
-            )}
-          </View>
+                              : "review"
+                            : state?.outbox.length
+                              ? "pending"
+                              : networkDisconnected || inventoryOffline
+                                ? "offlineWorking"
+                                : "ready",
+                    )}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           {!keepCheckoutStable && connectionBanner}
           {error && state && !locked && (
             <View accessibilityRole="alert" style={styles.error}>
@@ -6456,9 +6769,24 @@ function Till() {
               screen === "quick" || screen === "code"
                 ? [
                     styles.content,
-                    { paddingVertical: 6, paddingBottom: 6, gap: 6 },
+                    {
+                      paddingHorizontal: dimensions.width <= 340 ? 12 : 18,
+                      paddingVertical: 6,
+                      paddingBottom: 6,
+                      gap:
+                        screen === "quick" && dimensions.height >= 760 ? 12 : 6,
+                    },
                   ]
-                : styles.content
+                : screen === "sell"
+                  ? [
+                      styles.content,
+                      {
+                        paddingHorizontal: dimensions.width <= 340 ? 12 : 18,
+                        paddingTop: 6,
+                        gap: dimensions.height < 720 ? 7 : 10,
+                      },
+                    ]
+                  : styles.content
             }
           >
             {content()}
@@ -6471,15 +6799,23 @@ function Till() {
             state && (
               <View style={styles.checkoutDock}>
                 <View style={styles.searchRow}>
-                  <View style={{ flex: 1 }}>
-                    {button(
-                      t("add"),
-                      () => submitQuick("add"),
-                      !quickStandalone,
-                      !quickPrice,
-                      "quick-add",
-                    )}
-                  </View>
+                  {quickStandalone ? (
+                    <Text style={{ color: palette.ink, flex: 1 }}>
+                      {directCash
+                        ? t("paymentLabel") + " · " + t("cash")
+                        : t("paymentLabel")}
+                    </Text>
+                  ) : (
+                    <View style={{ flex: 1 }}>
+                      {button(
+                        t("add"),
+                        () => submitQuick("add"),
+                        !quickStandalone,
+                        !quickPrice,
+                        "quick-add",
+                      )}
+                    </View>
+                  )}
                   {!customOnly && !state.cart.lines.length && (
                     <View style={{ flex: 1 }}>
                       {button(
@@ -6499,19 +6835,38 @@ function Till() {
                     </View>
                   )}
                 </View>
-                {directCash
-                  ? button(
+                {directCash ? (
+                  <Pressable
+                    testID="quick-record"
+                    accessibilityRole="button"
+                    accessibilityLabel={
                       t("recordSale") +
-                        " · " +
-                        t("cash") +
-                        " " +
-                        money(quickDue),
-                      () => submitQuick("record"),
-                      true,
-                      !quickPrice,
-                      "quick-record",
-                    )
-                  : row(t("total"), money(quickDue))}
+                      " · " +
+                      t("cash") +
+                      " " +
+                      money(quickDue)
+                    }
+                    disabled={busy || !quickPrice}
+                    onPress={() => submitQuick("record")}
+                    style={({ pressed }) => [
+                      styles.checkoutButton,
+                      (busy || !quickPrice) && styles.disabled,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.checkoutLabel, { fontSize: 16 }]}>
+                      {t("recordSale")}
+                    </Text>
+                    <Text style={styles.checkoutTotal}>{money(quickDue)}</Text>
+                    <TillIcon
+                      name="chevron-right"
+                      size={18}
+                      color={palette.onAccent}
+                    />
+                  </Pressable>
+                ) : (
+                  row(t("total"), money(quickDue))
+                )}
               </View>
             )}
           {shop?.mode === "live" &&
@@ -6543,7 +6898,16 @@ function Till() {
             !locked &&
             !catalogueSearchActive &&
             screen === "sell" && (
-              <View style={styles.checkoutDock}>
+              <View
+                style={[
+                  styles.checkoutDock,
+                  !state.cart.lines.length && {
+                    paddingVertical: 0,
+                    paddingTop: 0,
+                    paddingBottom: 0,
+                  },
+                ]}
+              >
                 <Pressable
                   testID="view-cart"
                   accessibilityRole="button"
@@ -6561,7 +6925,7 @@ function Till() {
                   ]}
                 >
                   <TillIcon
-                    name="shopping-bag"
+                    name="shopping-cart"
                     size={21}
                     color={
                       state.cart.lines.length ? palette.onAccent : palette.muted
@@ -6575,10 +6939,17 @@ function Till() {
                   >
                     {state.cart.lines.length
                       ? itemSummary(state.cart.lines)
-                      : t("items") + " · 0"}
+                      : "0 " + t("items")}
                   </Text>
                   {!state.cart.lines.length && (
-                    <Text style={styles.buttonText}>{money(0)}</Text>
+                    <Text
+                      style={[
+                        styles.buttonText,
+                        { fontSize: 18, fontWeight: "700" },
+                      ]}
+                    >
+                      {money(0)}
+                    </Text>
                   )}
                   {!!state.cart.lines.length && (
                     <>
@@ -6775,7 +7146,7 @@ function makeStyles(p: {
       gap: 12,
       backgroundColor: p.accent,
     },
-    checkoutEmpty: { backgroundColor: p.line },
+    checkoutEmpty: { backgroundColor: p.paper, paddingHorizontal: 2 },
     checkoutLabel: {
       flex: 1,
       color: p.onAccent,
@@ -6980,6 +7351,12 @@ function makeStyles(p: {
       backgroundColor: p.paper,
     },
     chipActive: { backgroundColor: p.soft },
+    quickValue: {
+      fontSize: 36,
+      fontWeight: "700",
+      color: p.ink,
+      textAlign: "center",
+    },
     tile: {
       flex: 1,
       backgroundColor: p.paper,
@@ -6999,22 +7376,18 @@ function makeStyles(p: {
       justifyContent: "center",
       overflow: "hidden",
     },
-    tileLabel: { padding: 14, gap: 5 },
-    itemName: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: p.ink,
-      minHeight: 34,
-      lineHeight: 17,
-    },
-    itemPrice: { fontSize: 13, fontWeight: "500", color: p.muted },
+    tileLabel: { paddingHorizontal: 11, paddingVertical: 10, gap: 4 },
+    itemName: { fontSize: 16, lineHeight: 20, fontWeight: "600", color: p.ink },
+    itemPrice: { fontSize: 15, fontWeight: "500", color: p.muted },
+
     itemCount: {
       position: "absolute",
-      top: 42,
-      end: 0,
-      minWidth: 22,
-      height: 22,
-      borderRadius: 11,
+      top: 8,
+      end: 8,
+      minWidth: 28,
+      minHeight: 28,
+      borderRadius: 14,
+
       paddingHorizontal: 5,
       backgroundColor: p.accent,
       alignItems: "center",
@@ -7067,7 +7440,7 @@ function makeStyles(p: {
     nav: {
       backgroundColor: p.paper,
       flexDirection: "row",
-      padding: 8,
+      padding: 5,
       borderTopWidth: 1,
       borderTopColor: p.line,
       gap: 4,
@@ -7075,7 +7448,7 @@ function makeStyles(p: {
     navItem: {
       flex: 1,
       minWidth: 0,
-      minHeight: 58,
+      minHeight: 52,
       justifyContent: "center",
       alignItems: "center",
       gap: 5,
@@ -7084,7 +7457,7 @@ function makeStyles(p: {
     },
     navLabel: {
       width: "100%",
-      fontSize: 11,
+      fontSize: 12,
       color: p.muted,
       textAlign: "center",
     },

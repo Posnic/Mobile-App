@@ -585,5 +585,9 @@
   "selectCounter": "Select a counter",
   "counterUnavailable": "Counter did not confirm readiness. Check the printer and refresh.",
   "checkCounter": "Check and save",
-  "counterSearch": "Search counters"
+  "counterSearch": "Search counters",
+  "popularItems": "Popular items",
+  "viewAll": "View all",
+  "scanBarcode": "Scan barcode",
+  "paymentLabel": "Payment"
 }
