@@ -237,6 +237,7 @@ function Till() {
     };
   }, []);
   const [receiptQuery, setReceiptQuery] = useState("");
+  const [receiptPage, setReceiptPage] = useState(0);
   const [authorizationCode, setAuthorizationCode] = useState("");
   const accountRequest = useRef<AbortController | null>(null);
   const itemQueue = useRef<Item[]>([]);
@@ -403,6 +404,10 @@ function Till() {
     amount: string;
   } | null>(null);
   const shop = state?.shop;
+  useEffect(
+    () => setReceiptPage(0),
+    [shop?.baseUrl, shop?.id, shop?.branchId, shop?.staffId],
+  );
   const [labelMenu, setLabelMenu] = useState(false);
   const [labelText, setLabelText] = useState<string[] | null>(null);
   const labelTicket = useRef(0);
@@ -1146,10 +1151,9 @@ function Till() {
   const browseReceipt = (direction: "next" | "previous") => {
     if (busy || locked || !receiptDetails || screen !== "done" || !lastSale)
       return;
+    const available = new Set(state?.sales.map((sale) => sale.id));
     const id = adjacentRecord(
-      receiptOrder.current.filter((id) =>
-        state?.sales.some((s) => s.id === id),
-      ),
+      receiptOrder.current.filter((id) => available.has(id)),
       lastSale.id,
       direction,
     );
@@ -5301,7 +5305,43 @@ function Till() {
             ))}
           </>
         );
-      case "receipts":
+      case "receipts": {
+        // GestureScroll owns scrolling. Bound mounted rows while searching the entire local history.
+        const term = receiptQuery.trim().toLocaleLowerCase(locale);
+        const matches = term
+          ? state.sales.filter((sale) =>
+              (sale.receipt + " " + (sale.cart.customer?.name || ""))
+                .toLocaleLowerCase(locale)
+                .includes(term),
+            )
+          : state.sales;
+        const size = 32;
+        const pages = Math.ceil(matches.length / size);
+        const page = Math.min(receiptPage, Math.max(0, pages - 1));
+        const jump = (index: number) => {
+          setReceiptPage(index);
+          scrollRef.current?.scrollTo({ y: 0, animated: false });
+        };
+        const pager = () =>
+          pages > 1 && (
+            <View style={styles.row}>
+              {iconButton(
+                rtl ? "chevron-right" : "chevron-left",
+                t("previous"),
+                () => jump(page - 1),
+                page === 0,
+              )}
+              <Text style={styles.small}>
+                {page + 1} / {pages}
+              </Text>
+              {iconButton(
+                rtl ? "chevron-left" : "chevron-right",
+                t("next"),
+                () => jump(page + 1),
+                page === pages - 1,
+              )}
+            </View>
+          );
         return (
           <>
             <View style={styles.sectionHeader}>
@@ -5316,7 +5356,10 @@ function Till() {
             {field(
               t("receipts") + " · " + t("customer"),
               receiptQuery,
-              setReceiptQuery,
+              (value) => {
+                setReceiptQuery(value);
+                setReceiptPage(0);
+              },
               {
                 testID: "receipt-search",
               },
@@ -5324,57 +5367,53 @@ function Till() {
 
             {shop.mode === "live" &&
               menu("search", t("olderReceipts"), "serverReceipts")}
-            {!state.sales.length && help(t("noReceipts"))}
-            {state.sales
-              .filter(
-                (sale) =>
-                  !receiptQuery ||
-                  (sale.receipt + " " + (sale.cart.customer?.name || ""))
-                    .toLocaleLowerCase(locale)
-                    .includes(receiptQuery.toLocaleLowerCase(locale)),
-              )
-              .map((sale) => (
-                <Pressable
-                  key={sale.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={sale.receipt}
-                  style={[
-                    styles.menu,
-                    sale.sync === "pending" && {
-                      backgroundColor: palette.wash,
-                      borderRadius: 12,
-                      paddingHorizontal: 12,
-                    },
-                  ]}
-                  onPress={() => {
-                    receiptOrder.current = state.sales.map((s) => s.id);
-                    setReceiptDetails(true);
-                    setLastSale(sale);
-                    go("done");
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.body, styles.reference]}>
-                      {sale.receipt}
-                    </Text>
-                    <Text style={styles.small}>
-                      {receiptTime(sale, locale, {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZoneName: "short",
-                      })}{" "}
-                      · {t(sale.training ? "training" : sale.sync)} ·{" "}
-                      {t(sale.payment.method)}
-                    </Text>
-                  </View>
-                  <Text style={styles.value}>{money(sale.total)}</Text>
-                  {icon("chevron-right")}
-                </Pressable>
-              ))}
+            {!matches.length &&
+              help(t(term ? "receiptNotFound" : "noReceipts"))}
+            {pager()}
+            {matches.slice(page * size, (page + 1) * size).map((sale) => (
+              <Pressable
+                key={sale.id}
+                accessibilityRole="button"
+                accessibilityLabel={sale.receipt}
+                style={[
+                  styles.menu,
+                  sale.sync === "pending" && {
+                    backgroundColor: palette.wash,
+                    borderRadius: 12,
+                    paddingHorizontal: 12,
+                  },
+                ]}
+                onPress={() => {
+                  receiptOrder.current = matches.map((s) => s.id);
+                  setReceiptDetails(true);
+                  setLastSale(sale);
+                  go("done");
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.body, styles.reference]}>
+                    {sale.receipt}
+                  </Text>
+                  <Text style={styles.small}>
+                    {receiptTime(sale, locale, {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZoneName: "short",
+                    })}{" "}
+                    · {t(sale.training ? "training" : sale.sync)} ·{" "}
+                    {t(sale.payment.method)}
+                  </Text>
+                </View>
+                <Text style={styles.value}>{money(sale.total)}</Text>
+                {icon("chevron-right")}
+              </Pressable>
+            ))}
+            {pager()}
           </>
         );
+      }
       case "customer": {
         const term = normalizeDigits(phone.trim()) || name.trim();
         const key = JSON.stringify([
