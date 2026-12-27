@@ -107,6 +107,10 @@ test("record four payments after reopening a partially paid basket", async ({
     await expect(page.getByText("Paid", { exact: true })).toHaveCount(i + 1);
     if (i === 1) {
       await page.reload();
+      await expect(
+        page.getByRole("button", { name: /^Remaining/ }),
+      ).toBeVisible();
+      await expect(page.getByTestId("view-cart")).toHaveCount(0);
       await click(/^Remaining/);
       await expect(page.getByText("Paid", { exact: true })).toHaveCount(2);
     }
