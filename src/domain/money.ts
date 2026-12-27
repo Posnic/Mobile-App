@@ -93,6 +93,24 @@ export function totals(lines: Line[]): { total: number; tax: number } {
   if (!Number.isSafeInteger(total)) throw new Error("invalidAmount");
   return { total, tax };
 }
+// Only exclusive tax is added at checkout. Inclusive tax is already in the shelf price.
+export function saleBreakdown(lines: Line[]) {
+  let items = 0,
+    item = 0,
+    sale = 0,
+    addedTax = 0;
+  for (const line of lines) {
+    const { total, tax } = lineAmounts(line);
+    const extra = line.taxInclusive ? 0 : tax;
+    const lineItem = line.savings?.item ?? 0;
+    const lineSale = line.savings?.sale ?? 0;
+    items += total - extra + lineItem + lineSale;
+    item += lineItem;
+    sale += lineSale;
+    addedTax += extra;
+  }
+  return { items, item, sale, addedTax };
+}
 const formatters = new Map<string, Intl.NumberFormat>();
 export function formatMoney(
   minor: number,
