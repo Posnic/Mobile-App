@@ -105,6 +105,20 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
       ),
     /receiptDesignAssets/,
   );
+  const discounted = structuredClone(sale);
+  const line = discounted.cart.lines[0]!;
+  line.name = "Milk";
+  line.unit = "bottle";
+  line.details = { receiptNote: "Gift <bag>", staffNote: "PRIVATE948" };
+  line.savings = { item: 100, sale: 200 };
+  discounted.total = 12700;
+  discounted.payment = { method: "cash", received: 12700, change: 0 };
+  const fallback = receiptHtml(discounted, "Shop", (key) => key);
+  assert.ok(
+    fallback.includes("Milk × 2 bottle<br>Gift &lt;bag&gt;<br>discount −"),
+    "quantity must follow the item, never its note or combined line discount",
+  );
+  assert.doesNotMatch(fallback, /PRIVATE948/);
   const zoned = {
     ...sale,
     timeZone: "Asia/Kolkata",
