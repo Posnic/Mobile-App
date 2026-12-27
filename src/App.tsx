@@ -309,6 +309,8 @@ function Till() {
   const [bootAttempt, setBootAttempt] = useState(0);
   const [bootFailure, setBootFailure] = useState("");
   const [customOnly, setCustomOnly] = useState(false);
+  const [staffNote, setStaffNote] = useState("");
+  const [editingStaffNote, setEditingStaffNote] = useState(false);
   const quickDescription = useRef<TextInput>(null);
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState(""),
@@ -406,6 +408,18 @@ function Till() {
       labelTicket.current++;
     };
   }, [screen, shop?.baseUrl, shop?.id, shop?.staffId, shop?.branchId, locked]);
+  function dismissLabelMenu() {
+    labelTicket.current++;
+    setLabelMenu(false);
+    setLabelText(null);
+  }
+  const showLabelMenu = !!(
+    shop?.permissions.sell &&
+    screen === "sell" &&
+    localPhotoReading &&
+    labelMenu &&
+    !locked
+  );
   function chooseLabel(source: "camera" | "gallery") {
     if (!shop?.permissions.sell || !localPhotoReading) return;
     const id = ++labelTicket.current;
@@ -1095,6 +1109,10 @@ function Till() {
                   : "sell";
   const navigateBack = () => {
     if (busy || actionLock.current) return true;
+    if (showLabelMenu) {
+      dismissLabelMenu();
+      return true;
+    }
     if (!shop && localSetup && screen !== "scanner" && screen !== "language") {
       if (localMethod !== "menu") {
         discovery.current?.abort();
@@ -1187,6 +1205,7 @@ function Till() {
     !amount &&
     !query &&
     !code &&
+    !staffNote &&
     !note &&
     !focusedField;
   // The old address is now answering for a different, verified till.
@@ -1539,6 +1558,8 @@ function Till() {
     setCustomOnly(custom);
     setAmount("");
     setNote("");
+    setStaffNote("");
+    setEditingStaffNote(false);
     go("quick");
   }
   const quickPrice = safeAmount(amount);
@@ -1581,13 +1602,21 @@ function Till() {
         const sale = await repo.checkout(
           state.cart.id,
           { method: "cash", received: quickDue, change: 0 },
-          { name, price: quickPrice },
+          { name, price: quickPrice, staffNote },
         );
         await showReceipt(sale);
       } else {
-        await repo.addQuick(quickPrice, name, state.cart.id, customOnly);
+        await repo.addQuick(
+          quickPrice,
+          name,
+          state.cart.id,
+          customOnly,
+          staffNote,
+        );
         setAmount("");
         setNote("");
+        setStaffNote("");
+        setEditingStaffNote(false);
         if (action !== "payment") go("cart");
         else if (
           preferredQuick === "card" &&
@@ -1653,6 +1682,8 @@ function Till() {
     setQuery("");
     setAmount("");
     setNote("");
+    setStaffNote("");
+    setEditingStaffNote(false);
     if (
       state.settings.autoPrint &&
       state.settings.printer === "till" &&
@@ -1997,9 +2028,34 @@ function Till() {
   const cartView = (inline = false) => (
     <>
       {state!.cart.lines.map((line) => (
-        <View key={line.id} style={styles.cartLine}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.body}>{line.name}</Text>
+        <View
+          key={line.id}
+          style={[
+            styles.cartLine,
+            !inline && {
+              flexDirection: "column",
+              alignItems: "stretch",
+              gap: 6,
+            },
+          ]}
+        >
+          <View style={inline ? { flex: 1 } : undefined}>
+            <View style={styles.searchRow}>
+              <Text style={[styles.body, { flex: 1, fontWeight: "600" }]}>
+                {line.name}
+              </Text>
+              {!inline && (
+                <Text style={styles.value}>
+                  {money(lineAmounts(line).total)}
+                </Text>
+              )}
+            </View>
+            {!inline && !!line.staffNote && (
+              <Text style={styles.small}>
+                {t("staffNote") + " · " + line.staffNote}
+              </Text>
+            )}
+
             <Text style={styles.small}>
               {line.adjustment ? money(line.adjustment.original) + " → " : ""}
               {money(line.price)}
@@ -2026,7 +2082,18 @@ function Till() {
                 }),
               )}
           </View>
-          <View style={styles.quantity}>
+          <View
+            style={[
+              styles.quantity,
+              !inline && {
+                alignSelf: "flex-start",
+                backgroundColor: palette.soft,
+                borderRadius: 14,
+                gap: 0,
+                flexWrap: "wrap",
+              },
+            ]}
+          >
             {iconButton(
               "minus",
               t("remove") + " " + line.name,
@@ -3200,8 +3267,10 @@ function Till() {
                   {!catalogueSearchActive &&
                     (localPhotoReading ? (
                       <Pressable
+                        testID="sale-actions"
+                        accessibilityState={{ expanded: showLabelMenu }}
                         accessibilityRole="button"
-                        accessibilityLabel={t("add")}
+                        accessibilityLabel={t("addSale")}
                         onPress={() => {
                           setLabelMenu(!labelMenu);
                           setLabelText(null);
@@ -3233,51 +3302,7 @@ function Till() {
                       </View>
                     ) : null)}
                 </View>
-                {!catalogueSearchActive && localPhotoReading && labelMenu && (
-                  <View style={styles.message}>
-                    {!labelText ? (
-                      <>
-                        {shop.permissions.quickSale &&
-                          button(
-                            t("customAmount"),
-                            () => startAmount(true),
-                            false,
-                            false,
-                            "custom-amount",
-                          )}
-                        {heading(t("productPhoto"))}
-                        {button(t("photoTake"), () => chooseLabel("camera"))}
-                        {button(t("photoGallery"), () =>
-                          chooseLabel("gallery"),
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {help(
-                          t(labelText.length ? "photoChooseHelp" : "noMatch"),
-                        )}
-                        {labelText.map((line) => (
-                          <View key={line}>
-                            {button(line, () => {
-                              setFavouritesOnly(false);
-                              setCategory("");
-                              setBrowseAll(true);
-                              setItemPage(0);
-                              setQuery(line);
-                              setLabelText(null);
-                              setLabelMenu(false);
-                            })}
-                          </View>
-                        ))}
-                      </>
-                    )}
-                    {button(t("cancel"), () => {
-                      labelTicket.current++;
-                      setLabelMenu(false);
-                      setLabelText(null);
-                    })}
-                  </View>
-                )}
+
                 {!catalogueSearchActive && (
                   <View style={styles.searchRow}>
                     <View style={{ flex: 1 }}>
@@ -3758,19 +3783,57 @@ function Till() {
                     },
                   ]}
                 >
-                  <Text style={{ color: palette.accent, fontWeight: "600" }}>
-                    {t("itemEditName")}
-                  </Text>
+                  {[false, true].map((privateField) => (
+                    <Pressable
+                      key={String(privateField)}
+                      accessibilityRole="tab"
+                      accessibilityState={{
+                        selected: editingStaffNote === privateField,
+                      }}
+                      tabIndex={-1}
+                      onPress={() => setEditingStaffNote(privateField)}
+                      style={{
+                        minHeight: 44,
+                        flexShrink: 1,
+                        justifyContent: "center",
+                        borderBottomWidth: 2,
+                        borderBottomColor:
+                          editingStaffNote === privateField
+                            ? palette.accent
+                            : "transparent",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color:
+                            editingStaffNote === privateField
+                              ? palette.accent
+                              : palette.muted,
+                          fontWeight: "600",
+                        }}
+                      >
+                        {t(privateField ? "staffNote" : "itemEditName")}
+                      </Text>
+                    </Pressable>
+                  ))}
+
                   <Text style={styles.small}>{t("optional")}</Text>
                 </View>
 
                 <TextInput
                   ref={quickDescription}
-                  accessibilityLabel={t("description") + " · " + t("optional")}
-                  placeholder={quickLabel}
+                  accessibilityLabel={
+                    t(editingStaffNote ? "staffNote" : "description") +
+                    " · " +
+                    t("optional")
+                  }
+                  placeholder={editingStaffNote ? t("staffNote") : quickLabel}
+                  maxLength={editingStaffNote ? 240 : undefined}
+
                   placeholderTextColor={palette.muted}
-                  value={note}
-                  onChangeText={setNote}
+                  value={editingStaffNote ? staffNote : note}
+                  onChangeText={editingStaffNote ? setStaffNote : setNote}
+
                   returnKeyType="done"
                   onSubmitEditing={() =>
                     submitQuick(
@@ -4087,9 +4150,75 @@ function Till() {
         }
         return (
           <>
-            {back()}
+            <View style={styles.searchRow}>
+              {back()}
+              <Text
+                accessibilityRole="header"
+                style={[styles.heading, { flex: 1 }]}
+              >
+                {t("cart")}
+              </Text>
+              {!!state.cart.lines.length && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("hold")}
+                  disabled={busy}
+                  onPress={() =>
+                    void run(async () => {
+                      Keyboard.dismiss();
+                      await repo.hold(
+                        holdDraft?.id === state.cart.id
+                          ? holdDraft.label
+                          : undefined,
+                      );
+                      setHoldDraft(null);
+                    }, "held")
+                  }
+                  style={[
+                    styles.searchRow,
+                    { maxWidth: "40%", minHeight: 44, gap: 4 },
+                  ]}
+                >
+                  <TillIcon name="pause" size={15} color={palette.accent} />
+                  <Text style={{ color: palette.accent, flexShrink: 1 }}>
+                    {t("hold")}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             {!keyboardOpen && (
               <>
+                {!!state.cart.lines.length && (
+                  <View style={styles.searchRow}>
+                    <Text style={[styles.menuTitle, { flex: 1 }]}>
+                      {itemSummary(state.cart.lines)}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setBrowseAll(true);
+                        go("sell");
+                      }}
+                      style={[
+                        styles.searchRow,
+                        { minHeight: 44, maxWidth: "48%" },
+                      ]}
+                    >
+                      <Text style={{ color: palette.accent, flexShrink: 1 }}>
+                        {t("all")}
+                      </Text>
+                      <TillIcon
+                        name="chevron-right"
+                        size={18}
+                        color={palette.accent}
+                      />
+                    </Pressable>
+                  </View>
+                )}
+
+                {!state.cart.lines.length &&
+                  button(t("add"), () => go("sell"), true)}
+                {cartView()}
                 {shop.permissions.customerWrite &&
                   button(
                     state.cart.customer?.name ||
@@ -4101,16 +4230,6 @@ function Till() {
                       go("customer");
                     },
                   )}
-                {!state.cart.lines.length &&
-                  button(t("add"), () => go("sell"), true)}
-                {cartView()}
-                {button(
-                  t("charge") + " · " + money(sum.total),
-                  () => go("payment"),
-                  true,
-                  !state.cart.lines.length || sum.total <= 0,
-                  "take-payment",
-                )}
               </>
             )}
             {!!state.cart.lines.length &&
@@ -4126,21 +4245,6 @@ function Till() {
                   }),
                 { testID: "hold-label" },
               )}
-            {button(
-              t("hold"),
-              () =>
-                void run(async () => {
-                  Keyboard.dismiss();
-                  await repo.hold(
-                    holdDraft?.id === state.cart.id
-                      ? holdDraft.label
-                      : undefined,
-                  );
-                  setHoldDraft(null);
-                }, "held"),
-              false,
-              !state.cart.lines.length,
-            )}
           </>
         );
       case "payment":
@@ -4517,6 +4621,12 @@ function Till() {
                       <View key={line.id} style={styles.cartLine}>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.body}>{line.name}</Text>
+                          {line.staffNote &&
+                            lastSale.staffId === shop.staffId && (
+                              <Text style={styles.small}>
+                                {t("staffNote") + " · " + line.staffNote}
+                              </Text>
+                            )}
                           <Text style={styles.small}>
                             {line.quantity} {line.unit} ×{" "}
                             {line.adjustment
@@ -5598,6 +5708,8 @@ function Till() {
                   setServerSearched(false);
                   setAmount("");
                   setNote("");
+                  setStaffNote("");
+                  setEditingStaffNote(false);
                   setName("");
                   setPhone("");
                   setItemPrice("");
@@ -6223,6 +6335,8 @@ function Till() {
                   setCategory("");
                   setAmount("");
                   setNote("");
+                  setStaffNote("");
+                  setEditingStaffNote(false);
                   go("sell");
                 }),
               true,
@@ -6501,6 +6615,34 @@ function Till() {
         </Text>
       </View>
     );
+  const labelAction = (
+    glyph: IconName,
+    title: string,
+    onPress: () => void,
+    testID?: string,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      testID={testID}
+      onPress={onPress}
+      disabled={busy}
+      style={({ pressed }) => [
+        styles.searchRow,
+        {
+          minHeight: 58,
+          borderBottomWidth: 1,
+          borderBottomColor: palette.line,
+          gap: 12,
+        },
+        pressed && styles.pressed,
+      ]}
+    >
+      <TillIcon name={glyph} color={palette.accent} size={19} />
+      <Text style={[styles.body, { fontWeight: "600", flex: 1 }]}>{title}</Text>
+      {icon("chevron-right", 17)}
+    </Pressable>
+  );
   const layout = (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <StatusBar style={dark ? "light" : "dark"} />
@@ -6508,7 +6650,13 @@ function Till() {
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={[styles.shell, rtl && { direction: "rtl" }]}>
+        <View
+          accessibilityElementsHidden={showLabelMenu}
+          importantForAccessibility={
+            showLabelMenu ? "no-hide-descendants" : "auto"
+          }
+          style={[styles.shell, rtl && { direction: "rtl" }]}
+        >
           {(screen !== "quick" || locked) && (
             <View
               style={[
@@ -6525,9 +6673,9 @@ function Till() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 {(!shop ||
                   locked ||
-                  (screen !== "sell" && screen !== "quick")) && (
-                  <Brand dark={dark} />
-                )}
+                  (screen !== "sell" &&
+                    screen !== "quick" &&
+                    screen !== "cart")) && <Brand dark={dark} />}
                 {shop?.mode === "live" &&
                 !locked &&
                 (screen === "sell" || screen === "quick") ? (
@@ -6792,6 +6940,24 @@ function Till() {
             {content()}
             {keepCheckoutStable && connectionBanner}
           </GestureScroll>
+          {screen === "cart" &&
+            shop?.permissions.sell &&
+            state &&
+            !locked &&
+            !priceEdit &&
+            !keyboardOpen &&
+            !!state.cart.lines.length && (
+              <View style={styles.checkoutDock}>
+                {" "}
+                {button(
+                  t("charge") + " · " + money(sum.total),
+                  () => go("payment"),
+                  true,
+                  !state.cart.lines.length || sum.total <= 0,
+                  "take-payment",
+                )}
+              </View>
+            )}
           {screen === "quick" &&
             shop?.permissions.sell &&
             !locked &&
@@ -7022,6 +7188,105 @@ function Till() {
             </View>
           )}
         </View>
+        {showLabelMenu && (
+          <View
+            accessibilityViewIsModal
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: "rgba(14,35,64,0.4)",
+                justifyContent: "flex-end",
+              },
+              rtl && { direction: "rtl" },
+            ]}
+          >
+            <Pressable
+              accessible={false}
+              style={StyleSheet.absoluteFill}
+              onPress={dismissLabelMenu}
+            />
+            <View
+              style={{
+                backgroundColor: palette.paper,
+                borderTopStartRadius: 24,
+                borderTopEndRadius: 24,
+                padding: 18,
+                maxHeight: "85%",
+              }}
+            >
+              <View style={styles.searchRow}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.heading, { fontSize: 22, flex: 1 }]}
+                >
+                  {t("addSale")}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("close")}
+                  onPress={dismissLabelMenu}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {icon("x")}
+                </Pressable>
+              </View>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                style={{ flexGrow: 0 }}
+              >
+                {busy && <ActivityIndicator color={palette.accent} />}
+                {error && help(t(error))}
+                {!labelText ? (
+                  <>
+                    {shop?.permissions.quickSale &&
+                      labelAction(
+                        "plus-circle",
+                        t("customAmount"),
+                        () => {
+                          dismissLabelMenu();
+                          startAmount(true);
+                        },
+                        "custom-amount",
+                      )}
+                    <Text
+                      style={[styles.small, { marginTop: 14, fontSize: 14 }]}
+                    >
+                      {t("lookupLabel")}
+                    </Text>
+                    {labelAction("camera", t("photoTake"), () =>
+                      chooseLabel("camera"),
+                    )}
+                    {labelAction("image", t("labelGallery"), () =>
+                      chooseLabel("gallery"),
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {help(t(labelText.length ? "photoChooseHelp" : "noMatch"))}
+                    {labelText.map((line) => (
+                      <View key={line}>
+                        {button(line, () => {
+                          setFavouritesOnly(false);
+                          setCategory("");
+                          setBrowseAll(true);
+                          setItemPage(0);
+                          setQuery(line);
+                          setLabelText(null);
+                          setLabelMenu(false);
+                        })}
+                      </View>
+                    ))}
+                  </>
+                )}
+              </ScrollView>
+            </View>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

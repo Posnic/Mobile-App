@@ -257,3 +257,20 @@ test("reprint stays bound to the prepared printer and attempt", async () => {
   );
   assert.equal((await repo.directPrintJobs())[0]?.attempts, 2);
 });
+
+test("staff note survives a held custom line but never enters receipt text", async () => {
+  const { repo } = await setup();
+  await repo.addQuick(345, "Service", undefined, true, "PRIVATE-937");
+  const id = (await repo.load()).cart.id;
+  await repo.hold("counter");
+  await repo.resume(id);
+  const sale = await repo.checkout(id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  assert.equal(sale.cart.lines[0]?.staffNote, "PRIVATE-937");
+  const text = receiptText(sale, "Shop", "en", (key) => key);
+  assert.match(text, /Service/);
+  assert.doesNotMatch(text, /PRIVATE-937/);
+});

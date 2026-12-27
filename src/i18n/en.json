@@ -589,5 +589,9 @@
   "popularItems": "Popular items",
   "viewAll": "View all",
   "scanBarcode": "Scan barcode",
-  "paymentLabel": "Payment"
+  "paymentLabel": "Payment",
+  "staffNote": "Staff note",
+  "addSale": "Add to sale",
+  "lookupLabel": "Find an item by photo",
+  "labelGallery": "Choose from gallery"
 }

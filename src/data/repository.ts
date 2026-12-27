@@ -848,7 +848,12 @@ export class Repository {
     await this.addItem(item);
     return item.name;
   }
-  private quickLine(shop: Shop, price: number, name: string): Line {
+  private quickLine(
+    shop: Shop,
+    price: number,
+    name: string,
+    staffNote?: string,
+  ): Line {
     if (!shop.permissions.quickSale || !shop.permissions.sell)
       throw Error("permissionDenied");
     if (!Number.isSafeInteger(price) || price <= 0)
@@ -858,6 +863,9 @@ export class Repository {
       offlineUntil: shop.offlineUntil,
       id: this.uuid(),
       name: name.trim() || "Custom amount",
+      ...(staffNote?.trim()
+        ? { staffNote: staffNote.trim().slice(0, 240) }
+        : {}),
       quantity: 1,
       price,
       taxBps: shop.quickTaxBps,
@@ -869,13 +877,14 @@ export class Repository {
     name: string,
     cartId?: string,
     receiptOnly = false,
+    staffNote?: string,
   ) {
     return this.serial(async () => {
       const shop = await this.authorized("quickSale");
       const cart = (await this.store.get<Cart>("cart")) ?? this.newCart();
       if (cartId && cart.id !== cartId) throw Error("emptyCart");
       cart.lines.push({
-        ...this.quickLine(shop, price, name),
+        ...this.quickLine(shop, price, name, staffNote),
         ...(receiptOnly ? { receiptOnly: true } : {}),
       });
       totals(cart.lines);
@@ -1159,7 +1168,7 @@ export class Repository {
   async checkout(
     cartId: string,
     payment: Payment,
-    quick?: { price: number; name: string },
+    quick?: { price: number; name: string; staffNote?: string },
   ): Promise<Sale> {
     return this.serial(async () => {
       // A double-tap or retry after an ambiguous local response returns the same sale.
@@ -1190,7 +1199,9 @@ export class Repository {
           (shop.quickDefaults && shop.quickDefaults.method !== "cash")
         )
           throw Error("unavailable");
-        cart.lines.push(this.quickLine(shop, quick.price, quick.name));
+        cart.lines.push(
+          this.quickLine(shop, quick.price, quick.name, quick.staffNote),
+        );
         if (payment.received !== totals(cart.lines).total)
           throw Error("invalidAmount");
       }

@@ -494,3 +494,41 @@ test.describe("receipts across time zones", () => {
     await page.screenshot({ path: "test-results/branch-clock-detail.png" });
   });
 });
+
+test("quick staff notes stay local while the named item uploads once", async ({
+  page,
+}, info) => {
+  await signInToTestTill(page, async () => trainingItems);
+  const uploads: string[] = [];
+  await page.route("**/mobile/v1/sales", async (route) => {
+    const { sale } = route.request().postDataJSON();
+    uploads.push(route.request().postData()!);
+    await route.fulfill({
+      json: {
+        saleId: sale.id,
+        serverId: "staff-test",
+        shopId: sale.shopId,
+        branchId: sale.branchId,
+      },
+    });
+  });
+  await page.getByTestId("quick-sale").click();
+  await page.getByTestId("quick-amount").fill("3.45");
+  await page
+    .getByRole("textbox", { name: /Description/ })
+    .fill("Named service");
+  await page.getByRole("tab", { name: "Staff note" }).click();
+  await page.getByRole("textbox", { name: /Staff note/ }).fill("PRIVATE-937");
+  await page.screenshot({ path: info.outputPath("staff-entry.png") });
+  await page.getByTestId("quick-record").click();
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+  await expect.poll(() => uploads.length).toBe(1);
+  expect(uploads[0]).toContain("Named service");
+  expect(uploads[0]).not.toContain("PRIVATE-937");
+  await expect(page.getByText(/PRIVATE-937/)).toHaveCount(0);
+  const ref = await page.getByTestId("receipt-number").innerText();
+  await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+  await page.getByText(ref, { exact: true }).click();
+  await expect(page.getByTestId("sale-lines")).toContainText("PRIVATE-937");
+  await page.screenshot({ path: info.outputPath("staff-history.png") });
+});

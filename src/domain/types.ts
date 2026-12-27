@@ -54,6 +54,8 @@ export interface Item {
 }
 export interface Line {
   receiptOnly?: boolean;
+  /** Device-local staff context. Never sent to the till or rendered on a receipt. */
+  staffNote?: string;
   picks?: number[][];
   adjustment?: {
     original: number;
