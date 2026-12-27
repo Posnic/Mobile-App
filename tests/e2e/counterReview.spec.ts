@@ -239,3 +239,25 @@ test("a branch card default opens confirmation and cannot silently record cash",
   await expect(page.getByTestId("sale-lines")).toContainText("Lunch");
   await page.screenshot({ path: info.outputPath("card-receipt.png") });
 });
+
+test("Enter on Quick sale records exact cash once and Tab twice reaches payment", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByTestId("start-training").click();
+  await page.getByTestId("quick-sale").click();
+  const amount = page.getByTestId("quick-amount");
+  await amount.fill("100");
+  await amount.press("Tab");
+  const details = page.getByRole("textbox", { name: /Description/ });
+  await expect(details).toBeFocused();
+  await details.fill("Repair");
+  await page.screenshot({ path: info.outputPath("repair.png") });
+  await details.press("Tab");
+  await expect(page.getByTestId("quick-payment")).toBeFocused();
+  await amount.press("Enter");
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+  await expect(page.getByTestId("new-sale")).toBeEnabled();
+  await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+  await expect(page.getByText(/TRAIN-.*-1$/)).toHaveCount(1);
+});

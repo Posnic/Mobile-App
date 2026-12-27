@@ -311,7 +311,7 @@ function Till() {
   const [customOnly, setCustomOnly] = useState(false);
   const [staffNote, setStaffNote] = useState("");
   const [editingStaffNote, setEditingStaffNote] = useState(false);
-  const quickDescription = useRef<TextInput>(null);
+
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState(""),
     [amount, setAmount] = useState(""),
@@ -3750,8 +3750,16 @@ function Till() {
                       testID="quick-amount"
                       inputMode="decimal"
                       keyboardType="decimal-pad"
-                      returnKeyType="next"
-                      onSubmitEditing={() => quickDescription.current?.focus()}
+                      returnKeyType="done"
+                      onSubmitEditing={() =>
+                        submitQuick(
+                          directCash
+                            ? "record"
+                            : quickStandalone
+                              ? "payment"
+                              : "add",
+                        )
+                      }
                       value={amount}
                       onChangeText={setAmount}
                       placeholder={money(0)}
@@ -3773,12 +3781,17 @@ function Till() {
                     <Text style={styles.quickValue}>{currencyMark}</Text>
                   )}
                 </View>
-                {keypad(setAmount, true)}
+                {/* Never stack a software keyboard on top of the in-app keypad. */}
+                {!keyboardOpen && keypad(setAmount, true)}
                 <View
                   style={[
                     styles.searchRow,
                     {
-                      marginTop: dimensions.height < 720 ? 8 : 18,
+                      marginTop: keyboardOpen
+                        ? 0
+                        : dimensions.height < 720
+                          ? 8
+                          : 18,
                       justifyContent: "space-between",
                     },
                   ]}
@@ -3821,7 +3834,6 @@ function Till() {
                 </View>
 
                 <TextInput
-                  ref={quickDescription}
                   accessibilityLabel={
                     t(editingStaffNote ? "staffNote" : "description") +
                     " · " +
@@ -6648,7 +6660,13 @@ function Till() {
       <StatusBar style={dark ? "light" : "dark"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={
+          Platform.OS === "ios"
+            ? "padding"
+            : Platform.OS === "android" && screen === "quick"
+              ? "height"
+              : undefined
+        }
       >
         <View
           accessibilityElementsHidden={showLabelMenu}
@@ -6922,7 +6940,11 @@ function Till() {
                       paddingVertical: 6,
                       paddingBottom: 6,
                       gap:
-                        screen === "quick" && dimensions.height >= 760 ? 12 : 6,
+                        screen === "quick" &&
+                        !keyboardOpen &&
+                        dimensions.height >= 760
+                          ? 12
+                          : 6,
                     },
                   ]
                 : screen === "sell"
@@ -6943,12 +6965,12 @@ function Till() {
           {screen === "cart" &&
             shop?.permissions.sell &&
             state &&
+            !state.cart.tenderPlan &&
             !locked &&
             !priceEdit &&
             !keyboardOpen &&
             !!state.cart.lines.length && (
               <View style={styles.checkoutDock}>
-                {" "}
                 {button(
                   t("charge") + " · " + money(sum.total),
                   () => go("payment"),
@@ -6962,7 +6984,8 @@ function Till() {
             shop?.permissions.sell &&
             !locked &&
             repo &&
-            state && (
+            state &&
+            !state.cart.tenderPlan && (
               <View style={styles.checkoutDock}>
                 <View style={styles.searchRow}>
                   {quickStandalone ? (
@@ -7061,6 +7084,7 @@ function Till() {
             )}
           {shop?.permissions.sell &&
             state &&
+            !state.cart.tenderPlan &&
             !locked &&
             !catalogueSearchActive &&
             screen === "sell" && (
