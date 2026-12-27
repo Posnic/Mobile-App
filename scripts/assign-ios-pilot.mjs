@@ -149,6 +149,64 @@ console.log(
   initial.data.attributes.internalBuildState,
   initial.data.attributes.externalBuildState,
 );
+if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE") {
+  const privacy = await request(
+    "apps/" +
+      app +
+      "/appEncryptionDeclarations?" +
+      new URLSearchParams({
+        "fields[appEncryptionDeclarations]":
+          "platform,appEncryptionDeclarationState,exempt,usesEncryption,containsProprietaryCryptography,containsThirdPartyCryptography",
+        limit: "100",
+      }),
+  );
+  console.log("Encryption records", privacy.data.length);
+  for (const item of privacy.data) {
+    const {
+      platform,
+      appEncryptionDeclarationState,
+      exempt,
+      usesEncryption,
+      containsProprietaryCryptography,
+      containsThirdPartyCryptography,
+    } = item.attributes;
+    console.log(
+      "Encryption metadata",
+      JSON.stringify({
+        platform,
+        appEncryptionDeclarationState,
+        exempt,
+        usesEncryption,
+        containsProprietaryCryptography,
+        containsThirdPartyCryptography,
+      }),
+    );
+  }
+  for (const previous of ["105001", number]) {
+    const rows = await request(
+      "builds?" +
+        new URLSearchParams({
+          "filter[app]": app,
+          "filter[version]": previous,
+          "fields[builds]":
+            "version,processingState,usesNonExemptEncryption,expired",
+        }),
+    );
+    for (const row of rows.data) {
+      const { version, processingState, usesNonExemptEncryption, expired } =
+        row.attributes;
+      console.log(
+        "Build metadata",
+        JSON.stringify({
+          version,
+          processingState,
+          usesNonExemptEncryption: usesNonExemptEncryption ?? null,
+          expired,
+        }),
+      );
+    }
+  }
+}
 if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE")
   throw Error(
     `Build ${number} is waiting for an export compliance declaration in App Store Connect. After the account manager completes it, rerun with existing_build=${number}.`,
