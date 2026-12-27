@@ -10,7 +10,7 @@ if (!/^\d{6,12}$/.test(number || "")) throw Error("Invalid pilot build number");
 const key = createPrivateKey(process.env.ASC_API_KEY_P8);
 const encode = (object) =>
   Buffer.from(JSON.stringify(object)).toString("base64url");
-async function request(path, body, method = body ? "POST" : "GET") {
+async function request(path, body) {
   const now = Math.floor(Date.now() / 1000);
   const header = encode({
     alg: "ES256",
@@ -31,7 +31,7 @@ async function request(path, body, method = body ? "POST" : "GET") {
   const response = await fetch(
     "https://api.appstoreconnect.apple.com/v1/" + path,
     {
-      method,
+      method: body ? "POST" : "GET",
       redirect: "error",
       headers: {
         authorization:
@@ -141,7 +141,7 @@ async function assigned(groupId = group) {
   }
   return false;
 }
-let initial = await request("builds/" + build + "/buildBetaDetail");
+const initial = await request("builds/" + build + "/buildBetaDetail");
 const stateField = "internalBuildState";
 console.log(
   "Apple testing states for build",
@@ -149,83 +149,6 @@ console.log(
   initial.data.attributes.internalBuildState,
   initial.data.attributes.externalBuildState,
 );
-// Only the reviewed pair has identical native encryption code, dependency
-// locks and configuration. Other builds still require independent review.
-async function carryForwardPilotSetting() {
-  requireInternalPilot();
-  if (number !== "105101" || process.env.EXISTING_BUILD !== number) return;
-  const previous = "105001";
-  const rows = await request(
-    "builds?" +
-      new URLSearchParams({
-        "filter[app]": app,
-        "filter[version]": previous + "," + number,
-        include: "preReleaseVersion",
-      }),
-  );
-  const pick = (version) => {
-    const found = rows.data.filter(
-      (item) => item.attributes.version === version,
-    );
-    if (found.length !== 1) throw Error("Expected a unique pilot version");
-    const row = found[0];
-    const release = rows.included?.find(
-      (item) =>
-        item.type === "preReleaseVersions" &&
-        item.id === row.relationships.preReleaseVersion.data.id,
-    );
-    if (
-      release?.attributes.platform !== "IOS" ||
-      release.attributes.version !== "0.3.0" ||
-      row.attributes.processingState !== "VALID" ||
-      row.attributes.expired !== false
-    )
-      throw Error("Unverified iOS pilot version");
-    return row;
-  };
-  const source = pick(previous),
-    target = pick(number);
-  if (
-    source.attributes.usesNonExemptEncryption !== false ||
-    target.id !== build ||
-    target.attributes.usesNonExemptEncryption != null ||
-    source.relationships.preReleaseVersion.data.id !==
-      target.relationships.preReleaseVersion.data.id
-  )
-    throw Error("Encryption metadata needs review");
-  const result = await request(
-    "builds/" + build,
-    {
-      data: {
-        type: "builds",
-        id: build,
-        attributes: {
-          usesNonExemptEncryption: source.attributes.usesNonExemptEncryption,
-        },
-      },
-    },
-    "PATCH",
-  );
-  if (
-    result?.data?.id !== build ||
-    result.data.attributes.usesNonExemptEncryption !== false
-  )
-    throw Error("Could not verify updated encryption metadata");
-  console.log(
-    "Verified unchanged encryption setting from build",
-    previous,
-    "on",
-    number,
-  );
-}
-if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE") {
-  await carryForwardPilotSetting();
-  initial = await request("builds/" + build + "/buildBetaDetail");
-  console.log(
-    "Updated internal testing state",
-    initial.data.attributes.internalBuildState,
-  );
-}
 if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE")
   throw Error(
     `Build ${number} is waiting for an export compliance declaration in App Store Connect. After the account manager completes it, rerun with existing_build=${number}.`,
