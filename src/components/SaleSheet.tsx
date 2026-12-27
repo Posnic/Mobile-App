@@ -74,6 +74,18 @@ export function SaleSheet({
   const people = (policy?.people ?? []).filter((a) =>
     a.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
+  const list = React.useRef<ScrollView>(null);
+  const rowOffsets = React.useRef(new Map<string, number>());
+  const viewport = React.useRef(0);
+  const activeId = people[index]?.id;
+  React.useEffect(() => {
+    if (panel !== "person") return;
+    const y = activeId ? rowOffsets.current.get(activeId) : undefined;
+    list.current?.scrollTo({
+      y: index && y != null ? Math.max(0, y - viewport.current / 2) : 0,
+      animated: false,
+    });
+  }, [activeId, index, panel, query]);
   const save = async (d: Details) => {
     if (busy) return;
     setBusy(true);
@@ -175,7 +187,36 @@ export function SaleSheet({
             </Text>
             {button(t("cancel"), onClose)}
           </View>
+          {panel === "person" && (
+            <TextInput
+              style={input}
+              accessibilityLabel={t("salesperson")}
+              placeholder={t("salesperson")}
+              placeholderTextColor={p.muted}
+              value={query}
+              onChangeText={(v) => {
+                setIndex(0);
+                setQuery(v);
+              }}
+              onKeyPress={({ nativeEvent: { key } }) => {
+                if (key === "Escape") onClose();
+                if (key === "ArrowDown")
+                  setIndex((i) =>
+                    Math.min(i + 1, Math.max(0, people.length - 1)),
+                  );
+                if (key === "ArrowUp") setIndex((i) => Math.max(i - 1, 0));
+              }}
+              onSubmitEditing={() => {
+                if (people[index])
+                  void save({ ...details, sellerId: people[index].id });
+              }}
+            />
+          )}
           <ScrollView
+            ref={list}
+            onLayout={(event) => {
+              viewport.current = event.nativeEvent.layout.height;
+            }}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               gap: 6,
@@ -257,29 +298,7 @@ export function SaleSheet({
                 {!people.length && (
                   <Text style={{ color: p.ink }}>{t("notFound")}</Text>
                 )}
-                <TextInput
-                  style={input}
-                  accessibilityLabel={t("salesperson")}
-                  placeholder={t("salesperson")}
-                  placeholderTextColor={p.muted}
-                  value={query}
-                  onChangeText={(v) => {
-                    setIndex(0);
-                    setQuery(v);
-                  }}
-                  onKeyPress={({ nativeEvent: { key } }) => {
-                    if (key === "Escape") onClose();
-                    if (key === "ArrowDown")
-                      setIndex((i) =>
-                        Math.min(i + 1, Math.max(0, people.length - 1)),
-                      );
-                    if (key === "ArrowUp") setIndex((i) => Math.max(i - 1, 0));
-                  }}
-                  onSubmitEditing={() => {
-                    if (people[index])
-                      void save({ ...details, sellerId: people[index].id });
-                  }}
-                />
+
                 {!policy?.required &&
                   button(
                     t("branchDefault"),
@@ -288,6 +307,10 @@ export function SaleSheet({
                 {people.map((a, i) => (
                   <View
                     key={a.id}
+                    onLayout={(event) => {
+                      rowOffsets.current.set(a.id, event.nativeEvent.layout.y);
+                    }}
+
                     style={{
                       borderStartWidth: 3,
                       borderColor: i === index ? p.accent : "transparent",

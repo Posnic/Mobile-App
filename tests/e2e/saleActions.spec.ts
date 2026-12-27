@@ -141,6 +141,14 @@ for (const width of [320, 390, 430]) {
       await shot("sale-more");
       await seller.click();
       const search = page.getByRole("textbox", { name: "Salesperson" });
+      for (let i = 0; i < 14; i++) await search.press("ArrowDown");
+      await expect(button("Seller 14")).toBeInViewport();
+      await expect(search).toBeInViewport();
+      await search.press("ArrowUp");
+      await search.press("Escape");
+      await expect(search).toBeHidden();
+      await id("sale-more").click();
+      await seller.click();
       await search.fill("LLER 1");
       await search.press("ArrowDown");
       await search.press("ArrowDown");
