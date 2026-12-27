@@ -150,11 +150,34 @@ console.log(
   initial.data.attributes.externalBuildState,
 );
 if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE") {
+  for (const previous of ["105001", number]) {
+    const rows = await request(
+      "builds?" +
+        new URLSearchParams({
+          "filter[app]": app,
+          "filter[version]": previous,
+          "fields[builds]":
+            "version,processingState,usesNonExemptEncryption,expired",
+        }),
+    );
+    for (const row of rows.data) {
+      const { version, processingState, usesNonExemptEncryption, expired } =
+        row.attributes;
+      console.log(
+        "Build metadata",
+        JSON.stringify({
+          version,
+          processingState,
+          usesNonExemptEncryption: usesNonExemptEncryption ?? null,
+          expired,
+        }),
+      );
+    }
+  }
   const privacy = await request(
-    "apps/" +
-      app +
-      "/appEncryptionDeclarations?" +
+    "appEncryptionDeclarations?" +
       new URLSearchParams({
+        "filter[app]": app,
         "fields[appEncryptionDeclarations]":
           "platform,appEncryptionDeclarationState,exempt,usesEncryption,containsProprietaryCryptography,containsThirdPartyCryptography",
         limit: "100",
@@ -181,30 +204,6 @@ if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE") {
         containsThirdPartyCryptography,
       }),
     );
-  }
-  for (const previous of ["105001", number]) {
-    const rows = await request(
-      "builds?" +
-        new URLSearchParams({
-          "filter[app]": app,
-          "filter[version]": previous,
-          "fields[builds]":
-            "version,processingState,usesNonExemptEncryption,expired",
-        }),
-    );
-    for (const row of rows.data) {
-      const { version, processingState, usesNonExemptEncryption, expired } =
-        row.attributes;
-      console.log(
-        "Build metadata",
-        JSON.stringify({
-          version,
-          processingState,
-          usesNonExemptEncryption: usesNonExemptEncryption ?? null,
-          expired,
-        }),
-      );
-    }
   }
 }
 if (initial.data.attributes[stateField] === "MISSING_EXPORT_COMPLIANCE")
