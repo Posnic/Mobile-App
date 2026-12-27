@@ -5245,8 +5245,13 @@ function Till() {
                           setDirectJobs(await repo.directPrintJobs());
                         }
                       } else {
-                        await printSale(lastSale, shop, state.settings, t);
-                        setNotice("printed");
+                        const result = await printSale(
+                          lastSale,
+                          shop,
+                          state.settings,
+                          t,
+                        );
+                        setNotice(result === "dismissed" ? "" : "printed");
                       }
                     }),
                   false,
