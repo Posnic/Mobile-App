@@ -50,6 +50,16 @@ export function SaleSheet({
   const discountInput = React.useRef<TextInput>(null);
   // On Android the dialog needs its own window focus before requesting the keypad.
   const waitForDialog = Platform.OS === "android" && initial === "discount";
+  const [dialogShown, setDialogShown] = useState(false);
+  React.useEffect(() => {
+    if (!waitForDialog || !dialogShown) return;
+    // Android fires onShow before the slide animation has given the IME its window.
+    const timer = setTimeout(() => {
+      const field = discountInput.current;
+      if (field && !field.isFocused()) field.focus();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [dialogShown, waitForDialog]);
   const [panel, setPanel] = useState(initial),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -136,10 +146,7 @@ export function SaleSheet({
       transparent
       animationType="slide"
       visible
-      onShow={() => {
-        if (waitForDialog && panel === "discount")
-          requestAnimationFrame(() => discountInput.current?.focus());
-      }}
+      onShow={waitForDialog ? () => setDialogShown(true) : undefined}
       onRequestClose={() => !busy && onClose()}
     >
       <KeyboardAvoidingView
