@@ -98,6 +98,12 @@ for (const width of [320, 390, 430]) {
           ),
         ).toBe(0);
       };
+      await expect(
+        page.getByText("Popular items", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByTestId("all-items")).toContainText("View all");
+      await expect(page.getByTestId("item-coffee")).toBeInViewport();
+      await expect(page.getByTestId("view-cart")).toBeDisabled();
       await shot("sell");
       await launch.click();
       const amount = page.getByTestId("quick-amount");
@@ -107,6 +113,16 @@ for (const width of [320, 390, 430]) {
         page.getByRole("textbox", { name: /Description/ }),
       ).toBeFocused();
       await expect(page.getByTestId("quick-record")).toContainText("3.45");
+      const details = page.getByRole("textbox", { name: /Description/ });
+      const zero = page.getByRole("button", { name: "0", exact: true });
+      await expect(details).toBeInViewport({ ratio: 0.99 });
+      const keyBox = await zero.boundingBox();
+      expect((await details.boundingBox())!.y).toBeGreaterThanOrEqual(
+        keyBox!.y + keyBox!.height,
+      );
+      await expect(page.getByTestId("quick-record")).toBeInViewport({
+        ratio: 0.99,
+      });
       await shot("quick");
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("receipt-number")).toBeVisible();

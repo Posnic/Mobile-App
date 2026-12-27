@@ -180,6 +180,10 @@ export class PosnicApi {
       receiptCounter: _counter,
       ...payload
     } = sale;
+    payload.cart = {
+      ...sale.cart,
+      lines: sale.cart.lines.map(({ staffNote: _staffNote, ...line }) => line),
+    };
     const result = z
       .union([
         z.object({ status: z.enum(["creating", "checking", "cancelled"]) }),
@@ -220,6 +224,10 @@ export class PosnicApi {
       timeZone: _zone,
       ...payload
     } = sale;
+    payload.cart = {
+      ...sale.cart,
+      lines: sale.cart.lines.map(({ staffNote: _staffNote, ...line }) => line),
+    };
     const response = z
       .object({
         saleId: z.string(),

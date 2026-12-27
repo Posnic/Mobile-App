@@ -550,7 +550,15 @@
     "selectCounter": "கவுண்டரைத் தேர்ந்தெடுக்கவும்",
     "counterUnavailable": "கவுண்டர் தயாராக இல்லை. அச்சுப்பொறியைச் சரிபார்த்து புதுப்பிக்கவும்.",
     "checkCounter": "சரிபார்த்துச் சேமி",
-    "counterSearch": "கவுண்டர்களைத் தேடு"
+    "counterSearch": "கவுண்டர்களைத் தேடு",
+    "popularItems": "பிரபலமான பொருட்கள்",
+    "viewAll": "அனைத்தையும் காண்க",
+    "scanBarcode": "பார்கோடை ஸ்கேன் செய்",
+    "paymentLabel": "கட்டணம்",
+    "staffNote": "ஊழியர் குறிப்பு",
+    "addSale": "விற்பனையில் சேர்",
+    "lookupLabel": "புகைப்படம் மூலம் பொருளைத் தேடு",
+    "labelGallery": "புகைப்படத்தைத் தேர்வு செய்"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -1101,7 +1109,15 @@
     "selectCounter": "काउंटर चुनें",
     "counterUnavailable": "काउंटर तैयार नहीं है। प्रिंटर जाँचें और रीफ़्रेश करें।",
     "checkCounter": "जाँचें और सहेजें",
-    "counterSearch": "काउंटर खोजें"
+    "counterSearch": "काउंटर खोजें",
+    "popularItems": "लोकप्रिय आइटम",
+    "viewAll": "सभी देखें",
+    "scanBarcode": "बारकोड स्कैन करें",
+    "paymentLabel": "भुगतान",
+    "staffNote": "कर्मचारी नोट",
+    "addSale": "बिक्री में जोड़ें",
+    "lookupLabel": "फ़ोटो से आइटम खोजें",
+    "labelGallery": "फ़ोटो चुनें"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1652,7 +1668,15 @@
     "selectCounter": "കൗണ്ടർ തിരഞ്ഞെടുക്കുക",
     "counterUnavailable": "കൗണ്ടർ തയ്യാറല്ല. പ്രിന്റർ പരിശോധിച്ച് പുതുക്കുക.",
     "checkCounter": "പരിശോധിച്ച് സൂക്ഷിക്കുക",
-    "counterSearch": "കൗണ്ടർ തിരയുക"
+    "counterSearch": "കൗണ്ടർ തിരയുക",
+    "popularItems": "ജനപ്രിയ ഇനങ്ങൾ",
+    "viewAll": "എല്ലാം കാണുക",
+    "scanBarcode": "ബാർകോഡ് സ്കാൻ ചെയ്യുക",
+    "paymentLabel": "പേയ്‌മെന്റ്",
+    "staffNote": "ജീവനക്കാരുടെ കുറിപ്പ്",
+    "addSale": "വിൽപ്പനയിൽ ചേർക്കുക",
+    "lookupLabel": "ഫോട്ടോ ഉപയോഗിച്ച് ഇനം കണ്ടെത്തുക",
+    "labelGallery": "ഫോട്ടോ തിരഞ്ഞെടുക്കുക"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -2203,7 +2227,15 @@
     "selectCounter": "ಕೌಂಟರ್ ಆಯ್ಕೆ ಮಾಡಿ",
     "counterUnavailable": "ಕೌಂಟರ್ ಸಿದ್ಧವಿಲ್ಲ. ಪ್ರಿಂಟರ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ರಿಫ್ರೆಶ್ ಮಾಡಿ.",
     "checkCounter": "ಪರಿಶೀಲಿಸಿ ಉಳಿಸಿ",
-    "counterSearch": "ಕೌಂಟರ್ ಹುಡುಕಿ"
+    "counterSearch": "ಕೌಂಟರ್ ಹುಡುಕಿ",
+    "popularItems": "ಜನಪ್ರಿಯ ವಸ್ತುಗಳು",
+    "viewAll": "ಎಲ್ಲವನ್ನೂ ನೋಡಿ",
+    "scanBarcode": "ಬಾರ್‌ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
+    "paymentLabel": "ಪಾವತಿ",
+    "staffNote": "ಸಿಬ್ಬಂದಿ ಟಿಪ್ಪಣಿ",
+    "addSale": "ಮಾರಾಟಕ್ಕೆ ಸೇರಿಸಿ",
+    "lookupLabel": "ಫೋಟೋ ಮೂಲಕ ವಸ್ತುವನ್ನು ಹುಡುಕಿ",
+    "labelGallery": "ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2754,7 +2786,15 @@
     "selectCounter": "కౌంటర్ ఎంచుకోండి",
     "counterUnavailable": "కౌంటర్ సిద్ధంగా లేదు. ప్రింటర్ తనిఖీ చేసి రిఫ్రెష్ చేయండి.",
     "checkCounter": "తనిఖీ చేసి సేవ్ చేయండి",
-    "counterSearch": "కౌంటర్ శోధించండి"
+    "counterSearch": "కౌంటర్ శోధించండి",
+    "popularItems": "ప్రసిద్ధ వస్తువులు",
+    "viewAll": "అన్నీ చూడండి",
+    "scanBarcode": "బార్‌కోడ్ స్కాన్ చేయండి",
+    "paymentLabel": "చెల్లింపు",
+    "staffNote": "సిబ్బంది గమనిక",
+    "addSale": "అమ్మకానికి జోడించండి",
+    "lookupLabel": "ఫోటోతో వస్తువును కనుగొనండి",
+    "labelGallery": "ఫోటో ఎంచుకోండి"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -3305,7 +3345,15 @@
     "selectCounter": "කවුන්ටරය තෝරන්න",
     "counterUnavailable": "කවුන්ටරය සූදානම් නැත. මුද්‍රණ යන්ත්‍රය පරීක්ෂා කර නැවුම් කරන්න.",
     "checkCounter": "පරීක්ෂා කර සුරකින්න",
-    "counterSearch": "කවුන්ටර සොයන්න"
+    "counterSearch": "කවුන්ටර සොයන්න",
+    "popularItems": "ජනප්‍රිය අයිතම",
+    "viewAll": "සියල්ල බලන්න",
+    "scanBarcode": "බාර්කෝඩය ස්කෑන් කරන්න",
+    "paymentLabel": "ගෙවීම",
+    "staffNote": "කාර්ය මණ්ඩල සටහන",
+    "addSale": "විකිණීමට එක් කරන්න",
+    "lookupLabel": "ඡායාරූපයකින් අයිතමයක් සොයන්න",
+    "labelGallery": "ඡායාරූපයක් තෝරන්න"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3856,7 +3904,15 @@
     "selectCounter": "काउन्टर छान्नुहोस्",
     "counterUnavailable": "काउन्टर तयार छैन। प्रिन्टर जाँचेर रिफ्रेस गर्नुहोस्।",
     "checkCounter": "जाँचेर बचत गर्नुहोस्",
-    "counterSearch": "काउन्टर खोज्नुहोस्"
+    "counterSearch": "काउन्टर खोज्नुहोस्",
+    "popularItems": "लोकप्रिय वस्तुहरू",
+    "viewAll": "सबै हेर्नुहोस्",
+    "scanBarcode": "बारकोड स्क्यान गर्नुहोस्",
+    "paymentLabel": "भुक्तानी",
+    "staffNote": "कर्मचारी टिप्पणी",
+    "addSale": "बिक्रीमा थप्नुहोस्",
+    "lookupLabel": "फोटोबाट वस्तु खोज्नुहोस्",
+    "labelGallery": "फोटो छान्नुहोस्"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -4408,7 +4464,15 @@
     "selectCounter": "اختر نقطة البيع",
     "counterUnavailable": "لم تؤكد نقطة البيع الجاهزية. افحص الطابعة وحدّث القائمة.",
     "checkCounter": "تحقق واحفظ",
-    "counterSearch": "ابحث عن نقطة بيع"
+    "counterSearch": "ابحث عن نقطة بيع",
+    "popularItems": "الأصناف الشائعة",
+    "viewAll": "عرض الكل",
+    "scanBarcode": "مسح الباركود",
+    "paymentLabel": "الدفع",
+    "staffNote": "ملاحظة للموظفين",
+    "addSale": "إضافة إلى البيع",
+    "lookupLabel": "البحث عن صنف بالصورة",
+    "labelGallery": "اختيار صورة"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4959,7 +5023,15 @@
     "selectCounter": "Choisir une caisse",
     "counterUnavailable": "Caisse non confirmée. Vérifiez l’imprimante et actualisez.",
     "checkCounter": "Vérifier et enregistrer",
-    "counterSearch": "Rechercher une caisse"
+    "counterSearch": "Rechercher une caisse",
+    "popularItems": "Articles populaires",
+    "viewAll": "Tout voir",
+    "scanBarcode": "Scanner le code-barres",
+    "paymentLabel": "Paiement",
+    "staffNote": "Note interne",
+    "addSale": "Ajouter à la vente",
+    "lookupLabel": "Rechercher un article par photo",
+    "labelGallery": "Choisir une photo"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -5510,7 +5582,15 @@
     "selectCounter": "Elegir caja",
     "counterUnavailable": "La caja no ha confirmado que esté lista. Revise la impresora y actualice.",
     "checkCounter": "Verificar y guardar",
-    "counterSearch": "Buscar cajas"
+    "counterSearch": "Buscar cajas",
+    "popularItems": "Artículos populares",
+    "viewAll": "Ver todo",
+    "scanBarcode": "Escanear código de barras",
+    "paymentLabel": "Pago",
+    "staffNote": "Nota interna",
+    "addSale": "Añadir a la venta",
+    "lookupLabel": "Buscar un artículo por foto",
+    "labelGallery": "Elegir foto"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -6061,7 +6141,15 @@
     "selectCounter": "Escolher caixa",
     "counterUnavailable": "Caixa sem confirmação. Verifique a impressora e atualize.",
     "checkCounter": "Verificar e guardar",
-    "counterSearch": "Pesquisar caixas"
+    "counterSearch": "Pesquisar caixas",
+    "popularItems": "Itens populares",
+    "viewAll": "Ver tudo",
+    "scanBarcode": "Ler código de barras",
+    "paymentLabel": "Pagamento",
+    "staffNote": "Nota interna",
+    "addSale": "Adicionar à venda",
+    "lookupLabel": "Encontrar um item por foto",
+    "labelGallery": "Escolher foto"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -6612,7 +6700,15 @@
     "selectCounter": "Pilih kasir",
     "counterUnavailable": "Kasir belum siap. Periksa printer dan muat ulang.",
     "checkCounter": "Periksa dan simpan",
-    "counterSearch": "Cari kasir"
+    "counterSearch": "Cari kasir",
+    "popularItems": "Item populer",
+    "viewAll": "Lihat semua",
+    "scanBarcode": "Pindai kode batang",
+    "paymentLabel": "Pembayaran",
+    "staffNote": "Catatan staf",
+    "addSale": "Tambahkan ke penjualan",
+    "lookupLabel": "Cari item dari foto",
+    "labelGallery": "Pilih foto"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -7163,7 +7259,15 @@
     "selectCounter": "เลือกเคาน์เตอร์",
     "counterUnavailable": "เคาน์เตอร์ยังไม่ยืนยัน ตรวจสอบเครื่องพิมพ์แล้วรีเฟรช",
     "checkCounter": "ตรวจสอบและบันทึก",
-    "counterSearch": "ค้นหาเคาน์เตอร์"
+    "counterSearch": "ค้นหาเคาน์เตอร์",
+    "popularItems": "สินค้ายอดนิยม",
+    "viewAll": "ดูทั้งหมด",
+    "scanBarcode": "สแกนบาร์โค้ด",
+    "paymentLabel": "การชำระเงิน",
+    "staffNote": "หมายเหตุพนักงาน",
+    "addSale": "เพิ่มในการขาย",
+    "lookupLabel": "ค้นหาสินค้าด้วยภาพถ่าย",
+    "labelGallery": "เลือกรูป"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -7714,7 +7818,15 @@
     "selectCounter": "Kasse auswählen",
     "counterUnavailable": "Keine Bestätigung. Drucker prüfen und aktualisieren.",
     "checkCounter": "Prüfen und speichern",
-    "counterSearch": "Kassen suchen"
+    "counterSearch": "Kassen suchen",
+    "popularItems": "Beliebte Artikel",
+    "viewAll": "Alle anzeigen",
+    "scanBarcode": "Barcode scannen",
+    "paymentLabel": "Zahlung",
+    "staffNote": "Interne Notiz",
+    "addSale": "Zum Verkauf hinzufügen",
+    "lookupLabel": "Artikel per Foto finden",
+    "labelGallery": "Foto auswählen"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -8265,7 +8377,15 @@
     "selectCounter": "Chagua kaunta",
     "counterUnavailable": "Kaunta haijathibitisha. Angalia kichapishi na uonyeshe upya.",
     "checkCounter": "Kagua na uhifadhi",
-    "counterSearch": "Tafuta kaunta"
+    "counterSearch": "Tafuta kaunta",
+    "popularItems": "Bidhaa maarufu",
+    "viewAll": "Ona zote",
+    "scanBarcode": "Changanua msimbopau",
+    "paymentLabel": "Malipo",
+    "staffNote": "Dokezo la wafanyakazi",
+    "addSale": "Ongeza kwenye mauzo",
+    "lookupLabel": "Tafuta bidhaa kwa picha",
+    "labelGallery": "Chagua picha"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -8816,7 +8936,15 @@
     "selectCounter": "Kassa kiezen",
     "counterUnavailable": "Geen bevestiging. Controleer de printer en vernieuw.",
     "checkCounter": "Controleren en opslaan",
-    "counterSearch": "Kassa zoeken"
+    "counterSearch": "Kassa zoeken",
+    "popularItems": "Populaire artikelen",
+    "viewAll": "Alles bekijken",
+    "scanBarcode": "Barcode scannen",
+    "paymentLabel": "Betaling",
+    "staffNote": "Interne notitie",
+    "addSale": "Aan verkoop toevoegen",
+    "lookupLabel": "Artikel zoeken met foto",
+    "labelGallery": "Foto kiezen"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -9367,6 +9495,14 @@
     "selectCounter": "Scegli cassa",
     "counterUnavailable": "Conferma non ricevuta. Controlla la stampante e aggiorna.",
     "checkCounter": "Verifica e salva",
-    "counterSearch": "Cerca casse"
+    "counterSearch": "Cerca casse",
+    "popularItems": "Articoli popolari",
+    "viewAll": "Vedi tutti",
+    "scanBarcode": "Scansiona codice a barre",
+    "paymentLabel": "Pagamento",
+    "staffNote": "Nota interna",
+    "addSale": "Aggiungi alla vendita",
+    "lookupLabel": "Trova un articolo tramite foto",
+    "labelGallery": "Scegli foto"
   }
 }

@@ -260,7 +260,9 @@ test("quick amount keeps digits, edits and cents entered before the next render"
       button.click();
     }
   });
-  await expect(page.getByText("₹123.45", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("quick-amount")).toHaveValue("123.45");
+  const total = page.getByText("Total", { exact: true }).locator("..");
+  await expect(total.getByText("₹123.45", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await expect(page.getByTestId("take-payment")).toContainText("₹123.45");
   await page.getByTestId("take-payment").click();
