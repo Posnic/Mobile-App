@@ -4,6 +4,7 @@ for (const width of [320, 390, 430]) {
   test(
     "discounts, private notes and branch staff survive reopen " + width,
     async ({ page }, info) => {
+      const percentSale = width === 390;
       await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
       const shop = {
         ...trainingShop,
@@ -28,7 +29,7 @@ for (const width of [320, 390, 430]) {
         const url = route.request().url();
         if (url.endsWith("/mobile/v1/sales")) {
           const { sale } = route.request().postDataJSON();
-          expect(sale.total).toBe(1700);
+          expect(sale.total).toBe(percentSale ? 1440 : 1700);
           expect(sale.cart.details.sellerId).toBe("credit12");
           expect(sale.cart.details.receiptNote).toBe("Gift wrap");
           expect(sale.staffId).toBe(shop.staffId);
@@ -114,22 +115,34 @@ for (const width of [320, 390, 430]) {
       await id("view-cart").click();
       await button("Item actions · Soap").click();
       await button("Item discount").click();
-      await button("%").click();
-      await page.getByLabel("Discount", { exact: true }).fill("10");
+      if (!percentSale) await button("%").click();
+      await page
+        .getByRole("textbox", { name: "Discount", exact: true })
+        .fill(percentSale ? "2" : "10");
       await button("Apply").click();
-      await expect(id("take-payment")).toContainText("19");
+      await expect(id("take-payment")).toContainText(percentSale ? "18" : "19");
       await id("sale-discount").click();
-      await page.getByLabel("Discount", { exact: true }).fill("2");
+      if (percentSale) await button("%").click();
+      await page
+        .getByRole("textbox", { name: "Discount", exact: true })
+        .fill(percentSale ? "20" : "2");
       await button("Apply").click();
-      await expect(id("take-payment")).toContainText("17");
+      await expect(id("take-payment")).toContainText(
+        percentSale ? "14.40" : "17",
+      );
       await id("sale-discount").click();
       await button("Clear").click();
-      await expect(id("take-payment")).toContainText("19");
+      await expect(id("take-payment")).toContainText(percentSale ? "18" : "19");
       await expect(button("Item actions · Soap")).toBeVisible();
       await id("sale-discount").click();
-      await page.getByLabel("Discount", { exact: true }).fill("2");
+      if (percentSale) await button("%").click();
+      await page
+        .getByRole("textbox", { name: "Discount", exact: true })
+        .fill(percentSale ? "20" : "2");
       await button("Apply").click();
-      await expect(id("take-payment")).toContainText("17");
+      await expect(id("take-payment")).toContainText(
+        percentSale ? "14.40" : "17",
+      );
       await id("sale-note").click();
       await page.getByLabel("Note on receipt").fill("Gift wrap");
       await page.getByLabel(/Staff only/).fill("PRIVATE948");
@@ -156,11 +169,26 @@ for (const width of [320, 390, 430]) {
       await search.press("Enter");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(button("Seller 12")).toBeVisible();
+      await expect(id("cart-item-discount")).toContainText(
+        percentSale ? "−£2" : "−£1",
+      );
+      await expect(id("cart-sale-discount")).toContainText(
+        percentSale ? "−£3.60" : "−£2",
+      );
+      await expect(id("cart-summary")).toContainText(
+        percentSale ? "£14.40" : "£17",
+      );
+      await expect(id("sale-discount")).toHaveAttribute(
+        "aria-label",
+        percentSale ? "Sale discount · £3.60" : "Sale discount · £2",
+      );
       await shot("assigned");
       await page.reload();
       await id("view-cart").click();
       await expect(button("Seller 12")).toBeVisible();
-      await expect(id("saved-total")).toContainText("£3");
+      await expect(id("saved-total")).toContainText(
+        percentSale ? "£5.60" : "£3",
+      );
       await expect(id("sale-note")).toContainText("✓");
       await expect(id("take-payment")).toBeInViewport();
       await shot("basket");
@@ -169,7 +197,7 @@ for (const width of [320, 390, 430]) {
       await id("cash-received").fill("20");
       await shot("payment");
       await id("finish-cash").click();
-      await expect(id("change-due")).toContainText("3");
+      await expect(id("change-due")).toContainText(percentSale ? "5.60" : "3");
       await expect(page.getByText("PRIVATE948")).toHaveCount(0);
       await shot("receipt");
       const resume = async () => {
@@ -220,7 +248,7 @@ test("Quick sale More applies a percentage without creating a basket and keeps t
   await page.getByTestId("quick-more").click();
   await page.getByRole("button", { name: "Sale discount" }).click();
   await page.getByRole("button", { name: "%", exact: true }).click();
-  await page.getByLabel("Discount", { exact: true }).fill("10");
+  await page.getByRole("textbox", { name: "Discount", exact: true }).fill("10");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByTestId("quick-record")).toContainText("18");
   await page.getByRole("tab", { name: "Staff note" }).click();

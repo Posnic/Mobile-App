@@ -2111,93 +2111,129 @@ function Till() {
       sale = cart.lines.reduce((s, l) => s + (l.savings?.sale ?? 0), 0);
     return { item, sale, saved: item + sale };
   };
+  const savingsColor = dark ? "#88E5C1" : "#087353";
   const saleTools = () => {
     if (
       !state?.cart.lines.length ||
-      !shop ||
+      !shop?.permissions.sell ||
       state.cart.tenderPlan ||
-      !shop.permissions.sell ||
       locked
     )
       return null;
     const d = state.cart.details,
       policy = shop.saleActions;
-    const summary = summaryOf(state.cart);
-    const policySeller = policy?.people?.find(
-      (a) => a.id === (d?.sellerId ?? policy.defaultId),
+    const { saved, sale } = summaryOf(state.cart);
+    const seller = policy?.people?.find(
+      (person) => person.id === (d?.sellerId ?? policy.defaultId),
     );
+    const actions: {
+      key: "discount" | "note" | "more";
+      glyph: IconName;
+      active?: boolean;
+    }[] = [];
+    if (policy?.discount)
+      actions.push({ key: "discount", glyph: "tag", active: !!d?.discount });
+    if (policy)
+      actions.push({
+        key: "note",
+        glyph: "file-text",
+        active: !!(d?.receiptNote || d?.staffNote),
+      });
+    actions.push({ key: "more", glyph: "more-horizontal" });
+    const open = (key: Panel) => {
+      Keyboard.dismiss();
+      setPanel({ key, cart: state.cart.id });
+    };
     return (
-      <View style={{ gap: 5 }}>
-        {(!!summary.saved || policySeller) && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {!!summary.saved && (
+      <View style={{ gap: 6, marginBottom: 4 }}>
+        {(!!saved || seller) && (
+          <View
+            style={{
+              flexDirection: "row",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            {!!saved && (
               <Pressable
                 accessibilityRole="button"
                 testID="saved-total"
-                onPress={() => setPanel({ cart: state.cart.id, key: "more" })}
-                style={{
-                  backgroundColor: palette.soft,
-                  borderRadius: 10,
-                  paddingHorizontal: 10,
-                  minHeight: 48,
-                  justifyContent: "center",
-                }}
+                disabled={busy}
+                onPress={() => open("more")}
+                style={styles.saleStatus}
               >
-                <Text style={{ color: palette.accent }}>
-                  {t("savedTotal")} {money(summary.saved)}
+                <TillIcon name="check-circle" size={16} color={savingsColor} />
+                <Text
+                  style={{
+                    color: savingsColor,
+                    fontWeight: "700",
+                    flexShrink: 1,
+                  }}
+                >
+                  {t("savedTotal")} {money(saved)}
                 </Text>
               </Pressable>
             )}
-            {policySeller && (
+            {seller && (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setPanel({ cart: state.cart.id, key: "person" })}
-                style={{
-                  maxWidth: "100%",
-                  backgroundColor: palette.soft,
-                  borderRadius: 10,
-                  paddingHorizontal: 10,
-                  minHeight: 48,
-                  justifyContent: "center",
-                }}
+                accessibilityLabel={seller.name}
+                accessibilityHint={t("salesperson")}
+                disabled={busy}
+                onPress={() => open("person")}
+                style={styles.saleStatus}
               >
-                <Text style={{ color: palette.accent }}>
-                  {policySeller.name}
+                <TillIcon name="user" size={16} color={palette.muted} />
+                <Text
+                  numberOfLines={1}
+                  style={{ color: palette.ink, flexShrink: 1 }}
+                >
+                  {seller.name}
                 </Text>
+                <TillIcon
+                  name="chevron-right"
+                  size={15}
+                  color={palette.muted}
+                />
               </Pressable>
             )}
           </View>
         )}
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          {(["discount", "note", "more"] as const).map((key) => (
+        <View style={{ flexDirection: "row", gap: 7 }}>
+          {actions.map(({ key, glyph, active }) => (
             <Pressable
               key={key}
               testID={"sale-" + key}
               accessibilityRole="button"
+              accessibilityLabel={
+                key === "discount" && sale > 0
+                  ? t("saleDiscount") + " · " + money(sale)
+                  : t(key)
+              }
+              accessibilityState={{ selected: !!active }}
               disabled={busy}
-              onPress={() => {
-                Keyboard.dismiss();
-                setPanel({ key, cart: state.cart.id });
-              }}
-              style={{
-                flex: 1,
-                backgroundColor: palette.soft,
-                borderRadius: 10,
-                minHeight: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+              onPress={() => open(key)}
+              style={({ pressed }) => [
+                styles.saleTool,
+                active && {
+                  backgroundColor: palette.soft,
+                  borderColor: palette.accent,
+                },
+                pressed && styles.pressed,
+              ]}
             >
+              <TillIcon name={glyph} size={17} color={palette.accent} />
               <Text
                 style={{
-                  color: palette.accent,
+                  color: active ? palette.accent : palette.ink,
                   fontWeight: "600",
                   textAlign: "center",
+                  flexShrink: 1,
                 }}
               >
-                {key === "more" ? "••• " : ""}
                 {t(key)}
-                {key === "note" && (d?.staffNote || d?.receiptNote) ? " ✓" : ""}
+                {key === "note" && active ? " ✓" : ""}
               </Text>
             </Pressable>
           ))}
@@ -2323,6 +2359,58 @@ function Till() {
       />
     );
   };
+  const cartSummary = () => {
+    const { items, item, sale, addedTax } = saleBreakdown(state!.cart.lines);
+    const saved = item + sale;
+    const summaryRow = (label: string, value: number, id?: string) => {
+      const color = id ? savingsColor : palette.muted;
+      return (
+        <View testID={id} style={styles.summaryRow}>
+          <Text style={{ color, flex: 1 }}>{label}</Text>
+          <Text style={{ color, fontWeight: "600", maxWidth: "60%" }}>
+            {id ? "−" : ""}
+            {money(value)}
+          </Text>
+        </View>
+      );
+    };
+    return (
+      <View testID="cart-summary" style={styles.cartSummary}>
+        {saved > 0 && summaryRow(t("items"), items)}
+        {item > 0 && summaryRow(t("itemSavings"), item, "cart-item-discount")}
+        {sale > 0 && summaryRow(t("saleDiscount"), sale, "cart-sale-discount")}
+        {sum.tax > 0 && (
+          <>
+            {(!saved || sum.tax !== addedTax) &&
+              summaryRow(t("subtotal"), sum.total - sum.tax)}
+            {summaryRow(t("tax"), sum.tax)}
+          </>
+        )}
+        <View
+          style={[
+            styles.summaryRow,
+            (saved > 0 || sum.tax > 0) && {
+              borderTopWidth: 1,
+              borderTopColor: palette.line,
+              paddingTop: 10,
+            },
+          ]}
+        >
+          <Text style={[styles.value, { flex: 1 }]}>{t("total")}</Text>
+          <Text
+            style={{
+              fontSize: 21,
+              fontWeight: "700",
+              color: palette.ink,
+              maxWidth: "65%",
+            }}
+          >
+            {money(sum.total)}
+          </Text>
+        </View>
+      </View>
+    );
+  };
   const cartView = (inline = false) => (
     <>
       {state!.cart.lines.map((line) => (
@@ -2331,13 +2419,21 @@ function Till() {
           style={[
             styles.cartLine,
             !inline && {
-              flexDirection: "column",
-              alignItems: "stretch",
-              gap: 6,
+              alignItems: "center",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 8,
+              paddingVertical: 10,
             },
           ]}
         >
-          <View style={inline ? { flex: 1 } : undefined}>
+          <View
+            style={
+              inline
+                ? { flex: 1 }
+                : { flexGrow: 1, flexBasis: 132, minWidth: 0 }
+            }
+          >
             <View style={styles.searchRow}>
               <Pressable
                 accessibilityRole="button"
@@ -2355,7 +2451,10 @@ function Till() {
                     accessibilityLabel={
                       t("itemDiscount") + " " + money(line.savings.item)
                     }
-                    style={[styles.small, { color: palette.accent }]}
+                    style={[
+                      styles.small,
+                      { color: savingsColor, fontWeight: "600" },
+                    ]}
                   >
                     −{money(line.savings.item)}
                   </Text>
@@ -2364,7 +2463,7 @@ function Till() {
                   <Text style={styles.small}>{t("note")} ✓</Text>
                 )}
               </Pressable>
-              {!inline && (
+              {!inline && dimensions.width < 360 && (
                 <Text style={styles.value}>{money(itemTotal(line))}</Text>
               )}
             </View>
@@ -2372,10 +2471,15 @@ function Till() {
               <Text style={styles.small}>{t("staffNote")} ✓</Text>
             )}
 
-            <Text style={styles.small}>
-              {line.adjustment ? money(line.adjustment.original) + " → " : ""}
-              {money(line.price)}
-            </Text>
+            {line.quantity !== 1 ||
+            line.adjustment ||
+            line.savings?.item ||
+            line.price !== itemTotal(line) ? (
+              <Text style={styles.small}>
+                {line.adjustment ? money(line.adjustment.original) + " → " : ""}
+                {money(line.price)}
+              </Text>
+            ) : null}
             {inline && (
               <Text style={styles.value}>{money(itemTotal(line))}</Text>
             )}
@@ -2403,7 +2507,7 @@ function Till() {
             style={[
               styles.quantity,
               !inline && {
-                alignSelf: "flex-start",
+                maxWidth: "100%",
                 backgroundColor: palette.soft,
                 borderRadius: 14,
                 gap: 0,
@@ -2444,15 +2548,19 @@ function Till() {
               () => void run(() => repo!.quantity(line.id, 1)),
             )}
           </View>
+          {!inline && dimensions.width >= 360 && (
+            <Text
+              style={[
+                styles.value,
+                { minWidth: 54, maxWidth: "100%", textAlign: "right" },
+              ]}
+            >
+              {money(itemTotal(line))}
+            </Text>
+          )}
         </View>
       ))}
-      {!inline && (
-        <>
-          {sum.tax > 0 && row(t("subtotal"), money(sum.total - sum.tax))}
-          {sum.tax > 0 && row(t("tax"), money(sum.tax))}
-          {row(t("total"), money(sum.total))}
-        </>
-      )}
+      {!inline && cartSummary()}
     </>
   );
 
@@ -7842,6 +7950,39 @@ function makeStyles(p: {
     },
     connectionTools: { flexDirection: "row", gap: 10 },
     inputFocused: { borderColor: p.accent, backgroundColor: p.paper },
+    summaryRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+    },
+    saleStatus: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      flexShrink: 1,
+      gap: 6,
+    },
+    saleTool: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 5,
+      minHeight: 48,
+      paddingHorizontal: 4,
+      paddingVertical: 6,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: p.line,
+      backgroundColor: p.paper,
+    },
+    cartSummary: {
+      backgroundColor: p.soft,
+      padding: 14,
+      borderRadius: 16,
+      gap: 8,
+    },
     checkoutDock: {
       paddingHorizontal: 16,
       paddingTop: 10,
