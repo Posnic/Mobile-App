@@ -1212,6 +1212,20 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await addStock.click();
   await expect(scan).toBeFocused();
   expect(writes).toBe(3);
+  await page.keyboard.type("beans");
+  await expect(scan).toHaveValue("beans");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("button", { name: "Warehouse beans · 00123", exact: true })
+    .click();
+  await expect(qty).toBeFocused();
+  await qty.fill("2");
+  await page.keyboard.press("Enter");
+  await expect(scan).toBeFocused();
+  await expect(scan).toHaveValue("");
+  await page.keyboard.type("00123");
+  await expect(scan).toHaveValue("00123");
+  expect(writes).toBe(4);
   await page.getByRole("tab", { name: "Sell", exact: true }).click();
   await expect(page.getByTestId("item-" + "c".repeat(24))).toBeVisible();
 });

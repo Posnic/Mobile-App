@@ -64,13 +64,34 @@ export function QuickStock({
   const numberField = useRef<TextInput>(null);
   const scanner = useRef<TextInput>(null);
   React.useEffect(() => {
-    if (!page) return;
-    const frame = requestAnimationFrame(() => {
-      if (item) numberField.current?.focus();
-      else if (item === undefined) scanner.current?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [item, page]);
+    if (!page || camera || item === null) return;
+    const field = item ? numberField.current : scanner.current;
+    if (!field) return;
+    // Android can keep the submitted numeric editor as the IME target even
+    // when the scanner already has a caret. Finish dismissal before refocus.
+    let frame: number | undefined;
+    const focus = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        if (
+          Platform.OS !== "android" ||
+          !TextInput.State.currentlyFocusedInput()
+        )
+          field.focus();
+      });
+    };
+    const wait = Platform.OS === "android" && !item && Keyboard.isVisible();
+    const subscription = wait
+      ? Keyboard.addListener("keyboardDidHide", focus)
+      : undefined;
+    const timer = wait ? setTimeout(focus, 350) : undefined;
+    if (!wait) focus();
+    return () => {
+      subscription?.remove();
+      if (timer !== undefined) clearTimeout(timer);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [item, page, camera]);
   const quantityBurst = useRef({ time: 0, count: 0 });
   const [permission, ask] = useScanPermission(t);
   const lock = useRef(false),
@@ -102,6 +123,7 @@ export function QuickStock({
     }
   }
   function reset() {
+    if (Platform.OS === "android") Keyboard.dismiss();
     pending.current = null;
     revision.current++;
     setCategory("");
@@ -140,6 +162,7 @@ export function QuickStock({
     }
     revision.current++;
     setChoices([]);
+    if (Platform.OS === "android") scanner.current?.blur();
     setItem(row);
     setCost(String(row?.cost ?? 0));
     setPrice(row ? String(row.selling) : "");
@@ -292,28 +315,35 @@ export function QuickStock({
           {message}
         </Text>
       )}
+      {/* Keep the Android scanner mounted between items so the input
+          connection belongs to the same native editor on every scan. */}
+      {page && (Platform.OS === "android" || item === undefined) && (
+        <TextInput
+          autoFocus={Platform.OS !== "android"}
+          style={[style, (camera || item !== undefined) && { display: "none" }]}
+          ref={scanner}
+          onFocus={() => setCamera(false)}
+          accessibilityLabel="Barcode"
+          autoCorrect={false}
+          autoCapitalize="none"
+          blurOnSubmit={false}
+          submitBehavior="submit"
+          placeholder="Scan barcode or search item"
+          value={scan}
+          onChangeText={(value) => {
+            if (item !== undefined || camera) return;
+            revision.current++;
+            setScan(value);
+            setChoices([]);
+          }}
+          onSubmitEditing={(e) => {
+            if (item === undefined && !camera) lookup(e.nativeEvent.text);
+          }}
+        />
+      )}
       {page &&
         (item === undefined ? (
           <>
-            <TextInput
-              autoFocus
-              style={[style, camera && { display: "none" }]}
-              ref={scanner}
-              onFocus={() => setCamera(false)}
-              accessibilityLabel="Barcode"
-              autoCorrect={false}
-              autoCapitalize="none"
-              blurOnSubmit={false}
-              submitBehavior="submit"
-              placeholder="Scan barcode or search item"
-              value={scan}
-              onChangeText={(value) => {
-                revision.current++;
-                setScan(value);
-                setChoices([]);
-              }}
-              onSubmitEditing={(e) => lookup(e.nativeEvent.text)}
-            />
             {!camera && button("Search", () => lookup(scan))}
             {button(camera ? t("close") : t("scan"), () =>
               run(async () => {
