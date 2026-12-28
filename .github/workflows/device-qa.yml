@@ -111,7 +111,7 @@ jobs:
           test -s /tmp/current-cert
           diff /tmp/previous-cert /tmp/current-cert
           VERSION=$(node -p 'require("./package.json").version')
-          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/android/quickstock-qa-$VERSION-131-arm64.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/android/quickstock-qa-$VERSION-132-arm64.apk"
           cd artifacts/android
           sha256sum *.apk > SHA256SUMS.txt
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT.txt

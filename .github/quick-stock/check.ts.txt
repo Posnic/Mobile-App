@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+test.use({ hasTouch: true, viewport: { width: 390, height: 620 } });
 test("QA training uses the Quick Stock screen without a server", async ({
   page,
 }) => {
@@ -26,17 +27,43 @@ test("QA training uses the Quick Stock screen without a server", async ({
   await qty.press("Enter");
   await expect(scan).toBeFocused();
   await expect(page.getByText(/QA Rice.*→ 12/)).toBeVisible();
+  await page.keyboard.type("rice");
+  await expect(scan).toHaveValue("rice");
+  await page.keyboard.press("Enter");
+  await choose("QA Rice · 00123");
+  await expect(
+    page.getByText("00123 · Food · QA-01", { exact: true }),
+  ).toBeVisible();
+  await qty.fill("1");
+  const tapFromQuantity = async (name: string) => {
+    await qty.focus();
+    const target = page.getByRole("button", { name, exact: true });
+    await target.scrollIntoViewIfNeeded();
+    await expect(qty).toBeFocused();
+    await target.tap();
+  };
+  await tapFromQuantity("Add Stock & Scan Next");
+  await expect(scan).toBeFocused();
+  await expect(page.getByText(/QA Rice.*→ 13/)).toBeVisible();
   await lookup("00090");
   await page.getByPlaceholder("Item name", { exact: true }).fill("QA Oats");
   await qty.fill("1.5");
   await choose("Fractional quantities");
   await page.getByLabel("Selling price", { exact: true }).fill("5.50");
-  await choose("Tax · Select ▾");
+  await tapFromQuantity("Tax · Select ▾");
   await choose("VAT");
+  await choose("Supplier · No supplier ▾");
+  const supplier = page.getByPlaceholder("Search Supplier");
+  await expect(supplier).toBeFocused();
+  await page.keyboard.type("pot 3");
+  await expect(supplier).toHaveValue("pot 3");
+  await choose("Depot 3");
   await choose("Create Item & Scan Next");
   await expect(scan).toBeFocused();
   await expect(page.getByText(/QA Oats.*→ 1\.5/)).toBeVisible();
-  await lookup("00090");
+  await lookup("oats");
+  await choose("QA Oats · 00090");
+  await expect(page.getByText("00090", { exact: true })).toBeVisible();
   await expect(qty).toBeFocused();
   await expect(page.getByText("QA Oats", { exact: true })).toBeVisible();
   expect(calls).toEqual([]);
