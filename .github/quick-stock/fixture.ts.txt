@@ -1,0 +1,171 @@
+import { z } from "zod";
+
+const suppliers = Array.from({ length: 13 }, (_, i) => ({
+  id: "s" + i,
+  name: "Depot " + (i + 1),
+}));
+const options = {
+  suppliers,
+  categories: [{ id: "food", name: "Food" }],
+  units: [{ id: "kg", name: "kg" }],
+  taxes: [{ id: "vat", name: "VAT", rate: 10 }],
+};
+const scope = {
+  shopId: "training",
+  branchId: "training-main",
+  staffId: "training-cashier",
+};
+const whole = z.number().int().nonnegative();
+const create = z.object({
+  name: z.string().trim().min(1),
+  barcode: z.string().min(1),
+  price: whole,
+  cost: whole,
+  opening: whole.positive(),
+  sku: z.string(),
+  unit: z.string(),
+  supplierId: z.string(),
+  categoryId: z.string(),
+  taxId: z.string(),
+  taxInclusive: z.boolean(),
+  weighed: z.boolean(),
+});
+const change = z.object({
+  itemId: z.string(),
+  quantity: whole.positive(),
+  mode: z.enum(["receive", "loss"]),
+  reason: z.string(),
+  supplierId: z.string(),
+  selling: whole.optional(),
+});
+const write = z
+  .object({ id: z.string().min(1), digits: z.literal(2) })
+  .and(z.union([z.object({ product: create }), change]));
+let serial = 0;
+function row(product: z.infer<typeof create>) {
+  const id = String(++serial).padStart(24, "0");
+  return {
+    id,
+    name: product.name,
+    barcode: product.barcode,
+    code: product.sku,
+    sku: product.sku,
+    unit: product.unit,
+    active: true,
+    tracked: true,
+    quantity: product.opening,
+    price: product.price,
+    selling: product.price / 100,
+    cost: product.cost / 100,
+    supplierId: product.supplierId,
+    supplierName:
+      suppliers.find((s) => s.id === product.supplierId)?.name || "",
+    categoryId: product.categoryId,
+    category: product.categoryId ? "Food" : "",
+    visual: "",
+    taxBps: product.taxId ? 1000 : 0,
+    taxInclusive: product.taxInclusive,
+    weighed: product.weighed,
+    ...(product.weighed ? { quantityScale: 1000 } : {}),
+    revision: id.padStart(64, "0"),
+    requiresConfiguration: false,
+  };
+}
+const items = [
+  row({
+    name: "QA Rice",
+    barcode: "00123",
+    price: 1000,
+    cost: 500,
+    opening: 10000,
+    sku: "QA-01",
+    unit: "piece",
+    supplierId: "s0",
+    categoryId: "food",
+    taxId: "",
+    taxInclusive: false,
+    weighed: false,
+  }),
+];
+items.push({
+  ...items[0]!,
+  id: "2".padStart(24, "0"),
+  barcode: "4006381333931",
+  sku: "QA-02",
+  name: "QA Tea",
+  quantity: 0,
+});
+serial = items.length;
+const saved = new Map<string, { body: string; result: unknown }>();
+export function fixture(path: string, body?: unknown): unknown {
+  if (path.startsWith("quick-stock?q=") && body === undefined) {
+    const q = decodeURIComponent(path.slice("quick-stock?q=".length))
+      .trim()
+      .toLowerCase();
+    const base = { branch: "QA · simulated", scope, digits: 2, prices: true };
+    if (!q) return { ...base, options };
+    const exact = items.filter(
+      (i) => i.barcode === q || i.sku.toLowerCase() === q,
+    );
+    return {
+      ...base,
+      exact: exact.length > 0,
+      rows: exact.length
+        ? exact
+        : items.filter((i) => i.name.toLowerCase().includes(q)),
+    };
+  }
+  if (path !== "quick-stock") throw Error("QA only supports Quick Stock.");
+  const data = write.parse(body),
+    payload = JSON.stringify(data),
+    prior = saved.get(data.id);
+  if (prior) {
+    if (prior.body !== payload) throw Error("Conflicting retry");
+    return prior.result;
+  }
+  let result: unknown;
+  if ("product" in data) {
+    const product = data.product;
+    if (items.some((i) => i.barcode === product.barcode))
+      throw Error("Duplicate barcode");
+    const item = row(product);
+    items.push(item);
+    result = { item: { ...item } };
+  } else {
+    const item = items.find((i) => i.id === data.itemId);
+    if (!item) throw Error("Unknown QA item");
+    const expected = item.quantity;
+    const closing =
+      expected + (data.mode === "loss" ? -data.quantity : data.quantity);
+    if (closing < 0) throw Error("Insufficient stock");
+    item.quantity = closing;
+    if (data.selling !== undefined) {
+      item.price = data.selling;
+      item.selling = data.selling / 100;
+    }
+    item.supplierId = data.supplierId;
+    item.supplierName =
+      suppliers.find((s) => s.id === item.supplierId)?.name || "";
+    result = {
+      id: data.id,
+      operationId: (saved.size + 1).toString(16).padStart(64, "0"),
+      state: "complete",
+      mode: data.mode,
+      reason: data.reason,
+      approvalRequired: false,
+      conflicts: [],
+      applied: [item.id],
+      lines: [
+        {
+          itemId: item.id,
+          name: item.name,
+          expected,
+          quantity: data.quantity,
+          actualClosing: closing,
+        },
+      ],
+    };
+  }
+  saved.set(data.id, { body: payload, result });
+  return result;
+}

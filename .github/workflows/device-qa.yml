@@ -1,7 +1,7 @@
-name: Mobile device QA
+name: Quick Stock device QA
 on:
   push:
-    branches: [codex/mobile-audit-ios-1223]
+    branches: [codex/mobile-quickstock-fixture-cb875847]
 permissions:
   contents: read
 jobs:
@@ -17,12 +17,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Install isolated Quick Stock fixture
+        run: |
+          node .github/quick-stock/install.mjs
+          npm run typecheck
       - name: Build device-only QA package for App Live
         run: |
           set -eo pipefail
           build=$(node -p 'require("./app.json").expo.ios.buildNumber')
           [[ "$build" =~ ^[0-9]+$ ]] || { echo "Invalid iOS build number"; exit 1; }
-          echo "QA_IPA=Posnic-QA-$build.ipa" >> "$GITHUB_ENV"
+          echo "QA_IPA=QuickStock-QA-$build.ipa" >> "$GITHUB_ENV"
           npx expo prebuild --platform ios --no-install
           (cd ios && pod install)
           xcodebuild -workspace ios/PosnicPOS.xcworkspace -scheme PosnicPOS -configuration Release \
@@ -37,13 +41,13 @@ jobs:
           lipo "$app/PosnicPOS" -verify_arch arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
-          ditto -c -k --keepParent Payload "Posnic-QA-$build.ipa"
-          shasum -a 256 "Posnic-QA-$build.ipa" > SHA256SUMS
+          ditto -c -k --keepParent Payload "QuickStock-QA-$build.ipa"
+          shasum -a 256 "QuickStock-QA-$build.ipa" > SHA256SUMS
       - name: Inspect package contents before QA storage
         run: python3 .github/inspect-device-qa.py "$QA_IPA"
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-device-qa
+          name: quickstock-ios-qa
           retention-days: 1
           path: |
             ${{ env.QA_IPA }}
@@ -74,6 +78,14 @@ jobs:
           npm run build:web
           npx playwright install --with-deps chromium
           npm run test:e2e -- --workers=2 --forbid-only productCreation.spec.ts inventory.spec.ts catalogueRefresh.spec.ts connections.spec.ts offlineScreens.spec.ts serverSelection.spec.ts photoOrders.spec.ts
+      - name: Exercise isolated Quick Stock fixture
+        env:
+          POSNIC_PREVIEW_PORT: "18294"
+        run: |
+          node .github/quick-stock/install.mjs
+          npm run typecheck
+          npm run build:web
+          npm run test:e2e -- --workers=1 --forbid-only quickStockFixture.spec.ts
       - name: Generate native project
         run: npx expo prebuild --platform android --no-install
       - name: Build pilot APK
@@ -99,7 +111,7 @@ jobs:
           test -s /tmp/current-cert
           diff /tmp/previous-cert /tmp/current-cert
           VERSION=$(node -p 'require("./package.json").version')
-          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/android/posnic-mobile-$VERSION-arm64.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/android/quickstock-qa-$VERSION-131-arm64.apk"
           cd artifacts/android
           sha256sum *.apk > SHA256SUMS.txt
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT.txt
@@ -107,7 +119,7 @@ jobs:
         run: python3 .github/inspect-device-qa.py artifacts/android/*.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: posnic-mobile-android-pilot
+          name: quickstock-android-qa
           retention-days: 1
           path: artifacts/android/
           if-no-files-found: error

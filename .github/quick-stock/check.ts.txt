@@ -1,0 +1,43 @@
+import { test, expect } from "@playwright/test";
+test("QA training uses the Quick Stock screen without a server", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (/\/mobile\/|\/api\//.test(r.url())) calls.push(r.url());
+  });
+  await page.goto("/");
+  const choose = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByTestId("start-training").click();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  await choose("Inventory");
+  await choose("Quick Stock");
+  const scan = page.getByLabel("Barcode", { exact: true });
+  const lookup = async (code: string) => {
+    await scan.fill(code);
+    await scan.press("Enter");
+  };
+  const qty = page.getByPlaceholder("Quantity", { exact: true });
+  await lookup("00123");
+  await expect(qty).toBeFocused();
+  await expect(page.getByText("QA Rice", { exact: true })).toBeVisible();
+  await qty.fill("2");
+  await qty.press("Enter");
+  await expect(scan).toBeFocused();
+  await expect(page.getByText(/QA Rice.*→ 12/)).toBeVisible();
+  await lookup("00090");
+  await page.getByPlaceholder("Item name", { exact: true }).fill("QA Oats");
+  await qty.fill("1.5");
+  await choose("Fractional quantities");
+  await page.getByLabel("Selling price", { exact: true }).fill("5.50");
+  await choose("Tax · Select ▾");
+  await choose("VAT");
+  await choose("Create Item & Scan Next");
+  await expect(scan).toBeFocused();
+  await expect(page.getByText(/QA Oats.*→ 1\.5/)).toBeVisible();
+  await lookup("00090");
+  await expect(qty).toBeFocused();
+  await expect(page.getByText("QA Oats", { exact: true })).toBeVisible();
+  expect(calls).toEqual([]);
+});
