@@ -348,7 +348,9 @@ export function QuickStock({
             )}
             {choices.map((r) => (
               <View key={r.id}>
-                {button(r.name + " · " + r.barcode, () => select(r))}
+                {button([r.name, r.barcode].filter(Boolean).join(" · "), () =>
+                  select(r),
+                )}
               </View>
             ))}
             {page.prices && button("+ Create Item", () => select(null))}
@@ -372,7 +374,7 @@ export function QuickStock({
                   {item?.name || "Create Item"}
                 </Text>
                 <Text style={muted}>
-                  {[scan, item?.category, item?.sku]
+                  {[item ? item.barcode : scan, item?.category, item?.sku]
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
@@ -463,6 +465,7 @@ export function QuickStock({
                   autoFocus={!!item}
                   value={qty}
                   keyboardType="decimal-pad"
+                  submitBehavior="submit"
                   ref={numberField}
                   accessibilityLabel="Quantity"
                   placeholder="Quantity"
@@ -765,6 +768,8 @@ export function Choice({
           <TextInput
             autoFocus={Platform.OS === "web" || !required}
             style={style}
+            autoCorrect={false}
+            autoCapitalize="none"
             accessibilityLabel={searchLabel}
             placeholder={searchLabel}
             value={search}
