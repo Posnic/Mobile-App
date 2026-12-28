@@ -20,7 +20,7 @@ app.expo.ios.bundleIdentifier =
   app.expo.scheme =
     "com.posnic.mobile.quickstockqa";
 app.expo.ios.buildNumber = "105115";
-app.expo.android.versionCode = 132;
+app.expo.android.versionCode = 133;
 writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n");
 copyFileSync(
   ".github/quick-stock/fixture.ts.txt",

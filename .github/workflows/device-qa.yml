@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   device:
+    if: ${{ !contains(github.event.head_commit.message, '[android-qa-only]') }}
     runs-on: macos-26-intel
     timeout-minutes: 50
     steps:
@@ -111,7 +112,7 @@ jobs:
           test -s /tmp/current-cert
           diff /tmp/previous-cert /tmp/current-cert
           VERSION=$(node -p 'require("./package.json").version')
-          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/android/quickstock-qa-$VERSION-132-arm64.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "artifacts/android/quickstock-qa-$VERSION-133-arm64.apk"
           cd artifacts/android
           sha256sum *.apk > SHA256SUMS.txt
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT.txt
