@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { horizontalGesture, adjacentRecord } from "../src/domain/gestures";
+import {
+  horizontalGesture,
+  adjacentRecord,
+  stockKeyboard,
+} from "../src/domain/gestures";
 
 test("receipt swipes follow reading direction, without stealing vertical scroll or system edges", () => {
   const swipe = (dx: number, dy = 0, start = 200, rtl = false, touches = 1) =>
@@ -36,4 +40,19 @@ test("detail navigation uses stable IDs and stops at boundaries without wrapping
   assert.equal(adjacentRecord(ids, "missing", "next"), undefined);
   assert.equal(adjacentRecord(ids, "second", "next"), "first");
   assert.equal(adjacentRecord(ids, "second", "previous"), "third");
+});
+
+test("Quick Stock keeps the first tap after scrolling while other screens retain their keyboard behavior", () => {
+  assert.deepEqual(stockKeyboard(true, false), {
+    keyboardDismissMode: "none",
+    keyboardShouldPersistTaps: "always",
+  });
+  assert.deepEqual(stockKeyboard(false, true), {
+    keyboardDismissMode: "none",
+    keyboardShouldPersistTaps: "handled",
+  });
+  assert.deepEqual(stockKeyboard(false, false), {
+    keyboardDismissMode: undefined,
+    keyboardShouldPersistTaps: "handled",
+  });
 });

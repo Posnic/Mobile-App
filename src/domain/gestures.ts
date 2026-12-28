@@ -27,3 +27,15 @@ export function adjacentRecord(
   const index = ids.indexOf(current);
   return index < 0 ? undefined : ids[index + (direction === "next" ? 1 : -1)];
 }
+
+// Quick Stock keeps the keypad stable while scrolling to Tax or Add Stock.
+// Let the control handle the first tap, then transfer focus after the save.
+export function stockKeyboard(quickStock: boolean, externalScanner: boolean) {
+  return {
+    keyboardDismissMode:
+      quickStock || externalScanner ? ("none" as const) : undefined,
+    keyboardShouldPersistTaps: quickStock
+      ? ("always" as const)
+      : ("handled" as const),
+  };
+}

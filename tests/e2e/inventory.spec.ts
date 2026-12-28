@@ -921,7 +921,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           snapshotVersion: String(1 + writes),
         },
         items:
-          writes === 2
+          writes >= 2
             ? [
                 product,
                 {
@@ -1158,7 +1158,14 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Food");
   await choose("Unit · piece ▾");
   await choose("kg");
-  await choose("Tax · Select ▾");
+  await qty.focus();
+  const taxChoice = page.getByRole("button", {
+    name: "Tax · Select ▾",
+    exact: true,
+  });
+  await taxChoice.scrollIntoViewIfNeeded();
+  await expect(qty).toBeFocused();
+  await taxChoice.click();
   await expect(page.getByPlaceholder("Search Tax")).toBeFocused();
   await expect(
     page.getByRole("button", { name: "VAT", exact: true }),
@@ -1193,6 +1200,18 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   expect(writes).toBe(2);
   await page.keyboard.type("00123");
   await expect(scan).toHaveValue("00123");
+  await page.keyboard.press("Enter");
+  await expect(qty).toBeFocused();
+  await qty.fill("2");
+  const addStock = page.getByRole("button", {
+    name: "Add Stock & Scan Next",
+    exact: true,
+  });
+  await addStock.scrollIntoViewIfNeeded();
+  await expect(qty).toBeFocused();
+  await addStock.click();
+  await expect(scan).toBeFocused();
+  expect(writes).toBe(3);
   await page.getByRole("tab", { name: "Sell", exact: true }).click();
   await expect(page.getByTestId("item-" + "c".repeat(24))).toBeVisible();
 });
