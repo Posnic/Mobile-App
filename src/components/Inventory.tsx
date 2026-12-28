@@ -46,6 +46,7 @@ import { isLocalServer } from "../services/serverAddress";
 type Props = {
   connectionError: string;
   onOfflineChange: (offline: boolean) => void;
+  onQuickStockChange: (active: boolean) => void;
   onChanged: () => void;
   reconnect: () => void;
   repo: Repository;
@@ -70,6 +71,7 @@ export function Inventory({
   connectionError,
   onChanged,
   onOfflineChange,
+  onQuickStockChange,
   reconnect,
 }: Props) {
   const store = useMemo(
@@ -136,6 +138,11 @@ export function Inventory({
   const [choices, setChoices] = useState<InventoryReference[] | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const [quickActive, setQuickActive] = useState(false);
+  useEffect(() => {
+    if (!quickActive) return;
+    onQuickStockChange(true);
+    return () => onQuickStockChange(false);
+  }, [quickActive, onQuickStockChange]);
   const [view, setView] = useState("home"),
     [kind, setKind] = useState("items"),
     [query, setQuery] = useState("");

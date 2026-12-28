@@ -108,7 +108,7 @@ import { Connections } from "./components/Connections";
 import { emptyProduct } from "./domain/product";
 import { NewProduct } from "./components/NewProduct";
 import { Inventory } from "./components/Inventory";
-import { adjacentRecord } from "./domain/gestures";
+import { adjacentRecord, stockKeyboard } from "./domain/gestures";
 import { deviceOptions, receiptJobMessage } from "./domain/devices";
 import { ScanQueue } from "./domain/scanQueue";
 import { printNeedsAttention } from "./domain/retention";
@@ -1050,6 +1050,7 @@ function Till() {
   // and wait for any older snapshot to finish before fetching the new one.
   const [networkDisconnected, setNetworkDisconnected] = useState(false);
   const [inventoryOffline, setInventoryOffline] = useState(false);
+  const [quickStockActive, setQuickStockActive] = useState(false);
   const [inventoryChanged, setInventoryChanged] = useState(false);
   useEffect(() => {
     if (!inventoryChanged || screen !== "sell" || syncing || locked || !worker)
@@ -3260,6 +3261,7 @@ function Till() {
       return (
         <Inventory
           onOfflineChange={setInventoryOffline}
+          onQuickStockChange={setQuickStockActive}
           onChanged={() => setInventoryChanged(true)}
           connectionError={connectionError}
           reconnect={() => {
@@ -7426,9 +7428,7 @@ function Till() {
           )}
           <GestureScroll
             testID="screen-scroll"
-            keyboardDismissMode={
-              screen === "externalScanner" ? "none" : undefined
-            }
+            {...stockKeyboard(quickStockActive, screen === "externalScanner")}
             scrollRef={scrollRef}
             revealFields={
               screen === "inventory" ||
