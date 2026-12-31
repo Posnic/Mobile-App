@@ -508,5 +508,14 @@
   "addTill": "Pair another till",
   "saveBaskets": "Save baskets and switch",
   "keepBaskets": "Your open and held baskets stay on this phone. Reconnect to the original server to resume them.",
-  "noOfflineStock": "No matching stock downloaded. Reconnect to load it."
+  "noOfflineStock": "No matching stock downloaded. Reconnect to load it.",
+  "recordedReturns": "Returns recorded",
+  "refundCheckWarning": "Confirmation uncertain. Check refund history at the till before handing over cash.",
+  "cashReturnStart": "Return items for cash",
+  "refundReason": "Reason for return",
+  "reviewCash": "Review cash refund",
+  "confirmCash": "Record cash refund",
+  "returnStock": "Return to stock",
+  "cashSaved": "Cash refund recorded",
+  "refundRetry": "Retry this same refund"
 }

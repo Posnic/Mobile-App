@@ -1,3 +1,5 @@
+import { cashReturnLines, validCashSelection } from "./cashReturnLines";
+import { receiptReturnFields } from "./receiptReturns";
 import { responseReason } from "./connectionFailure";
 import type { CatalogueInput } from "../data/storage";
 import { z } from "zod";
@@ -338,7 +340,8 @@ export class PosnicApi {
       receipt.method !== "cash" ||
       !receipt.returnJournal ||
       !receipt.returnIds ||
-      !selection.length
+      receipt.pendingRefund ||
+      !validCashSelection(cashReturnLines(receipt.lines), selection)
     )
       throw Error("permissionDenied");
     const quote = z
@@ -384,10 +387,11 @@ export class PosnicApi {
   async returnConfirm(review: string, amount: number) {
     return z
       .object({
-        returnId: z.string().min(1),
+        returnId: z.string().regex(/^RFS[a-f0-9]{24}$/),
         review: z.literal(review),
         amount: z.literal(amount),
       })
+      .strict()
       .parse(
         await this.request(
           "/mobile/v1/returns/confirm",
@@ -431,7 +435,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?q=" +
+        "/mobile/v1/receipts?digital=1&cashRecovery=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -597,9 +601,9 @@ const receiptPage = z.object({
           .string()
           .regex(/^[a-f0-9]{64}$/)
           .optional(),
-        returnIds: z.array(z.string()).optional(),
         received: minor.optional(),
         change: minor.optional(),
+        ...receiptReturnFields,
         createdAt: z.string(),
         total: minor,
         tax: minor,
@@ -615,6 +619,7 @@ const receiptPage = z.object({
               price: minor,
               amount: minor.optional(),
               returnKey: z.string().optional(),
+              returnableQuantity: z.number().int().nonnegative().optional(),
             }),
           )
           .max(500),

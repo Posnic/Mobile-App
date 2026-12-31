@@ -1,3 +1,7 @@
+import {
+  cashReturnLines,
+  validCashSelection,
+} from "../services/cashReturnLines";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
 import { PosnicApi, type ServerReceipt } from "../services/api";
@@ -7,7 +11,8 @@ type Render = React.ReactNode;
 interface Props {
   receipt: ServerReceipt;
   base: string;
-  locale: string;
+  t: (key: string) => string;
+  invalidateResults: () => void;
   run: (fn: () => Promise<void>) => Promise<void>;
   money: (n: number) => string;
   help: (text: string) => Render;
@@ -28,7 +33,8 @@ interface Props {
 export function CashReturnPanel({
   receipt,
   base,
-  locale,
+  t,
+  invalidateResults,
   run,
   money,
   help,
@@ -45,53 +51,27 @@ export function CashReturnPanel({
   const [uncertain, setUncertain] = useState(false);
   if (receipt.method !== "cash" || !receipt.returnJournal || !receipt.returnIds)
     return null;
-  const labels =
-    locale === "ta"
-      ? {
-          start: "பணத்தைத் திருப்பிக் கொடுக்க",
-          reason: "காரணம்",
-          preview: "தொகையைச் சரிபார்",
-          confirm: "பணத்தைத் திருப்பிக் கொடுப்பதைப் பதிவு செய்",
-          cancel: "ரத்து",
-          damaged: "சேதம் · இருப்பில் சேர்க்க வேண்டாம்",
-          restock: "மீண்டும் இருப்பில் சேர்",
-          check:
-            "பணம் கொடுக்கும் முன் கடையில் திருப்பிய ரசீதைச் சரிபார்க்கவும்.",
-          saved: "பதிவானது",
-          retry: "அதே பதிவை மீண்டும் முயற்சி செய்",
-        }
-      : {
-          start: "Return items for cash",
-          reason: "Reason for return",
-          preview: "Review cash refund",
-          confirm: "Record cash refund",
-          cancel: "Cancel",
-          damaged: "Damaged · keep out of stock",
-          restock: "Return to stock",
-          check:
-            "Confirmation uncertain. Check refund history at the till before handing over cash.",
-          saved: "Cash refund recorded",
-          retry: "Retry this same refund",
-        };
-  const lines = receipt.lines.filter(
-    (l) => l.returnKey && Number.isInteger(l.quantity),
-  );
+  if (receipt.pendingRefund) return null;
+  const labels = {
+    start: t("cashReturnStart"),
+    reason: t("refundReason"),
+    preview: t("reviewCash"),
+    confirm: t("confirmCash"),
+    cancel: t("cancel"),
+    restock: t("returnStock"),
+    check: t("refundCheckWarning"),
+    saved: t("cashSaved"),
+    retry: t("refundRetry"),
+  };
+  const lines = cashReturnLines(receipt.lines);
   if (done)
     return (
       <>{help(labels.saved + " · " + money(quote!.amount) + " · " + done)}</>
     );
-  const linked = receipt.returnIds.length
-    ? help(receipt.returnIds.join(" · "))
-    : null;
-  if (
-    !lines.length ||
-    new Set(lines.map((l) => l.returnKey)).size !== lines.length
-  )
-    return <>{linked}</>;
+  if (!lines.length) return null;
   if (!open)
     return (
       <>
-        {linked}
         {button(labels.start, () => setOpen(true), false, false, "return-open")}
       </>
     );
@@ -107,13 +87,7 @@ export function CashReturnPanel({
         {help(quote.receipt + " · " + quote.reason)}
         {quote.items.map((i, n) => (
           <View key={n}>
-            {help(
-              i.name +
-                " × " +
-                i.quantity +
-                " · " +
-                (i.damaged ? labels.damaged : labels.restock),
-            )}
+            {help(i.name + " × " + i.quantity + " · " + labels.restock)}
           </View>
         ))}
         {uncertain && help(labels.check)}
@@ -124,6 +98,7 @@ export function CashReturnPanel({
           () =>
             void run(async () => {
               setUncertain(true);
+              invalidateResults();
               const outcome = await new PosnicApi(base).returnConfirm(
                 quote.review,
                 quote.amount,
@@ -145,17 +120,9 @@ export function CashReturnPanel({
     }))
     .filter((s) => s.quantity !== 0);
   const valid =
-    selection.length > 0 &&
-    selection.every(
-      (s) =>
-        Number.isSafeInteger(s.quantity) &&
-        s.quantity > 0 &&
-        s.quantity <= lines.find((l) => l.returnKey === s.key)!.quantity,
-    ) &&
-    reason.trim().length > 0;
+    validCashSelection(lines, selection) && reason.trim().length > 0;
   return (
     <>
-      {linked}
       {lines.map((l, n) => {
         const key = l.returnKey!;
         const current = draft[key] ?? { value: "", damaged: false };
@@ -171,13 +138,6 @@ export function CashReturnPanel({
               },
               { numeric: true, testID: "return-qty-" + n },
             )}
-            {Number(current.value) > 0 &&
-              button(current.damaged ? labels.damaged : labels.restock, () =>
-                setDraft({
-                  ...draft,
-                  [key]: { ...current, damaged: !current.damaged },
-                }),
-              )}
           </View>
         );
       })}

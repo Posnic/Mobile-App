@@ -3468,6 +3468,21 @@ function Till() {
             {serverReceipt ? (
               <>
                 {heading(serverReceipt.receipt)}
+                {serverReceipt.method === "cash" &&
+                  (serverReceipt.pendingRefund ? (
+                    <Text accessibilityRole="alert" style={styles.body}>
+                      {t("refundCheckWarning")}
+                    </Text>
+                  ) : serverReceipt.returnIds?.length ? (
+                    <View testID="recorded-return-history">
+                      <Text style={styles.body}>{t("recordedReturns")}</Text>
+                      {serverReceipt.returnIds.map((id) => (
+                        <Text key={id} selectable style={styles.help}>
+                          {id}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null)}
                 {!!serverReceipt.billNumber && help(serverReceipt.billNumber)}
                 {help(
                   new Date(serverReceipt.createdAt).toLocaleString(locale, {
@@ -3541,7 +3556,12 @@ function Till() {
                     ])}
                     receipt={serverReceipt}
                     base={shop.baseUrl}
-                    locale={locale}
+                    t={t}
+                    invalidateResults={() => {
+                      setServerReceipts([]);
+                      setServerCursor(null);
+                      setServerSearched(false);
+                    }}
                     run={run}
                     money={(n) =>
                       formatMoney(n, serverReceipt.currency, locale)
