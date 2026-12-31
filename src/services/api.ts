@@ -348,6 +348,7 @@ export class PosnicApi {
       .object({
         review: z.string().regex(/^[0-9a-f]{24}$/),
         journal: z.literal(receipt.returnJournal),
+        managerRequired: z.boolean(),
         receipt: z.literal(receipt.receipt),
         currency: z.literal(receipt.currency),
         amount: z.number().int().positive().max(receipt.total),
@@ -357,11 +358,13 @@ export class PosnicApi {
             z.object({
               name: z.string(),
               quantity: z.number().int().positive(),
-              damaged: z.boolean(),
+              damaged: z.literal(false),
+              quickSale: z.boolean().optional(),
             }),
           )
           .length(selection.length),
       })
+      .strict()
       .parse(
         await this.request(
           "/mobile/v1/returns/preview",
@@ -374,6 +377,7 @@ export class PosnicApi {
           await credentials.get(this.base),
         ),
       );
+    if (quote.managerRequired) throw new ApiError("permissionDenied", 403);
     if (
       quote.items.some(
         (i, n) =>

@@ -87,7 +87,12 @@ export function CashReturnPanel({
         {help(quote.receipt + " · " + quote.reason)}
         {quote.items.map((i, n) => (
           <View key={n}>
-            {help(i.name + " × " + i.quantity + " · " + labels.restock)}
+            {help(
+              i.name +
+                " × " +
+                i.quantity +
+                (i.quickSale ? "" : " · " + labels.restock),
+            )}
           </View>
         ))}
         {uncertain && help(labels.check)}
