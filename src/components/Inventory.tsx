@@ -31,6 +31,7 @@ import { ApiError } from "../services/api";
 import { isUnreachable } from "../services/connectionFailure";
 import { isLocalServer } from "../services/serverAddress";
 type Props = {
+  onQuickStockChange: (active: boolean) => void;
   connectionError: string;
   reconnect: () => void;
   repo: Repository;
@@ -47,6 +48,7 @@ type Props = {
   };
 };
 export function Inventory({
+  onQuickStockChange,
   repo,
   shop,
   t,
@@ -71,6 +73,12 @@ export function Inventory({
   const [supplierNext, setSupplierNext] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const [quickActive, setQuickActive] = useState(false);
+  useEffect(() => {
+    if (!quickActive) return;
+    onQuickStockChange(true);
+    return () => onQuickStockChange(false);
+  }, [quickActive, onQuickStockChange]);
+
   const [view, setView] = useState("home"),
     [kind, setKind] = useState("items"),
     [query, setQuery] = useState("");

@@ -101,7 +101,7 @@ export function GestureScroll({
         ref={scrollRef}
         alwaysBounceVertical
         scrollsToTop
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={props.keyboardShouldPersistTaps ?? "handled"}
         keyboardDismissMode={
           props.keyboardDismissMode ??
           (Platform.OS === "ios" ? "interactive" : "on-drag")

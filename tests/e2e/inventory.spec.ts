@@ -634,7 +634,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           });
           return;
         }
-        if (q) expect(q).toBe("00123");
+        if (q) expect(["00123", "beans"]).toContain(q);
         json = {
           scope,
           branch: "Main",
@@ -642,7 +642,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           prices: true,
           ...(q
             ? {
-                exact: true,
+                exact: q === "00123",
                 rows: [
                   {
                     ...product,
@@ -668,7 +668,20 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await login(page);
   await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
   const scan = page.getByLabel("Barcode", { exact: true });
-  await scan.fill("00123");
+  await expect(scan).toBeFocused();
+  await page.keyboard.type("beans");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("button", { name: "Warehouse beans · 00123", exact: true })
+    .click();
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({ path: process.env.QS_EVIDENCE + "/selected.png" });
+  await expect(
+    page.getByText("00123 · Food · BEAN", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(scan).toBeFocused();
+  await page.keyboard.type("00123");
   await scan.press("Enter");
   const qty = page.getByPlaceholder("Quantity", { exact: true });
   await expect(qty).toBeFocused();
@@ -686,7 +699,8 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await qty.press("Enter");
   await expect(scan).toBeFocused();
   expect(writes).toBe(1);
-  await scan.fill("00090");
+  await page.keyboard.type("00090");
+  await expect(scan).toHaveValue("00090");
   await scan.press("Enter");
   await page.getByPlaceholder("Item name", { exact: true }).fill("Rice");
   await qty.fill("1.5");
