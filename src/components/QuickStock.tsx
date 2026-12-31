@@ -12,17 +12,20 @@ import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
 import { isUnreachable } from "../services/connectionFailure";
+import type { InventoryStore, QuickSave } from "../data/inventory";
 import type { InventoryApi } from "../services/inventory";
 
 type Page = Awaited<ReturnType<InventoryApi["quickLookup"]>>;
 type Row = NonNullable<Page["rows"]>[number];
 export function QuickStock({
+  store,
   api,
   onActive,
   onOffline,
   colors,
   t,
 }: {
+  store: InventoryStore;
   api: InventoryApi;
   onOffline: (offline: boolean) => void;
   onActive: (active: boolean) => void;
@@ -54,11 +57,12 @@ export function QuickStock({
     [inclusive, setInclusive] = useState(false),
     [weighed, setWeighed] = useState(false),
     [sku, setSku] = useState("");
+  const [recovery, setRecovery] = useState<QuickSave | null>(null);
   const revision = useRef(0);
   const numberField = useRef<TextInput>(null);
   const scanner = useRef<TextInput>(null);
   React.useEffect(() => {
-    if (!page || camera || item === null) return;
+    if (recovery || !page || camera || item === null) return;
     const field = item ? numberField.current : scanner.current;
     if (!field) return;
     // Android can keep the submitted numeric editor as the IME target even
@@ -85,11 +89,11 @@ export function QuickStock({
       if (timer !== undefined) clearTimeout(timer);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [item, page, camera]);
+  }, [item, page, camera, recovery]);
   const quantityBurst = useRef({ time: 0, count: 0 });
   const [permission, ask] = useScanPermission();
   const lock = useRef(false),
-    pending = useRef<{ id: string; body: string } | null>(null);
+    pending = useRef<QuickSave | null>(null);
   const style = {
     color: colors.ink,
     borderColor: colors.line,
@@ -139,6 +143,7 @@ export function QuickStock({
   function reset() {
     if (Platform.OS === "android") Keyboard.dismiss();
     pending.current = null;
+    setRecovery(null);
     revision.current++;
     setCategory("");
     setUnit("");
@@ -190,6 +195,22 @@ export function QuickStock({
         select(result.rows[0]!);
       else setChoices(result.rows);
     });
+  }
+  async function submit(input: QuickSave, retry: boolean) {
+    pending.current = input;
+    const closing = await stockRequest(async () => {
+      try {
+        return await store.submitQuick(input, retry, (payload) =>
+          api.quickSave(payload),
+        );
+      } catch (error) {
+        pending.current = await store.pendingQuick();
+        if (!pending.current) setRecovery(null);
+        throw error;
+      }
+    });
+    setMessage(input.label + " → " + closing / 1000);
+    reset();
   }
   function save() {
     return run(async () => {
@@ -245,30 +266,30 @@ export function QuickStock({
           };
       if (pending.current && pending.current.body !== JSON.stringify(body))
         throw Error(t("inventoryUncertain"));
-      pending.current ??= {
-        id: Crypto.randomUUID(),
-        body: JSON.stringify(body),
-      };
-      const id = pending.current.id;
-      const closing = await stockRequest(() =>
-        api.quickSave({
-          ...body,
+      const previous = pending.current;
+      await submit(
+        previous ?? {
+          id: Crypto.randomUUID(),
+          body: JSON.stringify(body),
           digits: page.digits,
-          id,
-        }),
+          label: (item?.name || name) + " · " + (reason ? "−" : "+") + qty,
+        },
+        !!previous,
       );
-      if (closing == null) throw Error(t("inventoryUncertain"));
-      setMessage(
-        (item?.name || name) +
-          " · " +
-          (reason ? "−" : "+") +
-          qty +
-          " → " +
-          closing / 1000,
-      );
-      reset();
     });
   }
+  if (recovery)
+    return (
+      <View style={{ gap: 12 }}>
+        <Text style={{ color: colors.ink }}>
+          {page?.branch} · {recovery.label}
+        </Text>
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>
+          {message || t("stockSaveUnconfirmed")}
+        </Text>
+        {button(t("retry"), () => run(() => submit(recovery, true)))}
+      </View>
+    );
   const action = reason ? "#b33c35" : colors.accent;
   const amount = (item?.quantity ?? 0) / 1000;
   const net =
@@ -301,7 +322,20 @@ export function QuickStock({
             setPage(undefined);
             onActive(false);
           } else {
-            setPage(await stockRequest(() => api.quickLookup("")));
+            const open = await stockRequest(() => api.quickLookup(""));
+            const saved = await store.pendingQuick();
+            if (saved) {
+              const payload = JSON.parse(saved.body);
+              if (
+                saved.digits !== open.digits ||
+                (!open.prices &&
+                  (payload.product || payload.selling !== undefined))
+              )
+                throw Error(t("inventoryUncertain"));
+              pending.current = saved;
+              setRecovery(saved);
+            }
+            setPage(open);
             onActive(true);
           }
         }),
@@ -635,7 +669,13 @@ export function QuickStock({
             </View>
             <View style={row}>
               {button(t("cancel"), () => {
-                if (!lock.current) reset();
+                if (lock.current) return;
+                if (pending.current) {
+                  setRecovery(pending.current);
+                  setMessage("");
+                  return;
+                }
+                reset();
               })}
               <Pressable
                 accessibilityRole="button"

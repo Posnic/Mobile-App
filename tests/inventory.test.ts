@@ -181,3 +181,90 @@ test("offline supplier and category filters run before pagination and remain dra
     ["match"],
   );
 });
+
+test("Quick Stock survives restart and retries only the same scoped request", async () => {
+  const memory = new Memory(),
+    original = new InventoryStore(memory, trainingShop);
+  const save = {
+    id: "attempt",
+    body: JSON.stringify({ itemId: "rice", quantity: 2000 }),
+    digits: 2,
+    label: "Rice +2",
+  };
+  let calls = 0;
+  const lost = async (payload: object) => {
+    calls++;
+    assert.deepEqual(await original.pendingQuick(), save);
+    assert.deepEqual(payload, {
+      id: save.id,
+      itemId: "rice",
+      quantity: 2000,
+      digits: 2,
+    });
+    throw Error("network");
+  };
+  await assert.rejects(original.submitQuick(save, false, lost), /network/);
+  for (const other of [
+    { id: "elsewhere" },
+    { baseUrl: "https://other.invalid" },
+    { branchId: "other" },
+    { staffId: "other" },
+  ]) {
+    const store = new InventoryStore(memory, { ...trainingShop, ...other });
+    assert.equal(await store.pendingQuick(), null);
+    await assert.rejects(
+      store.submitQuick(save, true, lost),
+      /inventoryUncertain/,
+    );
+  }
+  const reopened = new InventoryStore(memory, trainingShop);
+  for (const change of [{ body: "{}" }, { digits: 3 }, { id: "new" }]) {
+    await assert.rejects(
+      reopened.submitQuick({ ...save, ...change }, true, lost),
+      /inventoryUncertain/,
+    );
+  }
+  await assert.rejects(
+    reopened.submitQuick({ ...save, id: "new" }, false, lost),
+    /inventoryUncertain/,
+  );
+  assert.equal(calls, 1);
+  const refused = async () => {
+    throw Object.assign(Error("denied"), { status: 403 });
+  };
+  await assert.rejects(reopened.submitQuick(save, true, refused), /denied/);
+  assert.deepEqual(await reopened.pendingQuick(), save);
+  assert.equal(
+    await reopened.submitQuick(save, true, async () => 12000),
+    12000,
+  );
+  assert.equal(await reopened.pendingQuick(), null);
+  await assert.rejects(
+    reopened.submitQuick(save, true, lost),
+    /inventoryUncertain/,
+  );
+  await assert.rejects(
+    reopened.submitQuick({ ...save, id: "next" }, false, refused),
+    /denied/,
+  );
+  assert.equal(await reopened.pendingQuick(), null);
+});
+test("Quick Stock never sends when saving the request fails", async () => {
+  const memory = new Memory();
+  memory.batch = async () => {
+    throw Error("storage");
+  };
+  let sent = false;
+  await assert.rejects(
+    new InventoryStore(memory, trainingShop).submitQuick(
+      { id: "new", body: "{}", digits: 2, label: "Test" },
+      false,
+      async () => {
+        sent = true;
+        return 0;
+      },
+    ),
+    /storage/,
+  );
+  assert.equal(sent, false);
+});

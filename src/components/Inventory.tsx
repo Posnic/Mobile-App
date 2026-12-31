@@ -757,6 +757,7 @@ export function Inventory({
         <>
           {shop.permissions.quickStock && canWrite && (
             <QuickStock
+              store={store}
               onActive={setQuickActive}
               onOffline={onQuickStockOffline}
               key={shop.branchId + ":" + shop.staffId}
