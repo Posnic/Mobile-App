@@ -810,6 +810,7 @@ function Till() {
     !code &&
     !note &&
     !focusedField;
+  const statusError = connectionError || (isUnreachable(error) ? error : "");
   // The old address is now answering for a different, verified till.
   // Keep the original branch offline until a switch actually completes.
   const verifiedArrival =
@@ -4625,7 +4626,7 @@ function Till() {
                     styles.statusDot,
                     {
                       backgroundColor:
-                        connectionError || state?.outbox.length
+                        statusError || state?.outbox.length
                           ? palette.muted
                           : palette.accent,
                     },
@@ -4634,14 +4635,16 @@ function Till() {
                 <Text
                   style={[
                     styles.statusText,
-                    !!state?.outbox.length && { color: palette.muted },
+                    (!!statusError || !!state?.outbox.length) && {
+                      color: palette.muted,
+                    },
                   ]}
                 >
                   {t(
                     shop.mode === "training"
                       ? "training"
-                      : connectionError
-                        ? verifiedArrival || isUnreachable(connectionError)
+                      : statusError
+                        ? verifiedArrival || isUnreachable(statusError)
                           ? "offlineWorking"
                           : "review"
                         : state?.outbox.length
