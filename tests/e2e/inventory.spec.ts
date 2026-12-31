@@ -552,6 +552,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
     staffId: shop.staffId,
   };
   let writes = 0;
+  let interruptedId: string | undefined;
   await page.route("http://192.168.50.4:5555/api/**", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -602,7 +603,13 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           return;
         }
         expect(body.quantity).toBe(2000);
-        writes++;
+        if (!interruptedId) {
+          interruptedId = body.id;
+          expect(interruptedId).toBeTruthy();
+          writes++;
+          return route.abort("failed");
+        }
+        expect(body.id).toBe(interruptedId);
         json = {
           ...body,
           operationId: "c".repeat(64),
@@ -701,6 +708,16 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
       path: process.env.QS_EVIDENCE + "/mobile-pos.png",
     });
   await qty.press("Enter");
+  await expect(page.getByText(/Stock update unconfirmed/)).toBeVisible();
+  await expect(
+    page.getByText("Working offline", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Ready", { exact: true })).toHaveCount(0);
+  await expect(qty).toHaveValue("2");
+  await page
+    .getByRole("button", { name: "Add Stock & Scan Next", exact: true })
+    .click();
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await expect(scan).toBeFocused();
   expect(writes).toBe(1);
   await page.keyboard.type("00090");
