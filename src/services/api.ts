@@ -1,5 +1,5 @@
 import { cashReturnLines, validCashSelection } from "./cashReturnLines";
-import { receiptReturnFields } from "./receiptReturns";
+import { cashStatusRequest, receiptReturnFields } from "./receiptReturns";
 import { responseReason } from "./connectionFailure";
 import type { CatalogueInput } from "../data/storage";
 import { z } from "zod";
@@ -387,6 +387,25 @@ export class PosnicApi {
     )
       throw Error("invalidServer");
     return quote;
+  }
+  async checkCashRefund(receipt: ServerReceipt) {
+    const expected = cashStatusRequest(receipt);
+    if (!expected) throw Error("permissionDenied");
+    const result = await this.request(
+      "/mobile/v1/returns/status",
+      expected,
+      await credentials.get(this.base),
+    );
+    const verified = z
+      .object({
+        journal: z.literal(expected.journal),
+        returnId: z.literal(expected.returnId),
+        amount: z.literal(expected.amount),
+      })
+      .strict()
+      .safeParse(result);
+    if (!verified.success) throw Error("invalidServer");
+    return verified.data;
   }
   async returnConfirm(review: string, amount: number) {
     return z
