@@ -546,7 +546,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?split=1&multiple=1&digital=1&cashRows=1&q=" +
+        "/mobile/v1/receipts?split=1&multiple=1&digital=1&cashRows=1&cashRecovery=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,

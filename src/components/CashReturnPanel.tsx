@@ -67,7 +67,6 @@ export function CashReturnPanel({
   const [reason, setReason] = useState("");
   const [quote, setQuote] = useState<Quote>();
   const [pin, setPin] = useState("");
-  const [exchangeSaved, setExchangeSaved] = useState(false);
   const [done, setDone] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [pending, setPending] = useState(receipt.pendingRefund);
@@ -132,7 +131,6 @@ export function CashReturnPanel({
         throw Error("invalidServer");
       if (outcome.status === "processed" && !unverified) {
         setPending(undefined);
-        setExchangeSaved(true);
         setDone(
           [
             t("exchangeSaved"),
@@ -187,7 +185,18 @@ export function CashReturnPanel({
               t("returnCashAmount").replace("{amount}", money(outcome.cash))
             : ""),
       );
-    } else setDone(outcome.returnId);
+    } else {
+      if (
+        outcome.digital ||
+        outcome.status ||
+        (outcome.cash !== undefined && outcome.cash !== review.amount)
+      )
+        throw Error("invalidServer");
+      setPending(undefined);
+      setDone(
+        labels.saved + " · " + money(review.amount) + " · " + outcome.returnId,
+      );
+    }
   }
   if (pending)
     return (
@@ -198,7 +207,11 @@ export function CashReturnPanel({
           : uncertain
             ? help(t("refundFailed"))
             : !pending.replacement &&
-              help(t("refundWait") + " · " + money(pending.digital))}
+              help(
+                digital
+                  ? t("refundWait") + " · " + money(pending.digital)
+                  : labels.check + " · " + money(pending.amount),
+              )}
         {digital && help(t("refundSafety"))}
         {button(
           pending.replacement ? t("exchangeCheck") : t("refundCheck"),
@@ -221,11 +234,7 @@ export function CashReturnPanel({
         )}
       </>
     );
-  if (done && (digital || exchangeSaved)) return <>{help(done)}</>;
-  if (done)
-    return (
-      <>{help(labels.saved + " · " + money(quote!.amount) + " · " + done)}</>
-    );
+  if (done) return <>{help(done)}</>;
   const linked = receipt.returnIds.length
     ? help(
         receipt.returnIds
