@@ -60,7 +60,7 @@ import {
   totals,
 } from "./domain/money";
 import { selectedAccount, upiUri } from "./domain/payments";
-import type { Item, Locale, Sale, SessionData } from "./domain/types";
+import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
 
@@ -179,6 +179,10 @@ function Till() {
     "menu" | "address" | "wifi" | "pair" | "signin"
   >("menu");
 
+  const [customerResults, setCustomerResults] = useState<{
+    key: string;
+    rows: Customer[];
+  } | null>(null);
   const [serverReceipts, setServerReceipts] = useState<ServerReceipt[]>([]);
   const [serverCursor, setServerCursor] = useState<string | null>(null);
   const [serverQuery, setServerQuery] = useState("");
@@ -539,6 +543,8 @@ function Till() {
     };
   }, [repo, code, screen, locked, state?.items]);
   const go = (next: Screen) => {
+    if (next === "cart" && screen !== next) Keyboard.dismiss();
+    setCustomerResults(null);
     setConfirmReprint(false);
     if (scanWriting.current) return;
     setShowServerLogin(false);
@@ -1233,7 +1239,7 @@ function Till() {
       placeholder?: string;
     } = {},
   ) => (
-    <View style={styles.field}>
+    <View key={options.testID} style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         testID={options.testID}
@@ -2379,6 +2385,7 @@ function Till() {
                   </View>
                 )}
                 <FlatList
+                  keyboardShouldPersistTaps="handled"
                   scrollsToTop={false}
                   scrollEnabled={false}
                   key={columns}
@@ -2425,7 +2432,10 @@ function Till() {
                         testID={"item-" + item.id}
                         accessibilityRole="button"
                         accessibilityLabel={item.name + " " + money(item.price)}
-                        onPress={() => void addItem(item)}
+                        onPress={() => {
+                          if (catalogueSearchActive) Keyboard.dismiss();
+                          void addItem(item);
+                        }}
                         style={({ pressed }) => [
                           { width: "100%" },
                           pressed && styles.pressed,
@@ -2647,26 +2657,30 @@ function Till() {
         return (
           <>
             {back()}
-            {shop.permissions.customerWrite &&
-              button(
-                state.cart.customer?.name ||
-                  state.cart.customer?.phone ||
-                  "+ " + t("addCustomer"),
-                () => {
-                  setName("");
-                  setPhone("");
-                  go("customer");
-                },
-              )}
-            {!state.cart.lines.length &&
-              button(t("add"), () => go("sell"), true)}
-            {cartView()}
-            {button(
-              t("charge") + " · " + money(sum.total),
-              () => go("payment"),
-              true,
-              !state.cart.lines.length || sum.total <= 0,
-              "take-payment",
+            {!keyboardOpen && (
+              <>
+                {shop.permissions.customerWrite &&
+                  button(
+                    state.cart.customer?.name ||
+                      state.cart.customer?.phone ||
+                      "+ " + t("addCustomer"),
+                    () => {
+                      setName("");
+                      setPhone("");
+                      go("customer");
+                    },
+                  )}
+                {!state.cart.lines.length &&
+                  button(t("add"), () => go("sell"), true)}
+                {cartView()}
+                {button(
+                  t("charge") + " · " + money(sum.total),
+                  () => go("payment"),
+                  true,
+                  !state.cart.lines.length || sum.total <= 0,
+                  "take-payment",
+                )}
+              </>
             )}
             {!!state.cart.lines.length &&
               field(
@@ -2685,6 +2699,7 @@ function Till() {
               t("hold"),
               () =>
                 void run(async () => {
+                  Keyboard.dismiss();
                   await repo.hold(
                     holdDraft?.id === state.cart.id
                       ? holdDraft.label
@@ -3261,7 +3276,18 @@ function Till() {
               ))}
           </>
         );
-      case "customer":
+      case "customer": {
+        const term = normalizeDigits(phone.trim()) || name.trim();
+        const key = JSON.stringify([
+          shop.baseUrl,
+          shop.id,
+          shop.branchId,
+          shop.staffId,
+          state.cart.id,
+          term,
+        ]);
+        const matches =
+          customerResults?.key === key ? customerResults.rows : undefined;
         return (
           <>
             {back("cart")}
@@ -3270,6 +3296,48 @@ function Till() {
             {field(t("phone") + " · " + t("optional"), phone, setPhone, {
               phone: true,
             })}
+            {shop.mode === "live" &&
+              shop.baseUrl &&
+              shop.permissions.customerLookup &&
+              shop.permissions.customerWrite &&
+              shop.permissions.sell && (
+                <>
+                  {button(
+                    t("findCustomer"),
+                    () =>
+                      void run(async () => {
+                        Keyboard.dismiss();
+                        setCustomerResults(null);
+                        const rows = await new PosnicApi(
+                          shop.baseUrl!,
+                        ).customerSearch(shop, term);
+                        setCustomerResults({ key, rows });
+                      }),
+                    false,
+                    busy || term.length < 3 || term.length > 80,
+                  )}
+                  {matches?.length === 0 &&
+                    help(t("branch") + " · " + t("customer") + " · 0")}
+                  {matches?.map((c) => (
+                    <View key={c.id}>
+                      {actionRow(
+                        "user",
+                        c.name || t("customer"),
+                        shop.branchName + (c.phone ? " · •••• " + c.phone : ""),
+                        () =>
+                          void run(async () => {
+                            await repo.attachBranchCustomer(
+                              shop,
+                              state.cart.id,
+                              c,
+                            );
+                            go("cart");
+                          }),
+                      )}
+                    </View>
+                  ))}
+                </>
+              )}
             {shop.permissions.customerWrite && (name.trim() || phone.trim())
               ? state.customers
                   .filter(
@@ -3308,6 +3376,7 @@ function Till() {
             )}
           </>
         );
+      }
       case "item":
         return (
           <>

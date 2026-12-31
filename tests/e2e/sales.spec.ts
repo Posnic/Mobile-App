@@ -248,6 +248,22 @@ test("quick amount, hold and resume keep correct amount", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Charge · ₹150", exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: /Add customer/ }).click();
+  await page
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Test buyer");
+  await page.getByRole("textbox", { name: /Phone/ }).fill("00001234");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Test buyer", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("hold-label")).not.toBeFocused();
+  await expect(page.getByTestId("hold-label")).toHaveValue("Table 7");
+  await page.getByRole("button", { name: "Test buyer", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Test");
+  await page.getByText("Test buyer", { exact: true }).click();
+  await expect(page.getByTestId("take-payment")).toBeVisible();
+  await expect(page.getByTestId("hold-label")).not.toBeFocused();
   await page.setViewportSize({ width: 320, height: 740 });
   expect(
     await page.evaluate(

@@ -110,3 +110,17 @@ and `/recover` are authenticated desktop administration endpoints. Pair codes ar
 single-use with a five-minute expiry. Till receipt requests are durable on the
 phone until accepted by the server queue. Physical printing is not acknowledged
 by the phone merely because the queue accepted a job.
+
+### Branch customer lookup
+
+A paired handset with sell, customer write and customer read access can use
+`POST /mobile/v1/customers/search` when the current grant advertises
+`permissions.customerLookup`. Send a literal name or phone fragment of 3–80
+characters as the query property of a JSON object. Check shopId, branchId and
+staffId before displaying results. Up to ten active matches contain a branch_
+identifier, name and the last four phone digits. Keep the selected record on
+its own basket. Never treat a shared phone number as proof of identity.
+
+At upload, the till verifies the grant, current permissions and customer scope
+before journaling the selection. The authoritative record supplies the sale
+details. A vanished customer needs review, never automatic recreation.

@@ -98,6 +98,7 @@ export interface Shop {
     sell: boolean;
     quickSale: boolean;
     customerWrite: boolean;
+    customerLookup?: boolean;
     itemWrite: boolean;
     priceOverride: boolean;
     manualUpi: boolean;
