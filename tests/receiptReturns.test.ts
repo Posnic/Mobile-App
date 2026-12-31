@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import {
   cashStatusRequest,
+  checkedHistory,
   receiptReturnFields,
 } from "../src/services/receiptReturns";
 
@@ -64,4 +65,57 @@ test("only an exact posted cash reference permits a status check", () => {
     assert.equal(row.cashStatus, undefined);
     assert.equal(row.pendingRefund, true);
   }
+});
+
+test("cash status accepts only a distinct posting within the remaining balance", () => {
+  const second = "RFS" + "1".repeat(24);
+  const first = { returnId: ref, amount: 1051 };
+  const pending = { returnId: second, amount: 1049 };
+  const receipt = {
+    total: 2100,
+    method: "cash",
+    returnJournal: "a".repeat(64),
+    ...history.parse({
+      returnIds: [ref, second],
+      pendingRefund: {},
+      cashStatus: pending,
+      recordedCash: [first],
+    }),
+  };
+  assert.deepEqual(cashStatusRequest(receipt), {
+    journal: receipt.returnJournal,
+    ...pending,
+  });
+  assert.equal(
+    cashStatusRequest({ ...receipt, cashStatus: { ...pending, amount: 1050 } }),
+    null,
+  );
+  assert.equal(
+    cashStatusRequest({ ...receipt, cashStatus: { returnId: ref, amount: 1 } }),
+    null,
+  );
+  for (const entries of [
+    [first, first],
+    [first, { ...pending, amount: 1050 }],
+    [{ ...first, returnId: "RFS" + "2".repeat(24) }],
+    [{ ...first, amount: 0 }],
+  ]) {
+    const invalid = checkedHistory({
+      ...receipt,
+      pendingRefund: false,
+      ...history.parse({ recordedCash: entries }),
+    });
+    assert.equal(invalid.pendingRefund, true);
+    assert.equal(invalid.returnJournal, undefined);
+    assert.equal(invalid.recordedCash, undefined);
+    assert.equal(invalid.returnIds, undefined);
+    assert.equal(cashStatusRequest(invalid), null);
+  }
+  const complete = {
+    ...receipt,
+    pendingRefund: false,
+    recordedCash: [first, pending],
+    cashStatus: undefined,
+  };
+  assert.deepEqual(checkedHistory(complete), complete);
 });

@@ -1,5 +1,9 @@
 import { cashReturnLines, validCashSelection } from "./cashReturnLines";
-import { cashStatusRequest, receiptReturnFields } from "./receiptReturns";
+import {
+  cashStatusRequest,
+  receiptReturnFields,
+  checkedHistory,
+} from "./receiptReturns";
 import { responseReason } from "./connectionFailure";
 import type { CatalogueInput } from "../data/storage";
 import { z } from "zod";
@@ -649,7 +653,8 @@ const receiptPage = z.object({
           .max(500),
       }),
     )
-    .max(50),
+    .max(50)
+    .transform((rows) => rows.map(checkedHistory)),
 });
 export type ServerReceipt = z.infer<typeof receiptPage>["receipts"][number];
 

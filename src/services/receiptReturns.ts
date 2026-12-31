@@ -14,28 +14,67 @@ export const receiptReturnFields = {
     .optional()
     .catch(undefined),
   cashStatus: posting.optional().catch(undefined),
-  recordedCash: z.array(posting).optional().catch(undefined),
+  recordedCash: z.array(posting).nullable().optional().catch(null),
   pendingRefund: z
     .unknown()
     .transform((value) => value != null)
     .optional(),
 };
 
-export function cashStatusRequest(receipt: {
+type CashReceipt = {
   method: string;
   total: number;
   pendingRefund?: boolean;
   returnJournal?: string;
   returnIds?: string[];
-  cashStatus?: { returnId: string; amount: number };
-}) {
+  recordedCash?: z.infer<typeof posting>[] | null;
+  cashStatus?: z.infer<typeof posting>;
+};
+
+// Never let a partial status response overwrite a recorded posting or make
+// the combined refund larger than the original cash sale.
+function remainingCash(receipt: CashReceipt) {
+  if (receipt.recordedCash === null || !Number.isSafeInteger(receipt.total))
+    return null;
+  let remaining = receipt.total;
+  const refs = new Set(receipt.returnIds);
+  for (const item of receipt.recordedCash ?? []) {
+    if (
+      !refs.delete(item.returnId) ||
+      !Number.isSafeInteger(item.amount) ||
+      item.amount <= 0 ||
+      item.amount > remaining
+    )
+      return null;
+    remaining -= item.amount;
+  }
+  return remaining;
+}
+
+export function checkedHistory<T extends CashReceipt>(receipt: T): T {
+  if (receipt.method !== "cash" || remainingCash(receipt) !== null)
+    return receipt;
+  return {
+    ...receipt,
+    pendingRefund: true,
+    recordedCash: undefined,
+    returnJournal: undefined,
+    cashStatus: undefined,
+    returnIds: undefined,
+  };
+}
+
+export function cashStatusRequest(receipt: CashReceipt) {
+  const remaining = remainingCash(receipt);
   const proof = receipt.cashStatus;
   if (
     receipt.method !== "cash" ||
     !receipt.pendingRefund ||
     !receipt.returnJournal ||
     !proof ||
-    proof.amount > receipt.total ||
+    remaining === null ||
+    proof.amount > remaining ||
+    receipt.recordedCash?.some((item) => item.returnId === proof.returnId) ||
     !receipt.returnIds?.includes(proof.returnId)
   )
     return null;
