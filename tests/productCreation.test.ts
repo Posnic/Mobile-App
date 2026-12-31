@@ -40,6 +40,7 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
   const design = engine.defaults({
     branch_name: "Shop",
     footer_print: "Custom footer",
+    print_sale_notes: true,
     receipt_barcode: true,
   });
   const shop = {
@@ -104,6 +105,20 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
       ),
     /receiptDesignAssets/,
   );
+  const discounted = structuredClone(sale);
+  const line = discounted.cart.lines[0]!;
+  line.name = "Milk";
+  line.unit = "bottle";
+  line.details = { receiptNote: "Gift <bag>", staffNote: "PRIVATE948" };
+  line.savings = { item: 100, sale: 200 };
+  discounted.total = 12700;
+  discounted.payment = { method: "cash", received: 12700, change: 0 };
+  const fallback = receiptHtml(discounted, "Shop", (key) => key);
+  assert.ok(
+    fallback.includes("Milk × 2 bottle<br>Gift &lt;bag&gt;<br>discount −"),
+    "quantity must follow the item, never its note or combined line discount",
+  );
+  assert.doesNotMatch(fallback, /PRIVATE948/);
   const zoned = {
     ...sale,
     timeZone: "Asia/Kolkata",
@@ -150,6 +165,27 @@ test("downloaded receipt layouts retain store text, block order, barcode and esc
   }
   for (const format of ["58", "80"] as const) {
     const html = designedReceipt(sale, shop, (k) => k, "en", format)!;
+    const annotated = structuredClone(sale);
+    annotated.cart.details = {
+      receiptNote: "Thanks <b>",
+      staffNote: "PRIVATE948",
+    };
+    annotated.cart.lines[0]!.details = {
+      receiptNote: "Gift <bag>",
+      staffNote: "PRIVATE948",
+    };
+    const output = designedReceipt(annotated, shop, (k) => k, "en", format)!;
+    assert.match(output, /Thanks &lt;b&gt;/);
+    assert.match(output, /Gift &lt;bag&gt;/);
+    assert.doesNotMatch(output, /PRIVATE948/);
+    for (const rendered of [
+      receiptText(annotated, "Shop", "en", key),
+      receiptHtml(annotated, "Shop", key),
+    ]) {
+      assert.match(rendered, /Gift/);
+      assert.match(rendered, /Thanks/);
+      assert.doesNotMatch(rendered, /PRIVATE948/);
+    }
     const tendered: Sale = {
       ...sale,
       payment: { method: "cash", received: 20000, change: 7000 },

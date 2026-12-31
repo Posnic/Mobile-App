@@ -546,7 +546,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?split=1&multiple=1&digital=1&cashRows=1&q=" +
+        "/mobile/v1/receipts?split=1&multiple=1&digital=1&cashRows=1&cashRecovery=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -794,6 +794,16 @@ export const bootstrap = z.object({
     }),
     countryCode: z.string().optional(),
     discountLimit: z.number().optional(),
+    saleActions: z
+      .object({
+        discount: z.boolean(),
+        required: z.boolean().optional(),
+        defaultId: z.string().optional(),
+        people: z
+          .array(z.object({ id: z.string(), name: z.string() }))
+          .optional(),
+      })
+      .optional(),
     tenderMethods: z
       .array(
         z.object({
@@ -873,6 +883,8 @@ const receiptPage = z.object({
         tax: minor,
         currency: z.string(),
         customer: z.string(),
+        receiptNote: z.string().optional(),
+        salesperson: z.object({ id: z.string(), name: z.string() }).optional(),
         method: z.enum(["cash", "card", "upi", "split", "multiple"]),
         cashRows: z.literal(true).optional(),
         tenders: z
@@ -889,6 +901,9 @@ const receiptPage = z.object({
               price: minor,
               amount: minor.optional(),
               originalPrice: minor.optional(),
+              receiptNote: z.string().optional(),
+              itemSavings: minor.optional(),
+              saleSavings: minor.optional(),
               returnKey: z.string().optional(),
               quickSale: z.boolean().optional(),
               returnableQuantity: z.number().int().nonnegative().optional(),

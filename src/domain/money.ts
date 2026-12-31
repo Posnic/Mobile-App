@@ -63,7 +63,15 @@ export function lineAmounts(line: Line): { total: number; tax: number } {
     line.taxBps > 10000
   )
     throw Error("invalidAmount");
-  const raw = BigInt(line.price) * BigInt(units);
+  const savings = (line.savings?.item ?? 0) + (line.savings?.sale ?? 0);
+  if (!Number.isSafeInteger(savings) || savings < 0)
+    throw Error("invalidAmount");
+  let raw =
+    BigInt(line.price) * BigInt(units) - BigInt(savings) * BigInt(scale);
+  // A weighed line can round up by half a minor unit. An exact full
+  // discount on its rounded price leaves zero tax and zero amount.
+  if (raw * 2n < -BigInt(scale)) throw Error("invalidAmount");
+  if (raw < 0n) raw = 0n;
   const round = (n: bigint, d: bigint) => Number((n * 2n + d) / (d * 2n));
   const base = round(raw, BigInt(scale));
   const tax = round(
@@ -85,17 +93,43 @@ export function totals(lines: Line[]): { total: number; tax: number } {
   if (!Number.isSafeInteger(total)) throw new Error("invalidAmount");
   return { total, tax };
 }
+// Only exclusive tax is added at checkout. Inclusive tax is already in the shelf price.
+export function saleBreakdown(lines: Line[]) {
+  let items = 0,
+    item = 0,
+    sale = 0,
+    addedTax = 0;
+  for (const line of lines) {
+    const { total, tax } = lineAmounts(line);
+    const extra = line.taxInclusive ? 0 : tax;
+    const lineItem = line.savings?.item ?? 0;
+    const lineSale = line.savings?.sale ?? 0;
+    items += total - extra + lineItem + lineSale;
+    item += lineItem;
+    sale += lineSale;
+    addedTax += extra;
+  }
+  return { items, item, sale, addedTax };
+}
+const formatters = new Map<string, Intl.NumberFormat>();
 export function formatMoney(
   minor: number,
   currency = "INR",
   locale = "en",
 ): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: minor % 100 ? 2 : 0,
-    maximumFractionDigits: 2,
-  }).format(minor / 100);
+  const key = JSON.stringify([currency, locale, !!(minor % 100)]);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: minor % 100 ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    if (formatters.size >= 32) formatters.clear();
+    formatters.set(key, formatter);
+  }
+  return formatter.format(minor / 100);
 }
 
 // Some iOS Hermes builds support format but omit NumberFormat.formatToParts.

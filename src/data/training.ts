@@ -10,6 +10,8 @@ export const trainingShop: Shop = {
   mode: "training",
   snapshotVersion: "1",
   offlineUntil: "2099-01-01T00:00:00.000Z",
+  discountLimit: 0,
+  saleActions: { discount: true },
   quickTaxBps: 0,
   quickTaxInclusive: true,
   permissions: {

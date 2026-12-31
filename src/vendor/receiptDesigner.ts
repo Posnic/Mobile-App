@@ -839,6 +839,11 @@ export function receiptDesigner(
               (columns ? ' class="rd-item-fixed"' : "") +
               ">" +
               esc(name) +
+              (item.receipt_item_note
+                ? '<div class="rd-line-detail">' +
+                  esc(item.receipt_item_note) +
+                  "</div>"
+                : "") +
               (compact ? " × " + esc(qty) : "") +
               (b.hsn && !hsnColumn && hsn
                 ? '<div class="rd-line-detail">HSN/SAC: ' + esc(hsn) + "</div>"

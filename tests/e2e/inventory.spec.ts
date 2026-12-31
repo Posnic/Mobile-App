@@ -921,7 +921,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           snapshotVersion: String(1 + writes),
         },
         items:
-          writes === 2
+          writes >= 2
             ? [
                 product,
                 {
@@ -999,7 +999,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           return;
         }
         if (q) lookups.push(q);
-        if (q) expect(q).toBe("00123");
+        if (q) expect(["00123", "beans"]).toContain(q);
         json = {
           scope,
           branch: "Main",
@@ -1007,7 +1007,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           prices: true,
           ...(q
             ? {
-                exact: true,
+                exact: q === product.barcode,
                 rows: [
                   {
                     ...product,
@@ -1117,8 +1117,26 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await expect(scan).toBeFocused();
   expect(writes).toBe(1);
   expect(lookups).toEqual(["00123"]);
-  await scan.fill("00090");
+  // Use the actual focus after Enter. Locator.fill would silently refocus the field.
+  await page.keyboard.type("beans");
+  await expect(scan).toHaveValue("beans");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("button", { name: "Warehouse beans · 00123", exact: true })
+    .click();
+  await expect(qty).toBeFocused();
+  await expect(
+    page.getByText("00123 · Food · BEAN", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("beans · Food · BEAN", { exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(scan).toBeFocused();
+  await page.keyboard.type("00090");
+  await expect(scan).toHaveValue("00090");
   await scan.press("Enter");
+  await expect(page.getByText("00090", { exact: true })).toBeVisible();
   await page.getByPlaceholder("Item name", { exact: true }).fill("Rice");
   await qty.fill("1.5");
   const choose = async (name: string) =>
@@ -1140,7 +1158,14 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Food");
   await choose("Unit · piece ▾");
   await choose("kg");
-  await choose("Tax · Select ▾");
+  await qty.focus();
+  const taxChoice = page.getByRole("button", {
+    name: "Tax · Select ▾",
+    exact: true,
+  });
+  await taxChoice.scrollIntoViewIfNeeded();
+  await expect(qty).toBeFocused();
+  await taxChoice.click();
   await expect(page.getByPlaceholder("Search Tax")).toBeFocused();
   await expect(
     page.getByRole("button", { name: "VAT", exact: true }),
@@ -1156,7 +1181,9 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await supplier.click();
   const search = page.getByPlaceholder("Search Supplier");
   await expect(search).toHaveValue("");
-  await search.fill("PoT 1");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("PoT 1");
+  await expect(search).toHaveValue("PoT 1");
   await search.press("ArrowDown");
   await search.press("Escape");
   await expect(search).toBeHidden();
@@ -1171,6 +1198,34 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Create Item & Scan Next");
   await expect(scan).toBeFocused();
   expect(writes).toBe(2);
+  await page.keyboard.type("00123");
+  await expect(scan).toHaveValue("00123");
+  await page.keyboard.press("Enter");
+  await expect(qty).toBeFocused();
+  await qty.fill("2");
+  const addStock = page.getByRole("button", {
+    name: "Add Stock & Scan Next",
+    exact: true,
+  });
+  await addStock.scrollIntoViewIfNeeded();
+  await expect(qty).toBeFocused();
+  await addStock.click();
+  await expect(scan).toBeFocused();
+  expect(writes).toBe(3);
+  await page.keyboard.type("beans");
+  await expect(scan).toHaveValue("beans");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("button", { name: "Warehouse beans · 00123", exact: true })
+    .click();
+  await expect(qty).toBeFocused();
+  await qty.fill("2");
+  await page.keyboard.press("Enter");
+  await expect(scan).toBeFocused();
+  await expect(scan).toHaveValue("");
+  await page.keyboard.type("00123");
+  await expect(scan).toHaveValue("00123");
+  expect(writes).toBe(4);
   await page.getByRole("tab", { name: "Sell", exact: true }).click();
   await expect(page.getByTestId("item-" + "c".repeat(24))).toBeVisible();
 });

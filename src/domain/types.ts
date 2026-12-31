@@ -53,6 +53,8 @@ export interface Item {
   unit?: string;
 }
 export interface Line {
+  details?: import("./saleActions").Details;
+  savings?: { item: number; sale: number };
   receiptOnly?: boolean;
   /** Device-local staff context. Never sent to the till or rendered on a receipt. */
   staffNote?: string;
@@ -83,6 +85,8 @@ export interface Customer {
   phone: string;
 }
 export interface Cart {
+  creditedName?: string;
+  details?: import("./saleActions").Details;
   tenderPlan?: import("./tenders").TenderPlan;
   holdLabel?: string;
   id: string;
@@ -139,6 +143,7 @@ export interface Shop {
     receiptPrint?: boolean;
   };
   discountLimit?: number;
+  saleActions?: import("./saleActions").Policy;
   tenderMethods?: import("./tenders").TenderMethod[];
   paymentMethods?: ("cash" | "card" | "upi")[];
   razorpay?: { id: string; test: boolean };

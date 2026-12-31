@@ -180,7 +180,7 @@ export function GestureScroll({
         }
         alwaysBounceVertical
         scrollsToTop
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={props.keyboardShouldPersistTaps ?? "handled"}
         keyboardDismissMode={
           props.keyboardDismissMode ??
           // Web treats focus-driven scrolling as a drag and blurs the field.
