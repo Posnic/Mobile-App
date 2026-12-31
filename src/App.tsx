@@ -89,7 +89,7 @@ import { Connections } from "./components/Connections";
 import { emptyProduct } from "./domain/product";
 import { NewProduct } from "./components/NewProduct";
 import { Inventory } from "./components/Inventory";
-import { adjacentRecord } from "./domain/gestures";
+import { adjacentRecord, stockKeyboard } from "./domain/gestures";
 import { deviceOptions, receiptJobMessage } from "./domain/devices";
 import { ScanQueue } from "./domain/scanQueue";
 import { printNeedsAttention } from "./domain/retention";
@@ -173,6 +173,7 @@ function Till() {
     saleId: string;
     state: keyof typeof receiptJobMessage;
   } | null>(null);
+  const [quickStockActive, setQuickStockActive] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const [receiptDetails, setReceiptDetails] = useState(false);
   const receiptOrder = useRef<string[]>([]);
@@ -2127,6 +2128,7 @@ function Till() {
     )
       return (
         <Inventory
+          onQuickStockChange={setQuickStockActive}
           connectionError={connectionError}
           reconnect={() => {
             setInternetRequested(isLocalServer(shop.baseUrl!));
@@ -4766,9 +4768,7 @@ function Till() {
           )}
           <GestureScroll
             testID="screen-scroll"
-            keyboardDismissMode={
-              screen === "externalScanner" ? "none" : undefined
-            }
+            {...stockKeyboard(quickStockActive, screen === "externalScanner")}
             scrollRef={scrollRef}
             width={dimensions.width}
             rtl={rtl}
