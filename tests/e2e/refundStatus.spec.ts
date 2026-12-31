@@ -15,6 +15,7 @@ test("check an interrupted cash refund without submitting another payout", async
     returnId = "RFS" + "b".repeat(24),
     amount = 1050;
   const proof = { returnId, amount };
+  const prior = { returnId: "RFS" + "c".repeat(24), amount: 1050 };
   const receipt = {
     id: "qa-sale",
     receipt: "QA-052",
@@ -50,6 +51,22 @@ test("check an interrupted cash refund without submitting another payout", async
           next: null,
           receipts: [
             { ...receipt, cashStatus: proof },
+            {
+              ...receipt,
+              id: "over",
+              receipt: "QA-OVER",
+              returnIds: [prior.returnId, returnId],
+              recordedCash: [{ ...prior, amount: 1051 }],
+              cashStatus: proof,
+            },
+            {
+              ...receipt,
+              id: "partial",
+              receipt: "QA-PARTIAL",
+              returnIds: [prior.returnId, returnId],
+              recordedCash: [prior],
+              cashStatus: proof,
+            },
             { ...receipt, id: "old", receipt: "QA-OLD" },
           ],
         },
@@ -96,6 +113,12 @@ test("check an interrupted cash refund without submitting another payout", async
   await page
     .getByRole("button", { name: "Find an older receipt", exact: true })
     .click();
+  await page.getByRole("button", { name: "QA-OVER" }).click();
+  await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Find an older receipt", exact: true })
+    .click();
   await page.getByRole("button", { name: "QA-052" }).click();
   await check.click();
   await expect(check).toBeEnabled();
@@ -107,5 +130,22 @@ test("check an interrupted cash refund without submitting another payout", async
   await expect(history).toContainText("₹10.50");
   await expect(check).toHaveCount(0);
   expect(attempts).toBe(2);
+  await page
+    .getByRole("button", { name: "Find an older receipt", exact: true })
+    .click();
+  await page.getByRole("button", { name: "QA-PARTIAL" }).click();
+  await expect(history).toContainText(prior.returnId);
+  await expect(history).not.toContainText(returnId);
+  await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({ path: process.env.QS_EVIDENCE + "/pending.png" });
+  await check.click();
+  await expect(history).toContainText(returnId);
+  await expect(history).toContainText(prior.returnId);
+  await expect(
+    history.getByText("Cash refund recorded", { exact: true }),
+  ).toHaveCount(2);
+  await expect(check).toHaveCount(0);
+  expect(attempts).toBe(3);
   expect(confirmed).toBe(0);
 });

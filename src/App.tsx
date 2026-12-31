@@ -3477,7 +3477,7 @@ function Till() {
               <>
                 {heading(serverReceipt.receipt)}
                 {serverReceipt.method === "cash" &&
-                  (serverReceipt.pendingRefund ? (
+                  serverReceipt.pendingRefund && (
                     <>
                       <Text accessibilityRole="alert" style={styles.body}>
                         {t("refundCheckWarning")}
@@ -3528,10 +3528,19 @@ function Till() {
                           "check-cash-refund",
                         )}
                     </>
-                  ) : serverReceipt.returnIds?.length ? (
+                  )}
+                {serverReceipt.method === "cash" &&
+                  !!(
+                    serverReceipt.pendingRefund
+                      ? serverReceipt.recordedCash
+                      : serverReceipt.returnIds
+                  )?.length && (
                     <View testID="recorded-return-history">
                       <Text style={styles.body}>{t("recordedReturns")}</Text>
-                      {serverReceipt.returnIds.map((id) => {
+                      {(serverReceipt.pendingRefund
+                        ? serverReceipt.recordedCash?.map((p) => p.returnId)
+                        : serverReceipt.returnIds
+                      )?.map((id) => {
                         const posting = serverReceipt.recordedCash?.find(
                           (p) => p.returnId === id,
                         );
@@ -3554,7 +3563,7 @@ function Till() {
                         );
                       })}
                     </View>
-                  ) : null)}
+                  )}
                 {!!serverReceipt.billNumber && help(serverReceipt.billNumber)}
                 {help(
                   new Date(serverReceipt.createdAt).toLocaleString(locale, {
