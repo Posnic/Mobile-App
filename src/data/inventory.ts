@@ -6,6 +6,15 @@ import type {
   InventoryItem,
   InventoryReference,
 } from "../domain/inventory";
+export type QuickSave = {
+  id: string;
+  body: string;
+  digits: number;
+  label: string;
+};
+// Remounts can overlap an earlier response. Serialize read/compare/write
+// across store instances, without holding a storage lock during network I/O.
+let quickTail: Promise<unknown> = Promise.resolve();
 export class InventoryStore {
   private tail: Promise<unknown> = Promise.resolve();
   private prefix: string;
@@ -62,6 +71,59 @@ export class InventoryStore {
     });
     this.tail = work.catch(() => {});
     return work;
+  }
+  async pendingQuick() {
+    await quickTail;
+    return this.storage.get<QuickSave>(this.prefix + "quick");
+  }
+  private changeQuick(id: string, value: QuickSave | null) {
+    const key = this.prefix + "quick";
+    const work = quickTail.then(async () => {
+      const previous = await this.storage.get<QuickSave>(key);
+      if (value ? previous !== null : previous?.id !== id)
+        throw Error("inventoryUncertain");
+      await this.storage.batch([{ key, value }]);
+    });
+    quickTail = work.catch(() => {});
+    return work;
+  }
+  async submitQuick(
+    input: QuickSave,
+    retry: boolean,
+    send: (payload: object) => Promise<number | null | undefined>,
+  ) {
+    const original = await this.pendingQuick();
+    if (retry) {
+      if (
+        !original ||
+        original.id !== input.id ||
+        original.body !== input.body ||
+        original.digits !== input.digits
+      )
+        throw Error("inventoryUncertain");
+    } else await this.changeQuick(input.id, input);
+    let closing;
+    try {
+      closing = await send({
+        ...JSON.parse(input.body),
+        id: input.id,
+        digits: input.digits,
+      });
+    } catch (error) {
+      // A refusal on replay cannot settle a previous lost response.
+      if (
+        !retry &&
+        error instanceof Error &&
+        "status" in error &&
+        [400, 401, 403, 404, 409, 422].includes(Number(error.status))
+      )
+        await this.changeQuick(input.id, null);
+      throw error;
+    }
+    if (closing == null || !Number.isSafeInteger(closing))
+      throw Error("inventoryUncertain");
+    await this.changeQuick(input.id, null);
+    return closing;
   }
   async stage(
     kind: string,

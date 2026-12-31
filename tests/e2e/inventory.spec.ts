@@ -714,9 +714,23 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   ).toBeVisible();
   await expect(page.getByText("Ready", { exact: true })).toHaveCount(0);
   await expect(qty).toHaveValue("2");
+  await page.reload();
+  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
+  await page.reload();
+  await page.getByRole("tab", { name: "More", exact: true }).click();
   await page
-    .getByRole("button", { name: "Add Stock & Scan Next", exact: true })
+    .getByRole("button", { name: "Sign out / switch user", exact: true })
     .click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await login(page);
+  await page.getByRole("button", { name: "Quick Stock", exact: true }).click();
+  await expect(page.getByText(/Stock update unconfirmed/)).toBeVisible();
+  await expect(scan).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await expect(scan).toBeFocused();
   expect(writes).toBe(1);
