@@ -810,6 +810,14 @@ function Till() {
     !code &&
     !note &&
     !focusedField;
+  const reviewCount =
+    state?.outbox.filter((e) => e.state === "review").length ?? 0;
+  const pendingCount = (state?.outbox.length ?? 0) - reviewCount;
+  // A held receipt has its own instructions. Keep other connection failures visible.
+  const bannerError =
+    connectionError === "paymentReview" && reviewCount ? "" : connectionError;
+  const narrowHeader =
+    shop?.mode === "live" && !locked && dimensions.width < 400;
   const statusError = connectionError || (isUnreachable(error) ? error : "");
   // The old address is now answering for a different, verified till.
   // Keep the original branch offline until a switch actually completes.
@@ -2957,9 +2965,11 @@ function Till() {
                   t(
                     lastSale.training
                       ? "training"
-                      : lastSale.sync === "synced"
-                        ? "synced"
-                        : "savedLocally",
+                      : lastSale.sync === "review"
+                        ? "paymentReview"
+                        : lastSale.sync === "synced"
+                          ? "synced"
+                          : "savedLocally",
                   ),
                 )}
                 <Text selectable style={styles.body} testID="receipt-number">
@@ -3964,25 +3974,19 @@ function Till() {
                 "printAttention",
                 String(directJobs.filter(printNeedsAttention).length),
               )}
-            {row(
-              t("pending"),
-              String(state.outbox.filter((e) => e.state === "pending").length),
-            )}
-            {row(
-              t("review"),
-              String(state.outbox.filter((e) => e.state === "review").length),
-            )}
+            {row(t("pending"), String(pendingCount))}
+            {row(t("review"), String(reviewCount))}
             {help(t("offlineReady"))}
             {help(t("wifiFirst"))}
-            {connectionError &&
-              message(describeConnection(t, connectionError, shop.baseUrl))}
+            {bannerError &&
+              message(describeConnection(t, bannerError, shop.baseUrl))}
             {button(
               t(syncing ? "reconnecting" : "syncNow"),
               () => void syncNow(true),
               true,
               shop.mode === "training" || syncing,
             )}
-            {help(t("keepSelling"))}
+            {pendingCount > 0 && help(t("keepSelling"))}
             {state.outbox.map((entry) => {
               const sale = state.sales.find((s) => s.id === entry.saleId);
               return (
@@ -4006,7 +4010,12 @@ function Till() {
                     </Text>
                     <Text style={styles.small}>
                       {t(entry.state)}
-                      {entry.error ? " · " + t(entry.error) : ""}
+                      {entry.state === "review"
+                        ? " · " + t("paymentReview")
+                        : ""}
+                      {entry.error && entry.error !== "paymentReview"
+                        ? " · " + t(entry.error)
+                        : ""}
                     </Text>
                   </View>
                   {sale && (
@@ -4503,9 +4512,18 @@ function Till() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={[styles.shell, rtl && { direction: "rtl" }]}>
-          <View style={styles.header}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Brand dark={dark} />
+          <View
+            style={[
+              styles.header,
+              narrowHeader && { flexWrap: "wrap", gap: 4, paddingVertical: 6 },
+            ]}
+          >
+            <View
+              style={
+                narrowHeader ? { width: "100%" } : { flex: 1, minWidth: 0 }
+              }
+            >
+              {!narrowHeader && <Brand dark={dark} />}
               {shop?.mode === "live" &&
               !locked &&
               (screen === "sell" || screen === "quick") ? (
@@ -4515,7 +4533,6 @@ function Till() {
                   accessibilityLabel={
                     t("switchBranch") + " · " + shop.branchName
                   }
-                  hitSlop={6}
                   onPress={() => {
                     setBranchRequested(true);
                     go("serverSettings");
@@ -4524,7 +4541,7 @@ function Till() {
                     flexDirection: "row",
                     gap: 4,
                     alignItems: "center",
-                    minHeight: 32,
+                    minHeight: Platform.OS === "ios" ? 44 : 48,
                   }}
                 >
                   <Text
@@ -4585,8 +4602,8 @@ function Till() {
                       go("serverSettings");
                     }}
                     style={{
-                      width: 44,
-                      height: 44,
+                      width: Platform.OS === "ios" ? 44 : 48,
+                      height: Platform.OS === "ios" ? 44 : 48,
                       borderRadius: 14,
                       alignItems: "center",
                       justifyContent: "center",
@@ -4619,7 +4636,10 @@ function Till() {
                 accessibilityRole="button"
                 accessibilityLabel={t("connection")}
                 onPress={() => go("connection")}
-                style={styles.status}
+                style={[
+                  styles.status,
+                  { minHeight: Platform.OS === "ios" ? 44 : 48 },
+                ]}
               >
                 <View
                   style={[
@@ -4647,16 +4667,18 @@ function Till() {
                         ? verifiedArrival || isUnreachable(statusError)
                           ? "offlineWorking"
                           : "review"
-                        : state?.outbox.length
-                          ? "pending"
-                          : "ready",
+                        : reviewCount
+                          ? "review"
+                          : pendingCount
+                            ? "pending"
+                            : "ready",
                   )}
                 </Text>
               </Pressable>
             )}
           </View>
           {shop?.mode === "live" &&
-            (connectionError ||
+            (bannerError ||
               (!!state?.outbox.length &&
                 screen !== "item" &&
                 screen !== "inventory")) && (
@@ -4668,34 +4690,40 @@ function Till() {
                       shop.branchName +
                       " · " +
                       t("offlineWorking")
-                    : connectionError
+                    : bannerError
                       ? describeConnection(
                           t,
-                          connectionError === "grantExpired" &&
-                            screen === "item"
+                          bannerError === "grantExpired" && screen === "item"
                             ? "itemAccessExpired"
-                            : connectionError,
+                            : bannerError,
                           shop.baseUrl,
                         )
                       : ""}
-                  {isUnreachable(connectionError) &&
+                  {isUnreachable(bannerError) &&
                   shop.baseUrl &&
                   isLocalServer(shop.baseUrl)
                     ? " · " + t("localAddressHelp")
                     : ""}
-                  {screen === "inventory" && isUnreachable(connectionError)
+                  {screen === "inventory" && isUnreachable(bannerError)
                     ? " · " + t("inventoryOnlineConfirm")
                     : ""}
                   {screen !== "item" &&
                     screen !== "inventory" &&
                     !!state?.outbox.length && (
                       <>
-                        {connectionError ? " · " : ""}
-                        {
-                          state.outbox.filter((e) => e.state === "pending")
-                            .length
-                        }{" "}
-                        {t("waitingToSend")} · {t("keepSelling")}
+                        {bannerError ? " · " : ""}
+                        {reviewCount > 0 && (
+                          <>
+                            {t("review")} · {reviewCount}
+                          </>
+                        )}
+                        {reviewCount > 0 && pendingCount > 0 ? " · " : ""}
+                        {pendingCount > 0 && (
+                          <>
+                            {pendingCount} {t("waitingToSend")} ·{" "}
+                            {t("keepSelling")}
+                          </>
+                        )}
                       </>
                     )}
                 </Text>

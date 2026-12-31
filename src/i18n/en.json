@@ -518,5 +518,6 @@
   "returnStock": "Return to stock",
   "cashSaved": "Cash refund recorded",
   "refundRetry": "Retry this same refund",
-  "refundCheck": "Check refund"
+  "refundCheck": "Check refund",
+  "paymentReview": "Check this sale at the till. Do not collect payment again."
 }
