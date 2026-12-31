@@ -64,6 +64,7 @@ import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
 
+import { cashStatusRequest } from "./services/receiptReturns";
 import { CashReturnPanel } from "./components/CashReturnPanel";
 import { PosnicApi, type ServerReceipt } from "./services/api";
 
@@ -3460,17 +3461,81 @@ function Till() {
                 {heading(serverReceipt.receipt)}
                 {serverReceipt.method === "cash" &&
                   (serverReceipt.pendingRefund ? (
-                    <Text accessibilityRole="alert" style={styles.body}>
-                      {t("refundCheckWarning")}
-                    </Text>
+                    <>
+                      <Text accessibilityRole="alert" style={styles.body}>
+                        {t("refundCheckWarning")}
+                      </Text>
+                      {shop.baseUrl &&
+                        cashStatusRequest(serverReceipt) &&
+                        button(
+                          t("refundCheck") +
+                            " · " +
+                            formatMoney(
+                              serverReceipt.cashStatus!.amount,
+                              serverReceipt.currency,
+                              locale,
+                            ),
+                          () =>
+                            void run(async () => {
+                              const result = await new PosnicApi(
+                                shop.baseUrl!,
+                              ).checkCashRefund(serverReceipt);
+                              const recordedCash = [
+                                ...(serverReceipt.recordedCash ?? []).filter(
+                                  (p) => p.returnId !== result.returnId,
+                                ),
+                                {
+                                  returnId: result.returnId,
+                                  amount: result.amount,
+                                },
+                              ];
+                              const updated = {
+                                ...serverReceipt,
+                                pendingRefund: undefined,
+                                returnJournal: undefined,
+                                cashStatus: undefined,
+                                recordedCash,
+                                returnIds: recordedCash.map((p) => p.returnId),
+                              };
+                              setServerReceipt((current) =>
+                                current === serverReceipt ? updated : current,
+                              );
+                              setServerReceipts((rows) =>
+                                rows.map((row) =>
+                                  row === serverReceipt ? updated : row,
+                                ),
+                              );
+                            }),
+                          false,
+                          false,
+                          "check-cash-refund",
+                        )}
+                    </>
                   ) : serverReceipt.returnIds?.length ? (
                     <View testID="recorded-return-history">
                       <Text style={styles.body}>{t("recordedReturns")}</Text>
-                      {serverReceipt.returnIds.map((id) => (
-                        <Text key={id} selectable style={styles.help}>
-                          {id}
-                        </Text>
-                      ))}
+                      {serverReceipt.returnIds.map((id) => {
+                        const posting = serverReceipt.recordedCash?.find(
+                          (p) => p.returnId === id,
+                        );
+                        return (
+                          <View key={id}>
+                            {posting &&
+                              posting.amount <= serverReceipt.total &&
+                              row(
+                                t("cashSaved"),
+                                formatMoney(
+                                  posting.amount,
+                                  serverReceipt.currency,
+                                  locale,
+                                ),
+                              )}
+                            <Text selectable style={styles.help}>
+                              {id}
+                            </Text>
+                          </View>
+                        );
+                      })}
                     </View>
                   ) : null)}
                 {!!serverReceipt.billNumber && help(serverReceipt.billNumber)}

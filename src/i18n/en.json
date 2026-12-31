@@ -517,5 +517,6 @@
   "confirmCash": "Record cash refund",
   "returnStock": "Return to stock",
   "cashSaved": "Cash refund recorded",
-  "refundRetry": "Retry this same refund"
+  "refundRetry": "Retry this same refund",
+  "refundCheck": "Check refund"
 }
