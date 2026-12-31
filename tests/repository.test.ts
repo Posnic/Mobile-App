@@ -1109,3 +1109,46 @@ test("branch customer selection is scoped and keeps only the masked phone suffix
   assert.deepEqual(stored.cart.customer, customer);
   assert.equal(stored.customers.length, 0);
 });
+
+test("checkout rejects stale UPI permissions before writing a receipt or an outbox entry", async () => {
+  const account = {
+    id: "qa",
+    name: "QA",
+    vpa: "store@qa",
+    active: true,
+    verification: "manual" as const,
+  };
+  for (const countryCode of ["SG", undefined, "IN"]) {
+    const { repo } = setup();
+    await repo.pair(
+      {
+        ...trainingShop,
+        countryCode,
+        mode: "live",
+        baseUrl: "https://shop.example/api",
+        paymentMethods: ["cash", "upi"],
+        upiAccounts: [account],
+        capabilities: { ...trainingShop.capabilities, saleSync: true },
+      },
+      trainingItems,
+    );
+    await repo.addItem(trainingItems[0]!);
+    const cart = (await repo.load()).cart;
+    const payment = {
+      method: "upi" as const,
+      account,
+      reference: "QA-000123",
+      status: "staff-confirmed" as const,
+    };
+    if (countryCode === "IN") {
+      await repo.checkout(cart.id, payment);
+      assert.equal((await repo.load()).outbox.length, 1);
+    } else {
+      await assert.rejects(repo.checkout(cart.id, payment), /upiUnavailable/);
+      const state = await repo.load();
+      assert.deepEqual(state.cart, cart);
+      assert.equal(state.sales.length, 0);
+      assert.equal(state.outbox.length, 0);
+    }
+  }
+});

@@ -564,6 +564,7 @@ export const bootstrap = z.object({
       voidLine: z.boolean().default(false),
       receiptPrint: z.boolean().default(false),
     }),
+    countryCode: z.string().optional(),
     paymentMethods: z.array(z.enum(["cash", "card", "upi"])).optional(),
     upiAccounts: z.array(
       z.object({

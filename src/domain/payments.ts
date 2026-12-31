@@ -1,4 +1,5 @@
 import type { Shop, UpiAccount } from "./types";
+const validVpa = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/;
 export function upiUri(
   account: UpiAccount,
   amount: number,
@@ -10,7 +11,7 @@ export function upiUri(
     currency !== "INR" ||
     !Number.isSafeInteger(amount) ||
     amount <= 0 ||
-    !/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(account.vpa)
+    !validVpa.test(account.vpa)
   )
     throw new Error("upiUnavailable");
   const fields = {
@@ -27,12 +28,28 @@ export function upiUri(
       .join("&")
   );
 }
+export function mobileUpiAccounts(shop: Shop): UpiAccount[] {
+  if (
+    shop.mode !== "live" ||
+    shop.countryCode !== "IN" ||
+    shop.currency !== "INR" ||
+    !shop.permissions.sell ||
+    !shop.permissions.manualUpi ||
+    !shop.paymentMethods?.includes("upi")
+  )
+    return [];
+  return shop.upiAccounts.filter(
+    (a) =>
+      a.active === true && a.verification === "manual" && validVpa.test(a.vpa),
+  );
+}
+
 export function selectedAccount(shop: Shop, id?: string): UpiAccount | null {
+  const eligible = mobileUpiAccounts(shop);
+  if (id) return eligible.find((a) => a.id === id) ?? null;
   return (
-    shop.upiAccounts.find(
-      (a) => a.active && a.id === (id || shop.defaultUpiAccountId),
-    ) ??
-    shop.upiAccounts.find((a) => a.active) ??
+    eligible.find((a) => a.id === shop.defaultUpiAccountId) ??
+    eligible[0] ??
     null
   );
 }

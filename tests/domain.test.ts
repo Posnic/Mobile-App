@@ -6,7 +6,8 @@ import {
   quickCode,
   totals,
 } from "../src/domain/money";
-import { upiUri } from "../src/domain/payments";
+import { trainingShop } from "../src/data/training";
+import { selectedAccount, upiUri } from "../src/domain/payments";
 import { parseShopQr, serverAddress } from "../src/services/api";
 import { receiptHtml } from "../src/services/receipt";
 
@@ -114,4 +115,38 @@ test("weighed quantities use thousandths and exact minor-unit half-up totals", (
   });
   assert.throws(() => totals([{ ...line, quantity: 0.0001 }]));
   assert.throws(() => totals([{ ...line, quantityScale: undefined }]));
+});
+
+test("mobile UPI requires an Indian INR branch, enabled method and active manual account", () => {
+  const account = {
+    id: "qa",
+    name: "QA",
+    vpa: "store@qa",
+    active: true,
+    verification: "manual" as const,
+  };
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    countryCode: "IN",
+    paymentMethods: ["upi" as const],
+    upiAccounts: [account],
+  };
+  assert.equal(selectedAccount(shop), account);
+  for (const countryCode of ["US", "AE", "SG", "FR", "HK", "", undefined])
+    assert.equal(selectedAccount({ ...shop, countryCode }), null);
+  assert.equal(selectedAccount({ ...shop, currency: "USD" }), null);
+  assert.equal(selectedAccount({ ...shop, paymentMethods: undefined }), null);
+  assert.equal(selectedAccount({ ...shop, paymentMethods: ["cash"] }), null);
+  assert.equal(
+    selectedAccount({ ...shop, upiAccounts: [{ ...account, active: false }] }),
+    null,
+  );
+  assert.equal(
+    selectedAccount({
+      ...shop,
+      permissions: { ...shop.permissions, manualUpi: false },
+    }),
+    null,
+  );
 });
