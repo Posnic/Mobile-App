@@ -493,6 +493,9 @@ const receiptPage = z.object({
       z.object({
         id: z.string(),
         receipt: z.string(),
+        billNumber: z.string().optional(),
+        received: minor.optional(),
+        change: minor.optional(),
         ...receiptReturnFields,
         createdAt: z.string(),
         total: minor,
@@ -507,6 +510,7 @@ const receiptPage = z.object({
               quantity: z.number().positive(),
               unit: z.string().max(30).optional(),
               price: minor,
+              amount: minor.optional(),
             }),
           )
           .max(500),

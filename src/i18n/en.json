@@ -139,6 +139,8 @@
   "allowCamera": "Allow camera",
   "close": "Close",
   "noHeld": "No held sales yet",
+  "subtotal": "Subtotal",
+  "receiptNotFound": "No matching receipt. Try the receipt number or customer name.",
   "noReceipts": "Completed sales will appear here.",
   "clear": "Clear",
   "lastSync": "Last sync",

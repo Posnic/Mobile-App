@@ -1,3 +1,4 @@
+import { lineAmounts } from "../domain/money";
 import type { Sale } from "../domain/types";
 export function receiptText(
   sale: Sale,
@@ -33,12 +34,18 @@ export function receiptText(
     new Date(sale.createdAt).toLocaleString(locale),
     "────────────────────",
     ...sale.cart.lines.map(
-      (l) => `${clean(l.name)} × ${l.quantity}\n${money(l.price * l.quantity)}`,
+      (l) => `${clean(l.name)} × ${l.quantity}\n${money(lineAmounts(l).total)}`,
     ),
     "────────────────────",
     `${t("total")}: ${money(sale.total)}`,
     `${t("tax")}: ${money(sale.tax)}`,
     t(sale.payment.method),
+    ...(sale.payment.method === "cash"
+      ? [
+          t("cashReceived") + ": " + money(sale.payment.received),
+          t("change") + ": " + money(sale.payment.change),
+        ]
+      : []),
     ...(sale.payment.method === "upi" ? [t("unverified")] : []),
     "",
   ].join("\n");

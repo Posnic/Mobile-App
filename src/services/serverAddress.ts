@@ -23,7 +23,8 @@ function localHost(host: string): boolean {
 }
 export function serverAddress(raw: string): string {
   let value = raw.trim();
-  if (!value || /\s/.test(value)) throw new Error("invalidServer");
+  if (!value || /\s/.test(value) || /^https?;/i.test(value))
+    throw new Error("invalidServer");
   const explicit = /^https?:\/\//i.test(value);
   if (!explicit && /^[a-z0-9-]+$/i.test(value) && value !== "localhost")
     value = `https://${value.toLowerCase()}.posnic.io`;

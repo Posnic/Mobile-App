@@ -56,6 +56,7 @@ export interface Customer {
   phone: string;
 }
 export interface Cart {
+  holdLabel?: string;
   id: string;
   lines: Line[];
   customer?: Customer;

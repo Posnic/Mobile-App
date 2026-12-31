@@ -1051,3 +1051,19 @@ test("parking never bypasses pending sales", async () => {
   );
   assert.equal((await repo.load()).outbox.length, 1);
 });
+
+test("reuse an existing customer without duplicating local records or losing cart lines", async () => {
+  const { repo } = setup();
+  await repo.startTraining();
+  await repo.addItem(trainingItems[0]!);
+  await repo.customer("Demo Alpha", "1234");
+  const id = (await repo.load()).cart.customer!.id;
+  await repo.customer("Demo Beta", "5678");
+  await repo.selectCustomer(id);
+  const state = await repo.load();
+  assert.equal(state.cart.customer?.id, id);
+  assert.equal(state.customers.length, 2);
+  assert.equal(state.cart.lines.length, 1);
+  await assert.rejects(repo.selectCustomer("missing"), /notFound/);
+  assert.equal((await repo.load()).cart.customer?.id, id);
+});
