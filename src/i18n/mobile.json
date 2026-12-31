@@ -484,7 +484,9 @@
     "cashSaved": "பணம் திருப்பிய பதிவு சேமிக்கப்பட்டது",
     "refundRetry": "அதே பதிவை மீண்டும் முயற்சி செய்",
     "refundCheck": "திருப்பிய நிலையைச் சரிபார்",
-    "paymentReview": "இந்த விற்பனையைக் கவுண்டரில் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்."
+    "paymentReview": "இந்த விற்பனையைக் கவுண்டரில் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
+    "filterChoices": "விருப்பங்களை வடிகட்டு",
+    "emptyChoices": "பொருத்தங்கள் இல்லை"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -969,7 +971,9 @@
     "cashSaved": "नकद वापसी दर्ज हुई",
     "refundRetry": "इसी वापसी का फिर प्रयास करें",
     "refundCheck": "वापसी की स्थिति देखें",
-    "paymentReview": "काउंटर पर इस बिक्री की जाँच करें। दोबारा भुगतान न लें।"
+    "paymentReview": "काउंटर पर इस बिक्री की जाँच करें। दोबारा भुगतान न लें।",
+    "filterChoices": "विकल्प छाँटें",
+    "emptyChoices": "कोई मिलान नहीं"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1454,7 +1458,9 @@
     "cashSaved": "പണം മടക്കിയത് രേഖപ്പെടുത്തി",
     "refundRetry": "ഇതേ മടക്കം വീണ്ടും ശ്രമിക്കുക",
     "refundCheck": "മടക്കത്തിന്റെ നില നോക്കുക",
-    "paymentReview": "കൗണ്ടറിൽ ഈ വിൽപ്പന പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്."
+    "paymentReview": "കൗണ്ടറിൽ ഈ വിൽപ്പന പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്.",
+    "filterChoices": "ഓപ്ഷനുകൾ ഫിൽട്ടർ ചെയ്യുക",
+    "emptyChoices": "പൊരുത്തങ്ങളില്ല"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1939,7 +1945,9 @@
     "cashSaved": "ನಗದು ಮರುಪಾವತಿ ದಾಖಲಾಗಿದೆ",
     "refundRetry": "ಇದೇ ಮರುಪಾವತಿಯನ್ನು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     "refundCheck": "ಮರುಪಾವತಿ ಸ್ಥಿತಿ ನೋಡಿ",
-    "paymentReview": "ಕೌಂಟರ್‌ನಲ್ಲಿ ಈ ಮಾರಾಟವನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ."
+    "paymentReview": "ಕೌಂಟರ್‌ನಲ್ಲಿ ಈ ಮಾರಾಟವನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
+    "filterChoices": "ಆಯ್ಕೆಗಳನ್ನು ಫಿಲ್ಟರ್ ಮಾಡಿ",
+    "emptyChoices": "ಹೊಂದಾಣಿಕೆಗಳಿಲ್ಲ"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2424,7 +2432,9 @@
     "cashSaved": "నగదు వాపసు నమోదైంది",
     "refundRetry": "ఇదే వాపసు మళ్లీ ప్రయత్నించండి",
     "refundCheck": "వాపసు స్థితి చూడండి",
-    "paymentReview": "కౌంటర్‌లో ఈ అమ్మకాన్ని తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు."
+    "paymentReview": "కౌంటర్‌లో ఈ అమ్మకాన్ని తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు.",
+    "filterChoices": "ఎంపికలను ఫిల్టర్ చేయండి",
+    "emptyChoices": "సరిపోలికలు లేవు"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2909,7 +2919,9 @@
     "cashSaved": "මුදල් ආපසු දීම සටහන් කළා",
     "refundRetry": "මෙම ගෙවීමම නැවත උත්සාහ කරන්න",
     "refundCheck": "ආපසු ගෙවීම පරීක්ෂා කරන්න",
-    "paymentReview": "කවුන්ටරයේ මෙම විකිණීම පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න."
+    "paymentReview": "කවුන්ටරයේ මෙම විකිණීම පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න.",
+    "filterChoices": "විකල්ප පෙරන්න",
+    "emptyChoices": "ගැළපීම් නැත"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3394,7 +3406,9 @@
     "cashSaved": "नगद फिर्ता दर्ता भयो",
     "refundRetry": "यही फिर्ता पुनः प्रयास गर्नुहोस्",
     "refundCheck": "फिर्ताको स्थिति हेर्नुहोस्",
-    "paymentReview": "काउन्टरमा यो बिक्री जाँच गर्नुहोस्। फेरि भुक्तानी नलिनुहोस्।"
+    "paymentReview": "काउन्टरमा यो बिक्री जाँच गर्नुहोस्। फेरि भुक्तानी नलिनुहोस्।",
+    "filterChoices": "विकल्पहरू छान्नुहोस्",
+    "emptyChoices": "कुनै मिलान छैन"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3880,7 +3894,9 @@
     "cashSaved": "سُجّل الرد النقدي",
     "refundRetry": "إعادة محاولة نفس الرد",
     "refundCheck": "تحقق من الاسترداد",
-    "paymentReview": "تحقق من عملية البيع هذه عند صندوق الدفع. لا تحصّل المبلغ مرة أخرى."
+    "paymentReview": "تحقق من عملية البيع هذه عند صندوق الدفع. لا تحصّل المبلغ مرة أخرى.",
+    "filterChoices": "تصفية الخيارات",
+    "emptyChoices": "لا توجد نتائج مطابقة"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4365,7 +4381,9 @@
     "cashSaved": "Remboursement en espèces enregistré",
     "refundRetry": "Réessayer ce même remboursement",
     "refundCheck": "Contrôler le remboursement",
-    "paymentReview": "Vérifiez cette vente en caisse. Ne faites pas payer le client une deuxième fois."
+    "paymentReview": "Vérifiez cette vente en caisse. Ne faites pas payer le client une deuxième fois.",
+    "filterChoices": "Filtrer les options",
+    "emptyChoices": "Aucun résultat"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4850,7 +4868,9 @@
     "cashSaved": "Reembolso en efectivo registrado",
     "refundRetry": "Reintentar este mismo reembolso",
     "refundCheck": "Comprobar reembolso",
-    "paymentReview": "Revise esta venta en caja. No vuelva a cobrar."
+    "paymentReview": "Revise esta venta en caja. No vuelva a cobrar.",
+    "filterChoices": "Filtrar opciones",
+    "emptyChoices": "Sin coincidencias"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5335,7 +5355,9 @@
     "cashSaved": "Reembolso em dinheiro registrado",
     "refundRetry": "Repetir o mesmo reembolso",
     "refundCheck": "Verificar reembolso",
-    "paymentReview": "Confira esta venda no caixa. Não cobre novamente."
+    "paymentReview": "Confira esta venda no caixa. Não cobre novamente.",
+    "filterChoices": "Filtrar opções",
+    "emptyChoices": "Nenhuma correspondência"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5820,7 +5842,9 @@
     "cashSaved": "Pengembalian tunai tercatat",
     "refundRetry": "Coba lagi pengembalian yang sama",
     "refundCheck": "Periksa pengembalian dana",
-    "paymentReview": "Periksa penjualan ini di kasir. Jangan menagih lagi."
+    "paymentReview": "Periksa penjualan ini di kasir. Jangan menagih lagi.",
+    "filterChoices": "Filter pilihan",
+    "emptyChoices": "Tidak ada yang cocok"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6305,7 +6329,9 @@
     "cashSaved": "บันทึกการคืนเงินสดแล้ว",
     "refundRetry": "ลองคืนเงินรายการเดิมอีกครั้ง",
     "refundCheck": "ตรวจสอบสถานะคืนเงิน",
-    "paymentReview": "ตรวจสอบการขายนี้ที่จุดชำระเงิน อย่าเรียกเก็บเงินซ้ำ"
+    "paymentReview": "ตรวจสอบการขายนี้ที่จุดชำระเงิน อย่าเรียกเก็บเงินซ้ำ",
+    "filterChoices": "กรองตัวเลือก",
+    "emptyChoices": "ไม่พบผลลัพธ์"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6790,7 +6816,9 @@
     "cashSaved": "Barerstattung erfasst",
     "refundRetry": "Dieselbe Erstattung erneut versuchen",
     "refundCheck": "Erstattungsstatus prüfen",
-    "paymentReview": "Diesen Verkauf an der Kasse prüfen. Nicht erneut kassieren."
+    "paymentReview": "Diesen Verkauf an der Kasse prüfen. Nicht erneut kassieren.",
+    "filterChoices": "Optionen filtern",
+    "emptyChoices": "Keine Treffer"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -7275,7 +7303,9 @@
     "cashSaved": "Marejesho ya pesa yamerekodiwa",
     "refundRetry": "Jaribu tena marejesho haya",
     "refundCheck": "Angalia hali ya marejesho",
-    "paymentReview": "Kagua mauzo haya kwenye kaunta. Usitoze tena."
+    "paymentReview": "Kagua mauzo haya kwenye kaunta. Usitoze tena.",
+    "filterChoices": "Chuja chaguo",
+    "emptyChoices": "Hakuna matokeo"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7760,7 +7790,9 @@
     "cashSaved": "Contante terugbetaling vastgelegd",
     "refundRetry": "Dezelfde terugbetaling opnieuw proberen",
     "refundCheck": "Terugbetaling controleren",
-    "paymentReview": "Controleer deze verkoop bij de kassa. Laat de klant niet opnieuw betalen."
+    "paymentReview": "Controleer deze verkoop bij de kassa. Laat de klant niet opnieuw betalen.",
+    "filterChoices": "Opties filteren",
+    "emptyChoices": "Geen overeenkomsten"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -8245,6 +8277,8 @@
     "cashSaved": "Rimborso in contanti registrato",
     "refundRetry": "Riprova lo stesso rimborso",
     "refundCheck": "Verifica rimborso",
-    "paymentReview": "Verifica la vendita alla cassa. Non riscuotere di nuovo il pagamento."
+    "paymentReview": "Verifica la vendita alla cassa. Non riscuotere di nuovo il pagamento.",
+    "filterChoices": "Filtra opzioni",
+    "emptyChoices": "Nessun risultato"
   }
 }
