@@ -521,5 +521,6 @@
   "refundCheck": "Check refund",
   "paymentReview": "Check this sale at the till. Do not collect payment again.",
   "filterChoices": "Filter options",
-  "emptyChoices": "No matches"
+  "emptyChoices": "No matches",
+  "stockSaveUnconfirmed": "Stock update unconfirmed. Reconnect and retry here without changing the details."
 }

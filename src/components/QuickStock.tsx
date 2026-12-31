@@ -11,6 +11,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
+import { isUnreachable } from "../services/connectionFailure";
 import type { InventoryApi } from "../services/inventory";
 
 type Page = Awaited<ReturnType<InventoryApi["quickLookup"]>>;
@@ -18,10 +19,12 @@ type Row = NonNullable<Page["rows"]>[number];
 export function QuickStock({
   api,
   onActive,
+  onOffline,
   colors,
   t,
 }: {
   api: InventoryApi;
+  onOffline: (offline: boolean) => void;
   onActive: (active: boolean) => void;
   colors: {
     ink: string;
@@ -101,6 +104,26 @@ export function QuickStock({
       <Text style={{ color: colors.accent, fontWeight: "700" }}>{label}</Text>
     </Pressable>
   );
+  const mounted = useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      onOffline(false);
+    };
+  }, [onOffline]);
+  async function stockRequest<T>(task: () => Promise<T>): Promise<T> {
+    try {
+      const result = await task();
+      if (mounted.current) onOffline(false);
+      return result;
+    } catch (e) {
+      const key = e instanceof Error ? e.message : "unknownError";
+      const offline = isUnreachable(key);
+      if (mounted.current) onOffline(offline);
+      throw Error(t(offline && pending.current ? "stockSaveUnconfirmed" : key));
+    }
+  }
   async function run(fn: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
@@ -157,7 +180,7 @@ export function QuickStock({
       setChoices([]);
       if (!code.trim()) return;
       const request = ++revision.current;
-      const result = await api.quickLookup(code.trim());
+      const result = await stockRequest(() => api.quickLookup(code.trim()));
       if (request !== revision.current) return;
       if (!result.rows) throw Error("Check the shop server.");
       if (!result.rows.length) {
@@ -226,11 +249,14 @@ export function QuickStock({
         id: Crypto.randomUUID(),
         body: JSON.stringify(body),
       };
-      const closing = await api.quickSave({
-        ...body,
-        digits: page.digits,
-        id: pending.current.id,
-      });
+      const id = pending.current.id;
+      const closing = await stockRequest(() =>
+        api.quickSave({
+          ...body,
+          digits: page.digits,
+          id,
+        }),
+      );
       if (closing == null) throw Error(t("inventoryUncertain"));
       setMessage(
         (item?.name || name) +
@@ -275,7 +301,7 @@ export function QuickStock({
             setPage(undefined);
             onActive(false);
           } else {
-            setPage(await api.quickLookup(""));
+            setPage(await stockRequest(() => api.quickLookup("")));
             onActive(true);
           }
         }),

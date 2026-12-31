@@ -31,6 +31,7 @@ import { ApiError } from "../services/api";
 import { isUnreachable } from "../services/connectionFailure";
 import { isLocalServer } from "../services/serverAddress";
 type Props = {
+  onQuickStockOffline: (offline: boolean) => void;
   onQuickStockChange: (active: boolean) => void;
   connectionError: string;
   reconnect: () => void;
@@ -48,6 +49,7 @@ type Props = {
   };
 };
 export function Inventory({
+  onQuickStockOffline,
   onQuickStockChange,
   repo,
   shop,
@@ -756,6 +758,7 @@ export function Inventory({
           {shop.permissions.quickStock && canWrite && (
             <QuickStock
               onActive={setQuickActive}
+              onOffline={onQuickStockOffline}
               key={shop.branchId + ":" + shop.staffId}
               api={api}
               colors={colors}

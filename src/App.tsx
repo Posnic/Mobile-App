@@ -173,6 +173,7 @@ function Till() {
     saleId: string;
     state: keyof typeof receiptJobMessage;
   } | null>(null);
+  const [quickStockOffline, setQuickStockOffline] = useState(false);
   const [quickStockActive, setQuickStockActive] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const [receiptDetails, setReceiptDetails] = useState(false);
@@ -819,7 +820,9 @@ function Till() {
     connectionError === "paymentReview" && reviewCount ? "" : connectionError;
   const narrowHeader =
     shop?.mode === "live" && !locked && dimensions.width < 400;
-  const statusError = connectionError || (isUnreachable(error) ? error : "");
+  const statusError =
+    connectionError ||
+    (quickStockOffline ? "networkError" : isUnreachable(error) ? error : "");
   // The old address is now answering for a different, verified till.
   // Keep the original branch offline until a switch actually completes.
   const verifiedArrival =
@@ -2129,6 +2132,7 @@ function Till() {
       return (
         <Inventory
           onQuickStockChange={setQuickStockActive}
+          onQuickStockOffline={setQuickStockOffline}
           connectionError={connectionError}
           reconnect={() => {
             setInternetRequested(isLocalServer(shop.baseUrl!));
