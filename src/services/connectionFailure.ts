@@ -7,6 +7,12 @@ export function responseReason(
   authenticated: boolean,
 ): string {
   const msg = typeof message === "string" ? message : "";
+  if (
+    status === 409 &&
+    path === "/mobile/v1/sales" &&
+    msg === "Check this payment at the till."
+  )
+    return "paymentReview";
   if (status === 403) {
     if (code === "DEVICE_REVOKED") return "phoneDisabled";
     if (msg.startsWith("Enable Mobile POS")) return "mobileDisabled";

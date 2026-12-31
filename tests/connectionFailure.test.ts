@@ -69,3 +69,17 @@ test("diagnostics separate timeout, refused access, invalid responses and HTTP s
   assert.match(hint, /192\.168\.50\.4:5555/);
   assert.doesNotMatch(hint, /secret|disabled/);
 });
+
+test("paid sale hold gives reconciliation guidance without changing other conflicts", () => {
+  const message = "Check this payment at the till.";
+  const reason = (path: string, status: number, text: string) =>
+    responseReason("/mobile/v1/" + path, status, undefined, text, true);
+  assert.equal(reason("sales", 409, message), "paymentReview");
+  assert.equal(reason("sales", 409, "unknown conflict"), "httpError:409");
+  assert.notEqual(reason("returns/confirm", 409, message), "paymentReview");
+  assert.notEqual(reason("sales", 403, message), "paymentReview");
+  assert.match(
+    translator("en")("paymentReview"),
+    /Do not collect payment again/,
+  );
+});

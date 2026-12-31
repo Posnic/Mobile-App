@@ -1152,3 +1152,60 @@ test("checkout rejects stale UPI permissions before writing a receipt or an outb
     }
   }
 });
+
+test("held payment survives restart and forced sync only uploads the next sale", async () => {
+  const { repo, storage } = setup();
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      capabilities: { ...trainingShop.capabilities, saleSync: true },
+    },
+    trainingItems,
+  );
+  const pay = async () => {
+    await repo.addItem(trainingItems[0]!);
+    return repo.checkout((await repo.load()).cart.id, {
+      method: "cash",
+      received: 5000,
+      change: 0,
+    });
+  };
+  const held = await pay();
+  const calls: string[] = [];
+  const worker = (r: Repository) =>
+    new SyncWorker(r, () => ({
+      upload: async (sale) => {
+        calls.push(sale.id);
+        if (sale.id === held.id) throw new ApiError("paymentReview", 409);
+        return {
+          saleId: sale.id,
+          serverId: "stored",
+          shopId: sale.shopId,
+          branchId: sale.branchId,
+        };
+      },
+    }));
+  await worker(repo).run();
+  const next = await pay();
+  const restarted = new Repository(
+    storage,
+    () => "unused",
+    () => 2000,
+  );
+  const restored = worker(restarted);
+  await restored.run(true);
+  await restored.run(true);
+  assert.deepEqual(calls, [held.id, next.id]);
+  const state = await restarted.load();
+  assert.equal(state.outbox.length, 1);
+  assert.equal(state.outbox[0]?.saleId, held.id);
+  assert.equal(state.outbox[0]?.error, "paymentReview");
+  assert.equal(state.outbox[0]?.state, "review");
+  assert.equal(
+    state.sales.find((s) => s.id === held.id)?.receipt,
+    held.receipt,
+  );
+  assert.equal(state.sales.find((s) => s.id === next.id)?.sync, "synced");
+});
