@@ -519,5 +519,7 @@
   "cashSaved": "Cash refund recorded",
   "refundRetry": "Retry this same refund",
   "refundCheck": "Check refund",
-  "paymentReview": "Check this sale at the till. Do not collect payment again."
+  "paymentReview": "Check this sale at the till. Do not collect payment again.",
+  "filterChoices": "Filter options",
+  "emptyChoices": "No matches"
 }

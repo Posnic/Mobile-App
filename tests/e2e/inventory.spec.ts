@@ -584,6 +584,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
         expect(body.scope).toEqual(scope);
         if (body.product) {
           expect(body.product).toMatchObject({
+            supplierId: "depot-12",
             barcode: "00090",
             name: "Rice",
             opening: 1500,
@@ -654,7 +655,10 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
               }
             : {
                 options: {
-                  suppliers: [],
+                  suppliers: Array.from({ length: 13 }, (_, i) => ({
+                    id: "depot-" + (i + 1),
+                    name: "Depot " + (i + 1),
+                  })),
                   categories: [{ id: "food", name: "Food" }],
                   units: [{ id: "k", name: "kg" }],
                   taxes: [{ id: "vat", name: "VAT", rate: 10 }],
@@ -718,6 +722,32 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Tax · Select ▾");
   await choose("VAT");
   await choose("Tax exclusive");
+  const supplier = page.getByRole("button", { name: /^Suppliers ·/ });
+  await expect(supplier).toBeVisible();
+  await supplier.click();
+  await choose("Next");
+  await choose("Next");
+  await choose("Depot 13");
+  await supplier.click();
+  const search = page.getByPlaceholder("Search suppliers");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("PoT 1");
+  await search.press("ArrowDown");
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(supplier).toContainText("Depot 13");
+  await supplier.click();
+  await expect(search).toHaveValue("");
+  await search.fill("no matches here");
+  await expect(page.getByText("No matches", { exact: true })).toBeVisible();
+  await search.fill("pOT 1");
+  await search.press("ArrowUp");
+  await search.press("ArrowUp");
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({ path: process.env.QS_EVIDENCE + "/supplier.png" });
+  await search.press("Enter");
+  await expect(supplier).toContainText("Depot 12");
+  expect(writes).toBe(1);
   await choose("Create Item & Scan Next");
   await expect(scan).toBeFocused();
   expect(writes).toBe(2);
