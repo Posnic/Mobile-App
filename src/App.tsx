@@ -3201,6 +3201,21 @@ function Till() {
             {serverReceipt ? (
               <>
                 {heading(serverReceipt.receipt)}
+                {serverReceipt.method === "cash" &&
+                  (serverReceipt.pendingRefund ? (
+                    <Text accessibilityRole="alert" style={styles.body}>
+                      {t("refundCheckWarning")}
+                    </Text>
+                  ) : serverReceipt.returnIds?.length ? (
+                    <View testID="recorded-return-history">
+                      <Text style={styles.body}>{t("recordedReturns")}</Text>
+                      {serverReceipt.returnIds.map((id) => (
+                        <Text key={id} selectable style={styles.help}>
+                          {id}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null)}
                 {help(new Date(serverReceipt.createdAt).toLocaleString(locale))}
                 {serverReceipt.lines.map((line, index) => (
                   <View key={index}>
@@ -3226,21 +3241,6 @@ function Till() {
                   ),
                 )}
                 {help(t(serverReceipt.method))}
-                {serverReceipt.method === "cash" &&
-                  (serverReceipt.pendingRefund ? (
-                    <Text accessibilityRole="alert" style={styles.body}>
-                      {t("refundCheckWarning")}
-                    </Text>
-                  ) : serverReceipt.returnIds?.length ? (
-                    <View testID="recorded-return-history">
-                      <Text style={styles.body}>{t("recordedReturns")}</Text>
-                      {serverReceipt.returnIds.map((id) => (
-                        <Text key={id} selectable style={styles.help}>
-                          {id}
-                        </Text>
-                      ))}
-                    </View>
-                  ) : null)}
                 {button(t("back"), () => setServerReceipt(null))}
               </>
             ) : (
