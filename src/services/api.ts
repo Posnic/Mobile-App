@@ -1,3 +1,4 @@
+import { receiptReturnFields } from "./receiptReturns";
 import { responseReason } from "./connectionFailure";
 import type { CatalogueInput } from "../data/storage";
 import { z } from "zod";
@@ -332,7 +333,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?q=" +
+        "/mobile/v1/receipts?digital=1&cashRecovery=1&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -495,6 +496,7 @@ const receiptPage = z.object({
         billNumber: z.string().optional(),
         received: minor.optional(),
         change: minor.optional(),
+        ...receiptReturnFields,
         createdAt: z.string(),
         total: minor,
         tax: minor,
