@@ -92,7 +92,9 @@ export function CashReturnPanel({
         {help(
           labels.saved + " · " + money(quote!.amount) + " · " + done.returnId,
         )}
-        {done.recovered && help(t("cashHandoverCheck"))}
+        {done.recovered &&
+          !receipt.recordedCash?.length &&
+          help(t("cashHandoverCheck"))}
       </>
     );
   if (!lines.length || (!uncertain && cashPreviewLimit(receipt) <= 0))
