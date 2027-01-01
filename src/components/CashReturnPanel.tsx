@@ -47,7 +47,7 @@ export function CashReturnPanel({
   >({});
   const [reason, setReason] = useState("");
   const [quote, setQuote] = useState<Quote>();
-  const [done, setDone] = useState("");
+  const [done, setDone] = useState<{ returnId: string; recovered: boolean }>();
   const [uncertain, setUncertain] = useState(false);
   if (receipt.method !== "cash" || !receipt.returnJournal || !receipt.returnIds)
     return null;
@@ -66,7 +66,12 @@ export function CashReturnPanel({
   const lines = cashReturnLines(receipt.lines);
   if (done)
     return (
-      <>{help(labels.saved + " · " + money(quote!.amount) + " · " + done)}</>
+      <>
+        {help(
+          labels.saved + " · " + money(quote!.amount) + " · " + done.returnId,
+        )}
+        {done.recovered && help(t("cashHandoverCheck"))}
+      </>
     );
   if (!lines.length) return null;
   if (!open)
@@ -108,7 +113,7 @@ export function CashReturnPanel({
                 quote.review,
                 quote.amount,
               );
-              setDone(outcome.returnId);
+              setDone({ returnId: outcome.returnId, recovered: uncertain });
             }),
           true,
           false,
