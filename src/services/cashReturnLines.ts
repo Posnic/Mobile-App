@@ -1,11 +1,12 @@
 type ReturnLine = {
   name: string;
+  quickSale?: boolean;
   quantity: number;
   returnKey?: string;
   returnableQuantity?: number;
 };
 
-export function cashReturnLines(lines: ReturnLine[]) {
+export function cashReturnLines<T extends ReturnLine>(lines: T[]) {
   const keys = lines.flatMap((line) =>
     line.returnKey ? [line.returnKey] : [],
   );
@@ -22,26 +23,28 @@ export function cashReturnLines(lines: ReturnLine[]) {
       quantity > line.quantity
     )
       return [];
-    return [{ name: line.name, returnKey: key, quantity }];
+    return [{ ...line, returnKey: key, quantity }];
   });
 }
 
 export function validCashSelection(
   eligible: ReturnType<typeof cashReturnLines>,
   selection: { key: string; quantity: number; damaged: boolean }[],
+  allowDamage = false,
 ) {
-  const remaining = new Map(eligible.map((l) => [l.returnKey, l.quantity]));
+  const remaining = new Map(eligible.map((l) => [l.returnKey, l]));
   return (
     selection.length > 0 &&
     selection.every(({ key, quantity, damaged }) => {
-      const max = remaining.get(key);
+      const line = remaining.get(key);
       remaining.delete(key);
       return (
-        damaged === false &&
-        max !== undefined &&
+        line !== undefined &&
+        (damaged === false ||
+          (allowDamage && damaged === true && !line.quickSale)) &&
         Number.isSafeInteger(quantity) &&
         quantity > 0 &&
-        quantity <= max
+        quantity <= line.quantity
       );
     })
   );

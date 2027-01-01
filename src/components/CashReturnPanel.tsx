@@ -2,6 +2,7 @@ import {
   cashReturnLines,
   validCashSelection,
 } from "../services/cashReturnLines";
+import { cashPreviewLimit } from "../services/receiptReturns";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
 import { PosnicApi, type ServerReceipt } from "../services/api";
@@ -9,6 +10,7 @@ import { normalizeDigits } from "../domain/money";
 type Quote = Awaited<ReturnType<PosnicApi["returnPreview"]>>;
 type Render = React.ReactNode;
 interface Props {
+  stockWrite: boolean;
   receipt: ServerReceipt;
   base: string;
   t: (key: string) => string;
@@ -31,6 +33,7 @@ interface Props {
   ) => Render;
 }
 export function CashReturnPanel({
+  stockWrite,
   receipt,
   base,
   t,
@@ -52,7 +55,9 @@ export function CashReturnPanel({
   if (receipt.method !== "cash" || !receipt.returnJournal || !receipt.returnIds)
     return null;
   if (receipt.pendingRefund) return null;
+  const canMarkDamaged = stockWrite && receipt.canMarkDamaged === true;
   const labels = {
+    damaged: t("keepDamaged"),
     start: t("cashReturnStart"),
     reason: t("refundReason"),
     preview: t("reviewCash"),
@@ -73,7 +78,8 @@ export function CashReturnPanel({
         {done.recovered && help(t("cashHandoverCheck"))}
       </>
     );
-  if (!lines.length) return null;
+  if (!lines.length || (!uncertain && cashPreviewLimit(receipt) <= 0))
+    return null;
   if (!open)
     return (
       <>
@@ -86,6 +92,18 @@ export function CashReturnPanel({
     setDraft({});
     setReason("");
   });
+  if (
+    quote &&
+    !uncertain &&
+    !canMarkDamaged &&
+    quote.items.some((i) => i.damaged)
+  )
+    return (
+      <>
+        {help(labels.damaged + " · " + t("permissionDenied"))}
+        {cancel}
+      </>
+    );
   if (quote)
     return (
       <>
@@ -96,7 +114,9 @@ export function CashReturnPanel({
               i.name +
                 " × " +
                 i.quantity +
-                (i.quickSale ? "" : " · " + labels.restock),
+                (i.quickSale
+                  ? ""
+                  : " · " + (i.damaged ? labels.damaged : labels.restock)),
             )}
           </View>
         ))}
@@ -130,7 +150,8 @@ export function CashReturnPanel({
     }))
     .filter((s) => s.quantity !== 0);
   const valid =
-    validCashSelection(lines, selection) && reason.trim().length > 0;
+    validCashSelection(lines, selection, canMarkDamaged) &&
+    reason.trim().length > 0;
   return (
     <>
       {lines.map((l, n) => {
@@ -148,6 +169,26 @@ export function CashReturnPanel({
               },
               { numeric: true, testID: "return-qty-" + n },
             )}
+            {!l.quickSale &&
+              Number(current.value) > 0 &&
+              (canMarkDamaged || current.damaged) && (
+                <>
+                  {help(current.damaged ? labels.damaged : labels.restock)}
+                  {canMarkDamaged
+                    ? button(
+                        current.damaged ? labels.restock : labels.damaged,
+                        () =>
+                          setDraft({
+                            ...draft,
+                            [key]: { ...current, damaged: !current.damaged },
+                          }),
+                        false,
+                        false,
+                        "return-condition-" + n,
+                      )
+                    : help(t("permissionDenied"))}
+                </>
+              )}
           </View>
         );
       })}
@@ -164,6 +205,7 @@ export function CashReturnPanel({
                 receipt,
                 selection,
                 reason,
+                stockWrite,
               ),
             );
           }),

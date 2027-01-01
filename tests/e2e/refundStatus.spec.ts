@@ -2,7 +2,18 @@ import { test, expect } from "@playwright/test";
 import { trainingShop } from "../../src/data/training";
 const server = "http://192.168.50.4:5555/api";
 
-const flows = ["status", "first confirmation", "lost confirmation"] as const;
+const flows = [
+  "status",
+  "first confirmation",
+  "lost confirmation",
+  "damaged",
+  "no stock rights",
+  "quick sale",
+  "changed condition",
+  "invalid capability",
+  "over balance",
+  "exact balance",
+] as const;
 for (const flow of flows)
   test("cash refund handover · " + flow, async ({ page }) =>
     checkRefund(page, flow),
@@ -12,8 +23,15 @@ async function checkRefund(
   page: import("@playwright/test").Page,
   flow: (typeof flows)[number],
 ) {
+  const partial = flow === "over balance" || flow === "exact balance";
+  const damage = flow === "damaged" || flow === "changed condition";
+  const reason = damage ? "Broken" : "Unopened";
   const shop = {
     ...trainingShop,
+    permissions: {
+      ...trainingShop.permissions,
+      inventoryWrite: flow !== "no stock rights",
+    },
     id: "qa",
     mode: "live",
     capabilities: { ...trainingShop.capabilities, saleSync: true },
@@ -45,9 +63,9 @@ async function checkRefund(
     if (url.endsWith("/returns/preview")) {
       expect(route.request().postDataJSON()).toEqual({
         journal,
-        count: 0,
-        selection: [{ key: "tea", quantity: 1, damaged: false }],
-        reason: "Unopened",
+        count: partial ? 1 : 0,
+        selection: [{ key: "tea", quantity: 1, damaged: damage }],
+        reason,
       });
       return route.fulfill({
         json: {
@@ -56,9 +74,16 @@ async function checkRefund(
           receipt: "QA-FRESH",
           currency: "INR",
           amount,
-          reason: "Unopened",
+          reason,
           managerRequired: false,
-          items: [{ name: "Tea", quantity: 1, damaged: false }],
+          items: [
+            {
+              name: "Tea",
+              quantity: 1,
+              damaged: damage && flow !== "changed condition",
+              quickSale: flow === "quick sale",
+            },
+          ],
         },
       });
     }
@@ -90,10 +115,25 @@ async function checkRefund(
                     ...receipt,
                     receipt: "QA-FRESH",
                     pendingRefund: undefined,
-                    returnIds: [],
+                    returnIds: partial ? [prior.returnId] : [],
+                    recordedCash: partial
+                      ? [
+                          {
+                            ...prior,
+                            amount: flow === "over balance" ? 1051 : 1050,
+                          },
+                        ]
+                      : [],
+                    canMarkDamaged:
+                      flow === "invalid capability"
+                        ? "true"
+                        : flow === "first confirmation" || partial
+                          ? undefined
+                          : true,
                     lines: [
                       {
                         ...receipt.lines[0],
+                        quickSale: flow === "quick sale",
                         returnKey: "tea",
                         returnableQuantity: 2,
                       },
@@ -165,9 +205,31 @@ async function checkRefund(
     await page.getByRole("button", { name: "QA-FRESH" }).click();
     await page.getByTestId("return-open").click();
     await page.getByTestId("return-qty-0").fill("1");
-    await page.getByTestId("return-reason").fill("Unopened");
+    const condition = page.getByTestId("return-condition-0");
+    if (damage || flow === "lost confirmation") {
+      await expect(condition).toContainText("Damaged");
+      await condition.click();
+      await expect(condition).toContainText("Return to stock");
+      if (!damage) await condition.click();
+    } else await expect(condition).toHaveCount(0);
+    await page.getByTestId("return-reason").fill(reason);
     await page.getByTestId("return-preview").click();
     const confirm = page.getByTestId("return-confirm");
+    if (flow === "changed condition" || flow === "over balance") {
+      await expect(page.getByTestId("return-preview")).toBeEnabled();
+      await expect(page.getByText(/No refund was submitted/)).toBeVisible();
+      await expect(confirm).toHaveCount(0);
+      expect(confirmed).toBe(0);
+      return;
+    }
+    if (damage) {
+      await expect(page.getByText(/Tea.*Damaged/)).toBeVisible();
+      await expect(page.getByText(/Return to stock/)).toHaveCount(0);
+      if (process.env.QS_EVIDENCE)
+        await page.screenshot({
+          path: process.env.QS_EVIDENCE + "/damage.png",
+        });
+    }
     await confirm.click();
     if (flow === "lost confirmation") {
       await expect(confirm).toContainText("Retry this same refund");

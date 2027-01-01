@@ -1,6 +1,7 @@
 import { cashReturnLines, validCashSelection } from "./cashReturnLines";
 import {
   cashStatusRequest,
+  cashPreviewLimit,
   receiptReturnFields,
   checkedHistory,
 } from "./receiptReturns";
@@ -339,13 +340,20 @@ export class PosnicApi {
     receipt: ServerReceipt,
     selection: { key: string; quantity: number; damaged: boolean }[],
     reason: string,
+    stockWrite = false,
   ) {
+    const limit = cashPreviewLimit(receipt);
     if (
+      limit <= 0 ||
       receipt.method !== "cash" ||
       !receipt.returnJournal ||
       !receipt.returnIds ||
       receipt.pendingRefund ||
-      !validCashSelection(cashReturnLines(receipt.lines), selection)
+      !validCashSelection(
+        cashReturnLines(receipt.lines),
+        selection,
+        stockWrite && receipt.canMarkDamaged === true,
+      )
     )
       throw Error("permissionDenied");
     const quote = z
@@ -362,7 +370,7 @@ export class PosnicApi {
             z.object({
               name: z.string(),
               quantity: z.number().int().positive(),
-              damaged: z.literal(false),
+              damaged: z.boolean(),
               quickSale: z.boolean().optional(),
             }),
           )
@@ -382,14 +390,16 @@ export class PosnicApi {
         ),
       );
     if (quote.managerRequired) throw new ApiError("permissionDenied", 403);
+    if (quote.amount > limit) throw Error("refundDetailsChanged");
     if (
       quote.items.some(
         (i, n) =>
           i.quantity !== selection[n]?.quantity ||
-          i.damaged !== selection[n]?.damaged,
+          i.damaged !== selection[n]?.damaged ||
+          (i.damaged && i.quickSale === true),
       )
     )
-      throw Error("invalidServer");
+      throw Error("refundDetailsChanged");
     return quote;
   }
   async checkCashRefund(receipt: ServerReceipt) {
@@ -632,6 +642,7 @@ const receiptPage = z.object({
         received: minor.optional(),
         change: minor.optional(),
         ...receiptReturnFields,
+        canMarkDamaged: z.boolean().optional().catch(false),
         createdAt: z.string(),
         total: minor,
         tax: minor,
@@ -646,6 +657,7 @@ const receiptPage = z.object({
               unit: z.string().max(30).optional(),
               price: minor,
               amount: minor.optional(),
+              quickSale: z.boolean().optional(),
               returnKey: z.string().optional(),
               returnableQuantity: z.number().int().nonnegative().optional(),
             }),
