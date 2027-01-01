@@ -3631,6 +3631,7 @@ function Till() {
                   )}
                 {shop.baseUrl && (
                   <CashReturnPanel
+                    stockWrite={shop.permissions.inventoryWrite === true}
                     key={JSON.stringify([
                       shop.baseUrl,
                       shop.id,

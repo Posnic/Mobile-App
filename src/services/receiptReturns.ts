@@ -53,6 +53,20 @@ function remainingCash(receipt: CashReceipt) {
   return remaining;
 }
 
+export function cashPreviewLimit(receipt: CashReceipt) {
+  if (
+    receipt.method !== "cash" ||
+    receipt.refundReviewRequired ||
+    receipt.pendingRefund ||
+    receipt.cashStatus ||
+    !receipt.returnJournal ||
+    !receipt.returnIds ||
+    receipt.returnIds.length !== (receipt.recordedCash?.length ?? 0)
+  )
+    return 0;
+  return remainingCash(receipt) ?? 0;
+}
+
 export function checkedHistory<T extends CashReceipt>(receipt: T): T {
   if (receipt.method !== "cash") return receipt;
   if (remainingCash(receipt) !== null) {

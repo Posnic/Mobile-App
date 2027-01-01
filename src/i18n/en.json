@@ -516,6 +516,8 @@
   "refundReason": "Reason for return",
   "reviewCash": "Review cash refund",
   "confirmCash": "Record cash refund",
+  "refundDetailsChanged": "Refund details changed. No refund was submitted. Reopen the receipt and check the items and amount.",
+  "keepDamaged": "Damaged · keep out of stock",
   "returnStock": "Return to stock",
   "cashSaved": "Cash refund recorded",
   "refundRetry": "Retry this same refund",

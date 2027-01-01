@@ -22,7 +22,25 @@ test("use only remaining whole units and reject inconsistent balances", () => {
 });
 test("do not submit extra quantities, stale line keys, duplicates or unsupported damage", () => {
   const eligible = cashReturnLines([line]);
+  const quick = cashReturnLines([{ ...line, quickSale: true }]);
+  assert.equal(validCashSelection(quick, [input], true), true);
+  assert.equal(
+    validCashSelection(quick, [{ ...input, damaged: true }], true),
+    false,
+  );
   assert.equal(validCashSelection(eligible, [input]), true);
+  assert.equal(
+    validCashSelection(eligible, [{ ...input, damaged: true }], true),
+    true,
+  );
+  assert.equal(
+    validCashSelection(
+      eligible,
+      [{ ...input, damaged: true, quantity: 2 }],
+      true,
+    ),
+    false,
+  );
   for (const selection of [
     [],
     [input, input],
