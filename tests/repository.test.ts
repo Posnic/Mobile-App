@@ -5,7 +5,8 @@ import { Repository } from "../src/data/repository";
 import type { Storage, Change } from "../src/data/storage";
 import { trainingItems, trainingShop } from "../src/data/training";
 import { SyncWorker } from "../src/services/sync";
-import { ApiError } from "../src/services/api";
+import { credentials } from "../src/platform/credentials";
+import { ApiError, PosnicApi } from "../src/services/api";
 import { receiptHtml } from "../src/services/receipt";
 
 class MemoryStore implements Storage {
@@ -1151,6 +1152,133 @@ test("checkout rejects stale UPI permissions before writing a receipt or an outb
       assert.equal(state.outbox.length, 0);
     }
   }
+});
+
+test("cash authorisation precedes the receipt and cannot be reissued by a retry", async (t) => {
+  const { repo, storage } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    capabilities: {
+      ...trainingShop.capabilities,
+      saleSync: true,
+      cashAuthorization: "online" as const,
+    },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const cart = (await repo.load()).cart;
+  const take = () =>
+    repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 });
+  const decision = "5d489b1a-a509-4d3d-9355-a703b5408e4f";
+  let calls = 0;
+  t.mock.method(credentials, "get", async () => null);
+  const requests: any[] = [];
+  t.mock.method(
+    PosnicApi.prototype,
+    "request",
+    async (path: string, body: any) => {
+      requests.push({ path, body });
+      const result = {
+        saleId: body.sale.id,
+        shopId: shop.id,
+        branchId: shop.branchId,
+        staffId: shop.staffId,
+      };
+      if (path === "/mobile/v1/sales") return { ...result, serverId: "stored" };
+      assert.equal(path, "/mobile/v1/sales/authorize-cash");
+      assert.equal((await storage.list("sale:")).length, 0);
+      if (++calls === 1) throw Error("offline");
+      if (calls === 2) return { ...result, decision, branchId: "foreign" };
+      return { ...result, decision };
+    },
+  );
+  await assert.rejects(take(), /offline/);
+  await assert.rejects(take());
+  assert.equal((await repo.load()).cart.id, cart.id);
+  assert.equal((await repo.load()).outbox.length, 0);
+  const [paid, again] = await Promise.all([take(), take()]);
+  assert.deepEqual(paid, again);
+  assert.equal(paid.cashDecision, decision);
+  const saved = (await new Repository(storage, () => "restart").load())
+    .sales[0]!;
+  const api = new PosnicApi(shop.baseUrl);
+  await api.upload(saved);
+  await api.upload(saved);
+  assert.equal(calls, 3);
+  assert.equal(requests.length, 5);
+  for (const request of requests.slice(3)) {
+    assert.equal(request.body.cashDecision, decision);
+    assert.deepEqual(request.body.sale, requests[2].body.sale);
+    assert.equal(request.body.sale.cashDecision, undefined);
+  }
+});
+
+test("cash approval arriving after the offline grant expires cannot save a sale", async (t) => {
+  let now = 1000;
+  const storage = new MemoryStore();
+  let id = 0;
+  const repo = new Repository(
+    storage,
+    () => String(++id),
+    () => now,
+  );
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      offlineUntil: new Date(2000).toISOString(),
+      capabilities: {
+        ...trainingShop.capabilities,
+        saleSync: true,
+        cashAuthorization: "online",
+      },
+    },
+    trainingItems,
+  );
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  t.mock.method(PosnicApi.prototype, "authorizeCash", async () => {
+    now = 2001;
+    return "5d489b1a-a509-4d3d-9355-a703b5408e4f";
+  });
+  await assert.rejects(
+    repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 }),
+    /grantExpired/,
+  );
+  const after = await repo.load();
+  assert.deepEqual(after.cart, cart);
+  assert.equal(after.sales.length, 0);
+  assert.equal(after.outbox.length, 0);
+});
+
+test("cash collection at the till leaves the handset cart and outbox intact", async () => {
+  const { repo } = setup();
+  await repo.pair(
+    {
+      ...trainingShop,
+      mode: "live",
+      baseUrl: "https://shop.example/api",
+      capabilities: {
+        ...trainingShop.capabilities,
+        saleSync: true,
+        cashAuthorization: "till",
+      },
+    },
+    trainingItems,
+  );
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  await assert.rejects(
+    repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 }),
+    /cashAtTill/,
+  );
+  const after = await repo.load();
+  assert.deepEqual(after.cart, cart);
+  assert.equal(after.outbox.length, 0);
+  assert.equal(after.sales.length, 0);
 });
 
 test("held payment survives restart and forced sync only uploads the next sale", async () => {

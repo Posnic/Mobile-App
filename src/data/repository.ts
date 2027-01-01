@@ -953,6 +953,11 @@ export class Repository {
         throw new Error("unavailable");
       if (payment.method === "cash") {
         if (
+          shop.mode === "live" &&
+          shop.capabilities.cashAuthorization === "till"
+        )
+          throw Error("cashAtTill");
+        if (
           !Number.isSafeInteger(payment.received) ||
           payment.received < amount.total
         )
@@ -1057,6 +1062,38 @@ export class Repository {
         printSettings.printer === "till"
       )
         sale.tillPrint = "pending";
+      // Decide before the durable sale and outbox write. Sync may replay a
+      // stored decision, but must never request one on a paid receipt.
+      if (
+        !sale.training &&
+        payment.method === "cash" &&
+        shop.capabilities.cashAuthorization
+      ) {
+        if (shop.capabilities.cashAuthorization !== "online" || !shop.baseUrl)
+          throw Error("cashAtTill");
+        const { PosnicApi } = await import("../services/api");
+        sale.cashDecision = await new PosnicApi(shop.baseUrl).authorizeCash(
+          sale,
+        );
+        const current = await this.authorized("sell");
+        if (
+          current.mode !== "live" ||
+          current.id !== shop.id ||
+          current.branchId !== shop.branchId ||
+          current.staffId !== shop.staffId ||
+          current.baseUrl !== shop.baseUrl ||
+          current.snapshotVersion !== shop.snapshotVersion ||
+          current.capabilities.cashAuthorization !== "online" ||
+          (current.paymentMethods &&
+            !current.paymentMethods.includes("cash")) ||
+          cart.lines.some(
+            (line) =>
+              line.offlineUntil &&
+              !(Date.parse(line.offlineUntil) > this.now()),
+          )
+        )
+          throw new Error("grantExpired");
+      }
       const writes: Change[] = [
         { key: "sale:" + sale.id, value: sale },
         { key: "receipt-sequence", value: sequence },

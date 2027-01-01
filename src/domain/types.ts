@@ -113,6 +113,7 @@ export interface Shop {
     inventory?: boolean;
     aiAssist?: boolean;
     saleSync: boolean;
+    cashAuthorization?: "online" | "till";
     tillProof?: boolean;
     devicePairing: boolean;
     tillPrint: boolean;
@@ -139,6 +140,7 @@ export interface Sale {
   };
   id: string;
   snapshotVersion?: string;
+  cashDecision?: string;
   tillPrint?: "pending" | "queued";
   shopId: string;
   branchId: string;

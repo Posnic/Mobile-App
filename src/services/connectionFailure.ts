@@ -9,6 +9,12 @@ export function responseReason(
   const msg = typeof message === "string" ? message : "";
   if (
     status === 409 &&
+    path === "/mobile/v1/sales/authorize-cash" &&
+    msg === "Check this payment at the till."
+  )
+    return "cashAtTill";
+  if (
+    status === 409 &&
     path === "/mobile/v1/sales" &&
     msg === "Check this payment at the till."
   )
