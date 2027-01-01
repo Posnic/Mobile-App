@@ -494,7 +494,8 @@
     "exchangeSaved": "மாற்றம் பதிவானது",
     "exchangeWait": "பணம் அல்லது பொருள் தருவதற்கு முன் மாற்றத்தைச் சரிபார்க்கவும்.",
     "returnAmount": "திரும்பப் பெற்றது",
-    "replacement": "மாற்றுப் பொருள்"
+    "replacement": "மாற்றுப் பொருள்",
+    "cashAtTill": "பணத்தை கவுண்டரில் பெறவும். இந்தக் கிளைக்கு இந்த ஃபோனில் பணம் பெற முடியாது."
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -989,7 +990,8 @@
     "exchangeSaved": "बदलाव दर्ज हुआ",
     "exchangeWait": "पैसे या सामान देने से पहले बदलाव जाँचें।",
     "returnAmount": "वापसी",
-    "replacement": "बदला हुआ सामान"
+    "replacement": "बदला हुआ सामान",
+    "cashAtTill": "नकद काउंटर पर लें। इस शाखा के लिए इस फ़ोन पर नकद भुगतान नहीं लिया जा सकता।"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1484,7 +1486,8 @@
     "exchangeSaved": "മാറ്റം രേഖപ്പെടുത്തി",
     "exchangeWait": "പണമോ സാധനമോ കൊടുക്കും മുമ്പ് മാറ്റം പരിശോധിക്കുക.",
     "returnAmount": "മടക്കം",
-    "replacement": "പകരം സാധനം"
+    "replacement": "പകരം സാധനം",
+    "cashAtTill": "പണം കൗണ്ടറിൽ സ്വീകരിക്കുക. ഈ ശാഖയ്ക്ക് ഈ ഫോണിൽ പണം സ്വീകരിക്കാനാകില്ല."
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1979,7 +1982,8 @@
     "exchangeSaved": "ವಿನಿಮಯ ದಾಖಲಾಗಿದೆ",
     "exchangeWait": "ಹಣ ಅಥವಾ ವಸ್ತು ನೀಡುವ ಮೊದಲು ವಿನಿಮಯ ಪರಿಶೀಲಿಸಿ.",
     "returnAmount": "ಹಿಂತಿರುಗಿಸಿದ್ದು",
-    "replacement": "ಬದಲಿ ವಸ್ತು"
+    "replacement": "ಬದಲಿ ವಸ್ತು",
+    "cashAtTill": "ನಗದನ್ನು ಕೌಂಟರ್‌ನಲ್ಲಿ ಸ್ವೀಕರಿಸಿ. ಈ ಶಾಖೆಗೆ ಈ ಫೋನ್‌ನಲ್ಲಿ ನಗದು ಸ್ವೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ."
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2474,7 +2478,8 @@
     "exchangeSaved": "మార్పిడి నమోదైంది",
     "exchangeWait": "నగదు లేదా వస్తువులు ఇచ్చే ముందు మార్పిడి తనిఖీ చేయండి.",
     "returnAmount": "వాపసు",
-    "replacement": "ప్రత్యామ్నాయం"
+    "replacement": "ప్రత్యామ్నాయం",
+    "cashAtTill": "నగదును కౌంటర్ వద్ద తీసుకోండి. ఈ శాఖకు ఈ ఫోన్‌లో నగదు స్వీకరించలేరు."
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2969,7 +2974,8 @@
     "exchangeSaved": "හුවමාරුව සටහන් විය",
     "exchangeWait": "මුදල් හෝ භාණ්ඩ දීමට පෙර හුවමාරුව බලන්න.",
     "returnAmount": "ආපසු දීම",
-    "replacement": "ආදේශකය"
+    "replacement": "ආදේශකය",
+    "cashAtTill": "මුදල් කවුන්ටරයේදී ලබා ගන්න. මෙම ශාඛාව සඳහා මෙම දුරකථනයෙන් මුදල් ලබා ගත නොහැක."
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3464,7 +3470,8 @@
     "exchangeSaved": "साटफेर दर्ता भयो",
     "exchangeWait": "पैसा वा सामान दिनुअघि साटफेर जाँच्नुहोस्।",
     "returnAmount": "फिर्ता",
-    "replacement": "बदली सामान"
+    "replacement": "बदली सामान",
+    "cashAtTill": "नगद काउन्टरमा लिनुहोस्। यस शाखाका लागि यो फोनमा नगद लिन सकिँदैन।"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3960,7 +3967,8 @@
     "exchangeSaved": "تم تسجيل الاستبدال",
     "exchangeWait": "تحقق من الاستبدال قبل تسليم المال أو البضاعة.",
     "returnAmount": "المرتجع",
-    "replacement": "البديل"
+    "replacement": "البديل",
+    "cashAtTill": "استلم النقد عند الصندوق. لا يمكن لهذا الهاتف قبول النقد لهذا الفرع."
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4455,7 +4463,8 @@
     "exchangeSaved": "Échange enregistré",
     "exchangeWait": "Vérifiez l’échange avant de remettre les espèces ou les articles.",
     "returnAmount": "Retour",
-    "replacement": "Remplacement"
+    "replacement": "Remplacement",
+    "cashAtTill": "Encaissez les espèces à la caisse. Ce téléphone ne peut pas les accepter pour cette agence."
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4950,7 +4959,8 @@
     "exchangeSaved": "Cambio registrado",
     "exchangeWait": "Compruebe el cambio antes de entregar dinero o productos.",
     "returnAmount": "Devolución",
-    "replacement": "Reemplazo"
+    "replacement": "Reemplazo",
+    "cashAtTill": "Cobra en efectivo en la caja. Este teléfono no admite efectivo para esta sucursal."
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5445,7 +5455,8 @@
     "exchangeSaved": "Troca registrada",
     "exchangeWait": "Confira a troca antes de entregar dinheiro ou produtos.",
     "returnAmount": "Devolução",
-    "replacement": "Substituição"
+    "replacement": "Substituição",
+    "cashAtTill": "Receba o dinheiro no caixa. Este telefone não aceita dinheiro para esta filial."
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5940,7 +5951,8 @@
     "exchangeSaved": "Penukaran tercatat",
     "exchangeWait": "Periksa penukaran sebelum menyerahkan uang atau barang.",
     "returnAmount": "Retur",
-    "replacement": "Pengganti"
+    "replacement": "Pengganti",
+    "cashAtTill": "Terima uang tunai di kasir. Ponsel ini tidak dapat menerima uang tunai untuk cabang ini."
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6435,7 +6447,8 @@
     "exchangeSaved": "บันทึกการแลกแล้ว",
     "exchangeWait": "ตรวจสอบการแลกก่อนส่งมอบเงินหรือสินค้า",
     "returnAmount": "คืนสินค้า",
-    "replacement": "สินค้าใหม่"
+    "replacement": "สินค้าใหม่",
+    "cashAtTill": "รับเงินสดที่เคาน์เตอร์ โทรศัพท์เครื่องนี้ไม่สามารถรับเงินสดสำหรับสาขานี้ได้"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6930,7 +6943,8 @@
     "exchangeSaved": "Umtausch erfasst",
     "exchangeWait": "Vor Übergabe von Geld oder Ware den Umtausch prüfen.",
     "returnAmount": "Rückgabe",
-    "replacement": "Ersatz"
+    "replacement": "Ersatz",
+    "cashAtTill": "Bargeld an der Kasse annehmen. Dieses Telefon kann für diese Filiale keine Barzahlungen annehmen."
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -7425,7 +7439,8 @@
     "exchangeSaved": "Badilisho limerekodiwa",
     "exchangeWait": "Kagua badilisho kabla ya kutoa pesa au bidhaa.",
     "returnAmount": "Marejesho",
-    "replacement": "Bidhaa mbadala"
+    "replacement": "Bidhaa mbadala",
+    "cashAtTill": "Pokea pesa taslimu kwenye kaunta. Simu hii haiwezi kupokea pesa taslimu kwa tawi hili."
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7920,7 +7935,8 @@
     "exchangeSaved": "Ruil vastgelegd",
     "exchangeWait": "Controleer de ruil voordat u geld of goederen meegeeft.",
     "returnAmount": "Retour",
-    "replacement": "Vervanging"
+    "replacement": "Vervanging",
+    "cashAtTill": "Neem contant geld aan bij de kassa. Deze telefoon accepteert geen contante betalingen voor dit filiaal."
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -8415,6 +8431,7 @@
     "exchangeSaved": "Cambio registrato",
     "exchangeWait": "Verifica il cambio prima di consegnare denaro o merce.",
     "returnAmount": "Reso",
-    "replacement": "Sostituzione"
+    "replacement": "Sostituzione",
+    "cashAtTill": "Incassa i contanti alla cassa. Questo telefono non accetta contanti per questa filiale."
   }
 }

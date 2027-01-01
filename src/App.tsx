@@ -2740,13 +2740,18 @@ function Till() {
               <Text style={styles.small}>{itemSummary(state.cart.lines)}</Text>
             </View>
             {(shop.paymentMethods ?? ["cash"]).includes("cash") &&
-              actionRow(
-                "dollar-sign",
-                t("cash") + " · " + money(sum.total),
-                t("cashReceived"),
-                () => go("cash"),
-                !state.cart.lines.length || sum.total <= 0,
-              )}
+              (shop.mode === "live" &&
+              shop.capabilities.cashAuthorization === "till" ? (
+                <Text style={styles.small}>{t("cashAtTill")}</Text>
+              ) : (
+                actionRow(
+                  "dollar-sign",
+                  t("cash") + " · " + money(sum.total),
+                  t("cashReceived"),
+                  () => go("cash"),
+                  !state.cart.lines.length || sum.total <= 0,
+                )
+              ))}
             {shop.paymentMethods?.includes("card") &&
               actionRow(
                 "credit-card",
@@ -2800,6 +2805,16 @@ function Till() {
           </>
         );
       case "cash":
+        if (
+          shop.mode === "live" &&
+          shop.capabilities.cashAuthorization === "till"
+        )
+          return (
+            <>
+              {back("payment")}
+              <Text style={styles.small}>{t("cashAtTill")}</Text>
+            </>
+          );
         return (
           <>
             {back("payment")}

@@ -179,13 +179,36 @@ export class PosnicApi {
     if (persist) await credentials.set(result.token);
     return { shop, items: data.items, token: result.token };
   }
-  async upload(sale: Sale) {
+  private salePayload(sale: Sale) {
     const {
+      cashDecision: _decision,
       tillPrint: _print,
       cloudReceivedAt: _cloud,
       receiptWording: _wording,
       ...payload
     } = sale;
+    return payload;
+  }
+  async authorizeCash(sale: Sale) {
+    const answer = z
+      .object({
+        saleId: z.literal(sale.id),
+        branchId: z.literal(sale.branchId),
+        shopId: z.literal(sale.shopId),
+        staffId: z.literal(sale.staffId),
+        decision: z.string().uuid(),
+      })
+      .parse(
+        await this.request(
+          "/mobile/v1/sales/authorize-cash",
+          { idempotencyKey: sale.id, sale: this.salePayload(sale) },
+          await credentials.get(this.base),
+        ),
+      );
+    return answer.decision;
+  }
+  async upload(sale: Sale) {
+    const payload = this.salePayload(sale);
     const response = z
       .object({
         saleId: z.string(),
@@ -196,7 +219,11 @@ export class PosnicApi {
       .parse(
         await this.request(
           "/mobile/v1/sales",
-          { idempotencyKey: sale.id, sale: payload },
+          {
+            idempotencyKey: sale.id,
+            sale: payload,
+            ...(sale.cashDecision ? { cashDecision: sale.cashDecision } : {}),
+          },
           await credentials.get(this.base),
         ),
       );
@@ -296,7 +323,7 @@ export class PosnicApi {
   }
   private async readCatalogue(token: string | null) {
     const raw = await this.request(
-      "/mobile/v1/bootstrap?catalogue=paged&quantity=fixed3",
+      "/mobile/v1/bootstrap?catalogue=paged&quantity=fixed3&cashAuthorization=1",
       undefined,
       token,
     );
@@ -614,6 +641,7 @@ export const bootstrap = z.object({
       inventory: z.boolean().optional(),
       aiAssist: z.boolean().optional(),
       saleSync: z.boolean(),
+      cashAuthorization: z.enum(["online", "till"]).optional(),
       tillProof: z.boolean().optional(),
       devicePairing: z.boolean(),
       tillPrint: z.boolean(),

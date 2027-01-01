@@ -529,5 +529,6 @@
   "exchangeSaved": "Exchange recorded",
   "exchangeWait": "Check the exchange before handing over cash or goods.",
   "returnAmount": "Return",
-  "replacement": "Replacement"
+  "replacement": "Replacement",
+  "cashAtTill": "Take cash at the till. This phone cannot accept cash for this branch."
 }
