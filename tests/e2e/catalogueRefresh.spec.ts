@@ -80,3 +80,66 @@ test("background catalogue updates keep product cards, images and scroll stable 
   await reloadCatalogue();
   await expect(card).toHaveCount(0);
 });
+
+test("a sale saved during catalogue refresh uploads once without waiting for the timer", async ({
+  page,
+}) => {
+  let refreshes = 0;
+  let resume!: () => void;
+  const held = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const sent: string[] = [];
+  await page.clock.install();
+  await signInToTestTill(page, async () => {
+    if (++refreshes === 2) await held;
+    return [trainingItems.find((item) => item.id === "coffee")!];
+  });
+  await page.route("**/mobile/v1/sales", async (route) => {
+    const { sale, idempotencyKey } = route.request().postDataJSON();
+    expect(idempotencyKey).toBe(sale.id);
+    sent.push(sale.id);
+    await route.fulfill({
+      json: {
+        saleId: sale.id,
+        serverId: "saved-coffee",
+        shopId: sale.shopId,
+        branchId: sale.branchId,
+      },
+    });
+  });
+  try {
+    await expect(
+      page.getByRole("button", { name: "Refresh", exact: true }),
+    ).toBeEnabled();
+    await page.clock.fastForward(30000);
+    await expect.poll(() => refreshes).toBe(2);
+    await page.getByTestId("item-coffee").click();
+    await page.getByTestId("view-cart").click();
+    await page.getByTestId("take-payment").click();
+    await page.getByRole("button", { name: /^Cash/ }).click();
+    await page.getByTestId("cash-received").fill("100");
+    await page.getByTestId("finish-cash").click();
+    await expect(page.getByTestId("receipt-number")).toBeVisible();
+    expect(sent).toHaveLength(0);
+  } finally {
+    resume();
+  }
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.getByText("Waiting to sync", { exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "New sale", exact: true }).click();
+  await expect(page.getByTestId("item-coffee")).toBeVisible();
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await expect(refresh).toBeEnabled();
+  const before = refreshes;
+  await refresh.dispatchEvent("click");
+  await expect.poll(() => refreshes).toBeGreaterThan(before);
+  await expect(refresh).toBeEnabled();
+  // Browser sessions deliberately forget the bearer token on reload.
+  await page.reload();
+  await expect(page.getByTestId("item-coffee")).toBeVisible();
+  await expect(page.getByText(/waiting to send/i)).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+});
