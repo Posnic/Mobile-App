@@ -312,6 +312,7 @@ function Till() {
   const [syncing, setSyncing] = useState(false);
   const [refreshingList, setRefreshingList] = useState(false);
   const syncLock = useRef(false);
+  const [queuedCheckout, setQueuedCheckout] = useState<SyncWorker | null>(null);
   const [connectionError, setConnectionError] = useState("");
   const [changingServer, setChangingServer] = useState(false);
   const [cloudReconnect, setCloudReconnect] = useState(false);
@@ -801,6 +802,13 @@ function Till() {
       network.remove();
     };
   }, [worker, repo, locked, confirmSignOut, syncNow]);
+  // A reconnect can already be refreshing the catalogue with an older
+  // outbox. Run one more pass for sales saved during that refresh.
+  useEffect(() => {
+    if (!queuedCheckout || syncing) return;
+    setQueuedCheckout(null);
+    if (queuedCheckout === worker) void syncNow();
+  }, [queuedCheckout, syncing, worker, syncNow]);
   useEffect(() => () => discovery.current?.abort(), []);
   const idleTravel =
     screen === "sell" &&
@@ -1175,6 +1183,8 @@ function Till() {
       setQuery("");
       setAmount("");
       setNote("");
+      if (syncLock.current) setQueuedCheckout(worker);
+      else void syncNow(true);
       if (state.settings.autoPrint && state.settings.printer === "system") {
         try {
           await printSale(sale, shop, state.settings, t);
@@ -1191,7 +1201,6 @@ function Till() {
           setDirectJobs(await repo.directPrintJobs());
         }
       }
-      void syncNow(true);
     });
   }
   const icon = (glyph: IconName, size = 20) => (
