@@ -8,6 +8,7 @@ const posting = z
   })
   .strict();
 export const receiptReturnFields = {
+  refundReviewRequired: z.boolean().optional().catch(true),
   returnIds: z
     .array(z.string().regex(/^RFS[a-f0-9]{24}$/))
     .transform((ids) => [...new Set(ids)])
@@ -25,6 +26,7 @@ type CashReceipt = {
   method: string;
   total: number;
   pendingRefund?: boolean;
+  refundReviewRequired?: boolean;
   returnJournal?: string;
   returnIds?: string[];
   recordedCash?: z.infer<typeof posting>[] | null;
@@ -52,8 +54,17 @@ function remainingCash(receipt: CashReceipt) {
 }
 
 export function checkedHistory<T extends CashReceipt>(receipt: T): T {
-  if (receipt.method !== "cash" || remainingCash(receipt) !== null)
-    return receipt;
+  if (receipt.method !== "cash") return receipt;
+  if (remainingCash(receipt) !== null) {
+    if (!receipt.refundReviewRequired) return receipt;
+    return {
+      ...receipt,
+      pendingRefund: true,
+      returnJournal: undefined,
+      cashStatus: undefined,
+      returnIds: receipt.recordedCash?.map((item) => item.returnId),
+    };
+  }
   return {
     ...receipt,
     pendingRefund: true,
@@ -69,6 +80,7 @@ export function cashStatusRequest(receipt: CashReceipt) {
   const proof = receipt.cashStatus;
   if (
     receipt.method !== "cash" ||
+    receipt.refundReviewRequired ||
     !receipt.pendingRefund ||
     !receipt.returnJournal ||
     !proof ||

@@ -119,3 +119,36 @@ test("cash status accepts only a distinct posting within the remaining balance",
   };
   assert.deepEqual(checkedHistory(complete), complete);
 });
+
+test("conflicting reviews show the till warning and preserve earlier proven postings only", () => {
+  const other = "RFS" + "1".repeat(24);
+  const previous = { returnId: ref, amount: 1050 };
+  for (const marker of [true, "unknown", null]) {
+    const raw = {
+      method: "cash",
+      total: 2100,
+      returnJournal: "a".repeat(64),
+      ...history.parse({
+        refundReviewRequired: marker,
+        pendingRefund: {},
+        cashStatus: { returnId: other, amount: 1050 },
+        recordedCash: [previous],
+        returnIds: [ref, other],
+      }),
+    };
+    assert.equal(cashStatusRequest(raw), null);
+    const held = checkedHistory(raw);
+    assert.equal(held.pendingRefund, true);
+    assert.equal(held.returnJournal, undefined);
+    assert.equal(held.cashStatus, undefined);
+    assert.deepEqual(held.recordedCash, [previous]);
+    assert.deepEqual(held.returnIds, [ref]);
+  }
+  const flagOnly = checkedHistory({
+    method: "cash",
+    total: 2100,
+    ...history.parse({ refundReviewRequired: true }),
+  });
+  assert.equal(flagOnly.pendingRefund, true);
+  assert.equal(cashStatusRequest(flagOnly), null);
+});
