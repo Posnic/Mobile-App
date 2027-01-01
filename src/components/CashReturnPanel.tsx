@@ -5,7 +5,7 @@ import {
 import { cashPreviewLimit } from "../services/receiptReturns";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
-import { PosnicApi, type ServerReceipt } from "../services/api";
+import { ApiError, PosnicApi, type ServerReceipt } from "../services/api";
 import { normalizeDigits, parseQuantity } from "../domain/money";
 type Quote = Awaited<ReturnType<PosnicApi["returnPreview"]>>;
 type Render = React.ReactNode;
@@ -62,6 +62,7 @@ export function CashReturnPanel({
   const [quote, setQuote] = useState<Quote>();
   const [done, setDone] = useState<{ returnId: string; recovered: boolean }>();
   const [uncertain, setUncertain] = useState(false);
+  const [closed, setClosed] = useState(false);
   if (receipt.method !== "cash" || !receipt.returnJournal || !receipt.returnIds)
     return null;
   if (receipt.pendingRefund) return null;
@@ -79,6 +80,12 @@ export function CashReturnPanel({
     retry: t("refundRetry"),
   };
   const lines = cashReturnLines(receipt.lines);
+  if (closed)
+    return (
+      <View accessibilityRole="alert" testID="return-closed">
+        {help(t("cashReviewClosed"))}
+      </View>
+    );
   if (done)
     return (
       <>
@@ -144,7 +151,9 @@ export function CashReturnPanel({
             )}
           </View>
         ))}
-        {uncertain && help(labels.check)}
+        {uncertain && (
+          <View accessibilityRole="alert">{help(labels.check)}</View>
+        )}
         {button(
           (uncertain ? labels.retry : labels.confirm) +
             " · " +
@@ -159,8 +168,21 @@ export function CashReturnPanel({
                 );
                 setDone({ returnId: outcome.returnId, recovered: uncertain });
               } catch (error) {
-                // Keep the original review for a retry only after confirmation fails.
+                if (
+                  error instanceof ApiError &&
+                  error.code === "cash_review_closed"
+                ) {
+                  setClosed(true);
+                  return;
+                }
+                // Keep the original review on incomplete or ambiguous replies.
                 setUncertain(true);
+                if (
+                  error instanceof ApiError &&
+                  error.status >= 500 &&
+                  error.status < 600
+                )
+                  return;
                 throw error;
               }
             }),

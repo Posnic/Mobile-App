@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import {
   cashPreviewLimit,
+  isClosedCashReview,
   cashStatusRequest,
   checkedHistory,
   receiptReturnFields,
@@ -214,4 +215,32 @@ test("verified exchanges reduce the remaining return value without a second cash
     assert.equal(row.recordedExchanges, undefined);
     assert.equal(cashPreviewLimit(row), 0);
   }
+});
+
+test("only an exact closed cash review can retire the retry button", () => {
+  const path = "/mobile/v1/returns/confirm";
+  const review = "a".repeat(24);
+  const body = { review };
+  const error = { code: "cash_review_closed", review, message: "ignored" };
+  assert.equal(isClosedCashReview(path, 409, body, { error }), true);
+  for (const details of [
+    {},
+    null,
+    { error: { code: "cash_review_closed" } },
+    { error: { ...error, review: "b".repeat(24) } },
+    { error: { ...error, code: "another_conflict" } },
+    { error, returnId: ref },
+    { error: { ...error, amount: 100 } },
+  ])
+    assert.equal(isClosedCashReview(path, 409, body, details), false);
+  for (const status of [200, 400, 403, 500, 503])
+    assert.equal(isClosedCashReview(path, status, body, { error }), false);
+  assert.equal(
+    isClosedCashReview(path, 409, { ...body, other: true }, { error }),
+    false,
+  );
+  assert.equal(
+    isClosedCashReview("/mobile/v1/returns/preview", 409, body, { error }),
+    false,
+  );
 });

@@ -1,5 +1,33 @@
 import { z } from "zod";
 
+// A timeout or an ordinary conflict can arrive after a payout. Only a
+// response tied to this confirmation can retire its retry control.
+export function isClosedCashReview(
+  path: string,
+  status: number,
+  body: unknown,
+  details: unknown,
+) {
+  if (status !== 409 || path !== "/mobile/v1/returns/confirm") return false;
+  const request = z
+    .object({ review: z.string().regex(/^[a-f0-9]{24}$/) })
+    .strict()
+    .safeParse(body);
+  if (!request.success) return false;
+  return z
+    .object({
+      error: z
+        .object({
+          code: z.literal("cash_review_closed"),
+          review: z.literal(request.data.review),
+          message: z.string().optional(),
+        })
+        .strict(),
+    })
+    .strict()
+    .safeParse(details).success;
+}
+
 // Only retain posted references and amounts. Never persist review keys.
 const posting = z
   .object({
