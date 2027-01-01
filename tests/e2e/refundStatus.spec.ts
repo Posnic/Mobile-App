@@ -237,7 +237,16 @@ async function checkRefund(
       await confirm.click();
       await expect(reminder).toBeVisible();
     }
-    await expect(page.getByText(/Cash refund recorded/)).toBeVisible();
+    // A previous return has the same label. Wait for this specific posting.
+    await expect(
+      page.getByText("Cash refund recorded · ₹10.50 · " + returnId, {
+        exact: true,
+      }),
+    ).toBeVisible();
+    if (partial)
+      await expect(page.getByTestId("recorded-return-history")).toContainText(
+        prior.returnId,
+      );
     await expect(confirm).toHaveCount(0);
     await expect(reminder).toHaveCount(flow === "lost confirmation" ? 1 : 0);
     expect(confirmed).toBe(flow === "lost confirmation" ? 2 : 1);
