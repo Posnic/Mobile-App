@@ -3513,7 +3513,10 @@ function Till() {
                                 returnJournal: undefined,
                                 cashStatus: undefined,
                                 recordedCash,
-                                returnIds: recordedCash.map((p) => p.returnId),
+                                returnIds: [
+                                  ...recordedCash,
+                                  ...(serverReceipt.recordedExchanges ?? []),
+                                ].map((p) => p.returnId),
                               };
                               setServerReceipt((current) =>
                                 current === serverReceipt ? updated : current,
@@ -3537,16 +3540,45 @@ function Till() {
                       : serverReceipt.returnIds
                   )?.length && (
                     <View testID="recorded-return-history">
-                      <Text style={styles.body}>{t("recordedReturns")}</Text>
+                      {!serverReceipt.recordedExchanges?.length && (
+                        <Text style={styles.body}>{t("recordedReturns")}</Text>
+                      )}
                       {(serverReceipt.pendingRefund
                         ? serverReceipt.recordedCash?.map((p) => p.returnId)
                         : serverReceipt.returnIds
                       )?.map((id) => {
+                        const exchange = serverReceipt.recordedExchanges?.find(
+                          (p) => p.returnId === id,
+                        );
                         const posting = serverReceipt.recordedCash?.find(
                           (p) => p.returnId === id,
                         );
                         return (
                           <View key={id}>
+                            {exchange && (
+                              <View testID="recorded-exchange">
+                                <Text style={styles.body}>
+                                  {t("exchangeSaved")}
+                                </Text>
+                                {row(
+                                  t("returnAmount"),
+                                  formatMoney(
+                                    exchange.amount,
+                                    serverReceipt.currency,
+                                    locale,
+                                  ),
+                                )}
+                                {row(
+                                  t("replacement"),
+                                  formatMoney(
+                                    exchange.replacementTotal,
+                                    serverReceipt.currency,
+                                    locale,
+                                  ),
+                                )}
+                                {help(t("exchangeWait"))}
+                              </View>
+                            )}
                             {posting &&
                               posting.amount <= serverReceipt.total &&
                               row(
