@@ -127,13 +127,18 @@ export function CashReturnPanel({
             money(quote.amount),
           () =>
             void run(async () => {
-              setUncertain(true);
               invalidateResults();
-              const outcome = await new PosnicApi(base).returnConfirm(
-                quote.review,
-                quote.amount,
-              );
-              setDone({ returnId: outcome.returnId, recovered: uncertain });
+              try {
+                const outcome = await new PosnicApi(base).returnConfirm(
+                  quote.review,
+                  quote.amount,
+                );
+                setDone({ returnId: outcome.returnId, recovered: uncertain });
+              } catch (error) {
+                // Keep the original review for a retry only after confirmation fails.
+                setUncertain(true);
+                throw error;
+              }
             }),
           true,
           false,

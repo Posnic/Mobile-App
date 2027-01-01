@@ -55,6 +55,10 @@ async function checkRefund(
     returnJournal: journal,
     returnIds: [returnId],
   };
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   let attempts = 0,
     confirmed = 0;
   await page.route(server + "/**", async (route) => {
@@ -89,6 +93,7 @@ async function checkRefund(
     }
     if (url.endsWith("/returns/confirm")) {
       confirmed++;
+      if (confirmed === 1) await delayed;
       expect(route.request().postDataJSON()).toEqual({ review });
       if (flow === "lost confirmation" && confirmed === 1)
         return route.fulfill({ json: {} });
@@ -230,7 +235,15 @@ async function checkRefund(
           path: process.env.QS_EVIDENCE + "/damage.png",
         });
     }
-    await confirm.click();
+    try {
+      await confirm.click();
+      await expect.poll(() => confirmed).toBe(1);
+      await expect(confirm).toBeDisabled();
+      expect(await confirm.textContent()).not.toContain("Retry");
+      await expect(page.getByText(/Confirmation uncertain/)).toHaveCount(0);
+    } finally {
+      release();
+    }
     if (flow === "lost confirmation") {
       await expect(confirm).toContainText("Retry this same refund");
       await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
