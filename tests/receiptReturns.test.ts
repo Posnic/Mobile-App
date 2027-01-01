@@ -121,6 +121,13 @@ test("cash status accepts only a distinct posting within the remaining balance",
     cashStatus: undefined,
   };
   assert.deepEqual(checkedHistory(complete), complete);
+  const incomplete = checkedHistory({ ...complete, recordedCash: [pending] });
+  assert.equal(incomplete.pendingRefund, true);
+  assert.equal(incomplete.returnJournal, undefined);
+  assert.deepEqual(incomplete.returnIds, [pending.returnId]);
+  assert.deepEqual(incomplete.recordedCash, [pending]);
+  assert.equal(cashStatusRequest(incomplete), null);
+  assert.equal(cashPreviewLimit(incomplete), 0);
 });
 
 test("conflicting reviews show the till warning and preserve earlier proven postings only", () => {

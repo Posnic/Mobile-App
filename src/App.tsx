@@ -64,7 +64,7 @@ import type { Customer, Item, Locale, Sale, SessionData } from "./domain/types";
 import { detectLocale, translator, translationCoverage } from "./i18n";
 import { languages } from "./i18n/registry";
 
-import { cashStatusRequest } from "./services/receiptReturns";
+import { cashStatusRequest, checkedHistory } from "./services/receiptReturns";
 import { CashReturnPanel } from "./components/CashReturnPanel";
 import { PosnicApi, type ServerReceipt } from "./services/api";
 
@@ -3530,17 +3530,15 @@ function Till() {
                                   amount: result.amount,
                                 },
                               ];
-                              const updated = {
+                              // A status reply verifies one posting. Keep the
+                              // original references when checking the whole bill.
+                              const updated = checkedHistory<ServerReceipt>({
                                 ...serverReceipt,
                                 pendingRefund: undefined,
                                 returnJournal: undefined,
                                 cashStatus: undefined,
                                 recordedCash,
-                                returnIds: [
-                                  ...recordedCash,
-                                  ...(serverReceipt.recordedExchanges ?? []),
-                                ].map((p) => p.returnId),
-                              };
+                              });
                               setServerReceipt((current) =>
                                 current === serverReceipt ? updated : current,
                               );
