@@ -170,6 +170,15 @@ async function checkRefund(
                     recordedCash: [prior],
                     cashStatus: proof,
                   },
+                  {
+                    ...receipt,
+                    id: "settled",
+                    receipt: "QA-SETTLED",
+                    pendingRefund: undefined,
+                    returnJournal: undefined,
+                    returnIds: [prior.returnId, returnId],
+                    recordedCash: [prior, proof],
+                  },
                   { ...receipt, id: "old", receipt: "QA-OLD" },
                 ],
         },
@@ -288,7 +297,9 @@ async function checkRefund(
         prior.returnId,
       );
     await expect(confirm).toHaveCount(0);
-    await expect(reminder).toHaveCount(flow === "lost confirmation" ? 1 : 0);
+    await expect(reminder).toHaveCount(
+      flow === "lost confirmation" || partial ? 1 : 0,
+    );
     expect(confirmed).toBe(flow === "lost confirmation" ? 2 : 1);
     expect(attempts).toBe(0);
     return;
@@ -340,6 +351,16 @@ async function checkRefund(
   ).toHaveCount(2);
   await expect(check).toHaveCount(0);
   await expect(reminder).toHaveCount(1);
+  // Search again after recovery. A saved refund is not evidence of physical handover.
+  await page
+    .getByRole("button", { name: "Find an older receipt", exact: true })
+    .click();
+  await page.getByRole("button", { name: "QA-SETTLED" }).click();
+  await expect(history).toContainText(prior.returnId);
+  await expect(history).toContainText(returnId);
+  await expect(reminder).toHaveCount(1);
+  await expect(check).toHaveCount(0);
+  await expect(page.getByTestId("return-open")).toHaveCount(0);
   expect(attempts).toBe(3);
   expect(confirmed).toBe(0);
 }

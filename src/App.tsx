@@ -192,9 +192,9 @@ function Till() {
   const [serverQuery, setServerQuery] = useState("");
   const [searchedQuery, setSearchedQuery] = useState("");
   const [serverSearched, setServerSearched] = useState(false);
-  const [serverReceipt, setServerReceipt] = useState<
-    (ServerReceipt & { recoveredReturnId?: string }) | null
-  >(null);
+  const [serverReceipt, setServerReceipt] = useState<ServerReceipt | null>(
+    null,
+  );
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
@@ -3532,7 +3532,6 @@ function Till() {
                               ];
                               const updated = {
                                 ...serverReceipt,
-                                recoveredReturnId: result.returnId,
                                 pendingRefund: undefined,
                                 returnJournal: undefined,
                                 cashStatus: undefined,
@@ -3564,6 +3563,9 @@ function Till() {
                       : serverReceipt.returnIds
                   )?.length && (
                     <View testID="recorded-return-history">
+                      {!serverReceipt.pendingRefund &&
+                        !!serverReceipt.recordedCash?.length &&
+                        help(t("cashHandoverCheck"))}
                       {!serverReceipt.recordedExchanges?.length && (
                         <Text style={styles.body}>{t("recordedReturns")}</Text>
                       )}
@@ -3616,8 +3618,6 @@ function Till() {
                             <Text selectable style={styles.help}>
                               {id}
                             </Text>
-                            {serverReceipt.recoveredReturnId === id &&
-                              help(t("cashHandoverCheck"))}
                           </View>
                         );
                       })}
