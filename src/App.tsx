@@ -192,9 +192,9 @@ function Till() {
   const [serverQuery, setServerQuery] = useState("");
   const [searchedQuery, setSearchedQuery] = useState("");
   const [serverSearched, setServerSearched] = useState(false);
-  const [serverReceipt, setServerReceipt] = useState<ServerReceipt | null>(
-    null,
-  );
+  const [serverReceipt, setServerReceipt] = useState<
+    (ServerReceipt & { recoveredReturnId?: string }) | null
+  >(null);
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
@@ -3508,6 +3508,7 @@ function Till() {
                               ];
                               const updated = {
                                 ...serverReceipt,
+                                recoveredReturnId: result.returnId,
                                 pendingRefund: undefined,
                                 returnJournal: undefined,
                                 cashStatus: undefined,
@@ -3559,6 +3560,8 @@ function Till() {
                             <Text selectable style={styles.help}>
                               {id}
                             </Text>
+                            {serverReceipt.recoveredReturnId === id &&
+                              help(t("cashHandoverCheck"))}
                           </View>
                         );
                       })}
