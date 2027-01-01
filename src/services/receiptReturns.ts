@@ -120,7 +120,16 @@ export function cashPreviewLimit(receipt: CashReceipt) {
 export function checkedHistory<T extends CashReceipt>(receipt: T): T {
   if (receipt.method !== "cash") return receipt;
   if (remainingCash(receipt) !== null) {
-    if (!receipt.refundReviewRequired) return receipt;
+    const verified =
+      (receipt.recordedCash?.length ?? 0) +
+      (receipt.recordedExchanges?.length ?? 0);
+    // An older return can lack an amount even after the latest posting
+    // reconciles. Retain the till warning on both status and fresh searches.
+    const incomplete =
+      !receipt.pendingRefund &&
+      verified > 0 &&
+      verified !== receipt.returnIds?.length;
+    if (!receipt.refundReviewRequired && !incomplete) return receipt;
     return {
       ...receipt,
       pendingRefund: true,

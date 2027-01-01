@@ -179,6 +179,13 @@ async function checkRefund(
                     returnIds: [prior.returnId, returnId],
                     recordedCash: [prior, proof],
                   },
+                  {
+                    ...receipt,
+                    id: "incomplete",
+                    receipt: "QA-INCOMPLETE",
+                    returnIds: [prior.returnId, returnId],
+                    cashStatus: proof,
+                  },
                   { ...receipt, id: "old", receipt: "QA-OLD" },
                 ],
         },
@@ -362,5 +369,20 @@ async function checkRefund(
   await expect(check).toHaveCount(0);
   await expect(page.getByTestId("return-open")).toHaveCount(0);
   expect(attempts).toBe(3);
+  await page
+    .getByRole("button", { name: "Find an older receipt", exact: true })
+    .click();
+  await page.getByRole("button", { name: "QA-INCOMPLETE" }).click();
+  await check.click();
+  await expect(history).toContainText(returnId);
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({
+      path: process.env.QS_EVIDENCE + "/incomplete.png",
+    });
+  await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+  await expect(history).not.toContainText(prior.returnId);
+  await expect(check).toHaveCount(0);
+  await expect(page.getByTestId("return-open")).toHaveCount(0);
+  expect(attempts).toBe(4);
   expect(confirmed).toBe(0);
 }
