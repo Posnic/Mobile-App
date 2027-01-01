@@ -1,6 +1,7 @@
 import { cashReturnLines, validCashSelection } from "./cashReturnLines";
 import {
   cashStatusRequest,
+  isClosedCashReview,
   cashPreviewLimit,
   receiptReturnFields,
   linkedReturnIds,
@@ -69,6 +70,13 @@ export class PosnicApi {
       this.csrfToken = response.headers?.get("X-CSRF-TOKEN") || this.csrfToken;
       if (!response.ok) {
         const details = await response.json().catch(() => null);
+        if (token && isClosedCashReview(path, response.status, body, details))
+          throw new ApiError(
+            "cashReviewClosed",
+            409,
+            undefined,
+            "cash_review_closed",
+          );
         const serverMessage = details?.error?.message ?? details?.message;
         throw new ApiError(
           responseReason(

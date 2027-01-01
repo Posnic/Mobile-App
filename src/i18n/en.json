@@ -511,6 +511,7 @@
   "noOfflineStock": "No matching stock downloaded. Reconnect to load it.",
   "recordedReturns": "Returns recorded",
   "cashHandoverCheck": "Check whether cash was already handed over before paying.",
+  "cashReviewClosed": "This review is closed. Check refund history at the till before handing over cash.",
   "refundCheckWarning": "Confirmation uncertain. Check refund history at the till before handing over cash.",
   "cashReturnStart": "Return items for cash",
   "refundReason": "Reason for return",
