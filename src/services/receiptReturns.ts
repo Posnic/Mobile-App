@@ -7,7 +7,18 @@ const posting = z
     amount: z.number().int().positive().safe(),
   })
   .strict();
+const exchange = posting.extend({
+  replacementTotal: z.number().int().positive().safe(),
+});
+// For an actionable receipt a repeated reference is ambiguous. Do not
+// collapse it into one posting and offer the difference for another refund.
+export const linkedReturnIds = z
+  .array(z.string().regex(/^RFS[a-f0-9]{24}$/))
+  .refine((ids) => new Set(ids).size === ids.length)
+  .optional()
+  .catch(undefined);
 export const receiptReturnFields = {
+  recordedExchanges: z.array(exchange).nullable().optional().catch(null),
   refundReviewRequired: z.boolean().optional().catch(true),
   returnIds: z
     .array(z.string().regex(/^RFS[a-f0-9]{24}$/))
@@ -24,6 +35,7 @@ export const receiptReturnFields = {
 
 type CashReceipt = {
   method: string;
+  recordedExchanges?: z.infer<typeof exchange>[] | null;
   total: number;
   pendingRefund?: boolean;
   refundReviewRequired?: boolean;
@@ -36,11 +48,19 @@ type CashReceipt = {
 // Never let a partial status response overwrite a recorded posting or make
 // the combined refund larger than the original cash sale.
 function remainingCash(receipt: CashReceipt) {
-  if (receipt.recordedCash === null || !Number.isSafeInteger(receipt.total))
+  if (
+    receipt.recordedCash === null ||
+    receipt.recordedExchanges === null ||
+    !Number.isSafeInteger(receipt.total)
+  )
     return null;
   let remaining = receipt.total;
   const refs = new Set(receipt.returnIds);
-  for (const item of receipt.recordedCash ?? []) {
+  // An exchange consumes the original return value, never the replacement price.
+  for (const item of [
+    ...(receipt.recordedCash ?? []),
+    ...(receipt.recordedExchanges ?? []),
+  ]) {
     if (
       !refs.delete(item.returnId) ||
       !Number.isSafeInteger(item.amount) ||
@@ -61,7 +81,9 @@ export function cashPreviewLimit(receipt: CashReceipt) {
     receipt.cashStatus ||
     !receipt.returnJournal ||
     !receipt.returnIds ||
-    receipt.returnIds.length !== (receipt.recordedCash?.length ?? 0)
+    receipt.returnIds.length !==
+      (receipt.recordedCash?.length ?? 0) +
+        (receipt.recordedExchanges?.length ?? 0)
   )
     return 0;
   return remainingCash(receipt) ?? 0;
@@ -76,6 +98,7 @@ export function checkedHistory<T extends CashReceipt>(receipt: T): T {
       pendingRefund: true,
       returnJournal: undefined,
       cashStatus: undefined,
+      recordedExchanges: undefined,
       returnIds: receipt.recordedCash?.map((item) => item.returnId),
     };
   }
@@ -83,6 +106,7 @@ export function checkedHistory<T extends CashReceipt>(receipt: T): T {
     ...receipt,
     pendingRefund: true,
     recordedCash: undefined,
+    recordedExchanges: undefined,
     returnJournal: undefined,
     cashStatus: undefined,
     returnIds: undefined,
@@ -101,6 +125,9 @@ export function cashStatusRequest(receipt: CashReceipt) {
     remaining === null ||
     proof.amount > remaining ||
     receipt.recordedCash?.some((item) => item.returnId === proof.returnId) ||
+    receipt.recordedExchanges?.some(
+      (item) => item.returnId === proof.returnId,
+    ) ||
     !receipt.returnIds?.includes(proof.returnId)
   )
     return null;

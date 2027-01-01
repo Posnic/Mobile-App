@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import {
+  cashPreviewLimit,
   cashStatusRequest,
   checkedHistory,
   receiptReturnFields,
+  linkedReturnIds,
 } from "../src/services/receiptReturns";
 
 const history = z.object(receiptReturnFields);
@@ -151,4 +153,65 @@ test("conflicting reviews show the till warning and preserve earlier proven post
   });
   assert.equal(flagOnly.pendingRefund, true);
   assert.equal(cashStatusRequest(flagOnly), null);
+});
+
+test("verified exchanges reduce the remaining return value without a second cash handover", () => {
+  const next = "RFS" + "1".repeat(24);
+  const exchange = { returnId: ref, amount: 131, replacementTotal: 1050 };
+  const receipt = {
+    method: "cash",
+    total: 315,
+    returnJournal: "source",
+    returnIds: [ref],
+    recordedExchanges: [exchange],
+  };
+  assert.equal(cashPreviewLimit(receipt), 184);
+  assert.deepEqual(linkedReturnIds.parse([ref, next]), [ref, next]);
+  const duplicated = checkedHistory({
+    ...receipt,
+    returnIds: linkedReturnIds.parse([ref, ref]),
+  });
+  assert.equal(duplicated.returnJournal, undefined);
+  assert.equal(cashPreviewLimit(duplicated), 0);
+  const overlapping = checkedHistory({
+    ...receipt,
+    recordedCash: [{ returnId: ref, amount: 131 }],
+  });
+  assert.equal(overlapping.returnJournal, undefined);
+  assert.equal(cashPreviewLimit(overlapping), 0);
+  assert.equal(
+    cashPreviewLimit({ ...receipt, recordedExchanges: undefined }),
+    0,
+  );
+  assert.equal(
+    cashPreviewLimit({
+      ...receipt,
+      returnIds: [ref, next],
+      recordedCash: [{ returnId: next, amount: 184 }],
+    }),
+    0,
+  );
+  assert.equal(
+    cashStatusRequest({
+      ...receipt,
+      pendingRefund: true,
+      cashStatus: { returnId: ref, amount: 131 },
+    }),
+    null,
+  );
+  for (const entries of [
+    [exchange, exchange],
+    [{ ...exchange, amount: 316 }],
+    [{ ...exchange, returnId: next }],
+    [{ ...exchange, replacementTotal: 0 }],
+    [{ ...exchange, review: "unexpected" }],
+  ]) {
+    const row = checkedHistory({
+      ...receipt,
+      ...history.parse({ recordedExchanges: entries }),
+    });
+    assert.equal(row.returnJournal, undefined);
+    assert.equal(row.recordedExchanges, undefined);
+    assert.equal(cashPreviewLimit(row), 0);
+  }
 });

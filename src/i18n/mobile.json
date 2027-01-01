@@ -490,7 +490,11 @@
     "paymentReview": "இந்த விற்பனையைக் கவுண்டரில் சரிபார்க்கவும். மீண்டும் பணம் வசூலிக்க வேண்டாம்.",
     "filterChoices": "விருப்பங்களை வடிகட்டு",
     "emptyChoices": "பொருத்தங்கள் இல்லை",
-    "stockSaveUnconfirmed": "இருப்பு மாற்றம் உறுதியாகவில்லை. மீண்டும் இணைத்து விவரங்களை மாற்றாமல் இங்கே மீண்டும் முயலவும்."
+    "stockSaveUnconfirmed": "இருப்பு மாற்றம் உறுதியாகவில்லை. மீண்டும் இணைத்து விவரங்களை மாற்றாமல் இங்கே மீண்டும் முயலவும்.",
+    "exchangeSaved": "மாற்றம் பதிவானது",
+    "exchangeWait": "பணம் அல்லது பொருள் தருவதற்கு முன் மாற்றத்தைச் சரிபார்க்கவும்.",
+    "returnAmount": "திரும்பப் பெற்றது",
+    "replacement": "மாற்றுப் பொருள்"
   },
   "hi": {
     "assistNoSpeech": "आवाज़ समझ में नहीं आई। फिर से बोलें या अपना संदेश टाइप करें।",
@@ -981,7 +985,11 @@
     "paymentReview": "काउंटर पर इस बिक्री की जाँच करें। दोबारा भुगतान न लें।",
     "filterChoices": "विकल्प छाँटें",
     "emptyChoices": "कोई मिलान नहीं",
-    "stockSaveUnconfirmed": "स्टॉक बदलाव की पुष्टि नहीं हुई। फिर से कनेक्ट करें और विवरण बदले बिना यहीं दोबारा प्रयास करें।"
+    "stockSaveUnconfirmed": "स्टॉक बदलाव की पुष्टि नहीं हुई। फिर से कनेक्ट करें और विवरण बदले बिना यहीं दोबारा प्रयास करें।",
+    "exchangeSaved": "बदलाव दर्ज हुआ",
+    "exchangeWait": "पैसे या सामान देने से पहले बदलाव जाँचें।",
+    "returnAmount": "वापसी",
+    "replacement": "बदला हुआ सामान"
   },
   "ml": {
     "assistNoSpeech": "സംസാരം തിരിച്ചറിയാനായില്ല. വീണ്ടും ശ്രമിക്കൂ അല്ലെങ്കിൽ സന്ദേശം ടൈപ്പ് ചെയ്യൂ.",
@@ -1472,7 +1480,11 @@
     "paymentReview": "കൗണ്ടറിൽ ഈ വിൽപ്പന പരിശോധിക്കുക. വീണ്ടും പണം വാങ്ങരുത്.",
     "filterChoices": "ഓപ്ഷനുകൾ ഫിൽട്ടർ ചെയ്യുക",
     "emptyChoices": "പൊരുത്തങ്ങളില്ല",
-    "stockSaveUnconfirmed": "സ്റ്റോക്ക് മാറ്റം സ്ഥിരീകരിച്ചിട്ടില്ല. വീണ്ടും കണക്റ്റ് ചെയ്ത് വിവരങ്ങൾ മാറ്റാതെ ഇവിടെ വീണ്ടും ശ്രമിക്കുക."
+    "stockSaveUnconfirmed": "സ്റ്റോക്ക് മാറ്റം സ്ഥിരീകരിച്ചിട്ടില്ല. വീണ്ടും കണക്റ്റ് ചെയ്ത് വിവരങ്ങൾ മാറ്റാതെ ഇവിടെ വീണ്ടും ശ്രമിക്കുക.",
+    "exchangeSaved": "മാറ്റം രേഖപ്പെടുത്തി",
+    "exchangeWait": "പണമോ സാധനമോ കൊടുക്കും മുമ്പ് മാറ്റം പരിശോധിക്കുക.",
+    "returnAmount": "മടക്കം",
+    "replacement": "പകരം സാധനം"
   },
   "kn": {
     "assistNoSpeech": "ಮಾತು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
@@ -1963,7 +1975,11 @@
     "paymentReview": "ಕೌಂಟರ್‌ನಲ್ಲಿ ಈ ಮಾರಾಟವನ್ನು ಪರಿಶೀಲಿಸಿ. ಮತ್ತೆ ಹಣ ಪಡೆಯಬೇಡಿ.",
     "filterChoices": "ಆಯ್ಕೆಗಳನ್ನು ಫಿಲ್ಟರ್ ಮಾಡಿ",
     "emptyChoices": "ಹೊಂದಾಣಿಕೆಗಳಿಲ್ಲ",
-    "stockSaveUnconfirmed": "ದಾಸ್ತಾನು ಬದಲಾವಣೆ ದೃಢಪಟ್ಟಿಲ್ಲ. ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ ಮತ್ತು ವಿವರಗಳನ್ನು ಬದಲಿಸದೆ ಇಲ್ಲಿಯೇ ಮರುಪ್ರಯತ್ನಿಸಿ."
+    "stockSaveUnconfirmed": "ದಾಸ್ತಾನು ಬದಲಾವಣೆ ದೃಢಪಟ್ಟಿಲ್ಲ. ಮತ್ತೆ ಸಂಪರ್ಕಿಸಿ ಮತ್ತು ವಿವರಗಳನ್ನು ಬದಲಿಸದೆ ಇಲ್ಲಿಯೇ ಮರುಪ್ರಯತ್ನಿಸಿ.",
+    "exchangeSaved": "ವಿನಿಮಯ ದಾಖಲಾಗಿದೆ",
+    "exchangeWait": "ಹಣ ಅಥವಾ ವಸ್ತು ನೀಡುವ ಮೊದಲು ವಿನಿಮಯ ಪರಿಶೀಲಿಸಿ.",
+    "returnAmount": "ಹಿಂತಿರುಗಿಸಿದ್ದು",
+    "replacement": "ಬದಲಿ ವಸ್ತು"
   },
   "te": {
     "assistNoSpeech": "మాటలు గుర్తించలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా మీ సందేశాన్ని టైప్ చేయండి.",
@@ -2454,7 +2470,11 @@
     "paymentReview": "కౌంటర్‌లో ఈ అమ్మకాన్ని తనిఖీ చేయండి. మళ్లీ డబ్బు తీసుకోవద్దు.",
     "filterChoices": "ఎంపికలను ఫిల్టర్ చేయండి",
     "emptyChoices": "సరిపోలికలు లేవు",
-    "stockSaveUnconfirmed": "స్టాక్ మార్పు నిర్ధారణ కాలేదు. మళ్లీ కనెక్ట్ చేసి వివరాలు మార్చకుండా ఇక్కడే మళ్లీ ప్రయత్నించండి."
+    "stockSaveUnconfirmed": "స్టాక్ మార్పు నిర్ధారణ కాలేదు. మళ్లీ కనెక్ట్ చేసి వివరాలు మార్చకుండా ఇక్కడే మళ్లీ ప్రయత్నించండి.",
+    "exchangeSaved": "మార్పిడి నమోదైంది",
+    "exchangeWait": "నగదు లేదా వస్తువులు ఇచ్చే ముందు మార్పిడి తనిఖీ చేయండి.",
+    "returnAmount": "వాపసు",
+    "replacement": "ప్రత్యామ్నాయం"
   },
   "si": {
     "assistNoSpeech": "කථනය හඳුනාගත නොහැකි විය. නැවත උත්සාහ කරන්න හෝ ඔබේ පණිවිඩය ටයිප් කරන්න.",
@@ -2945,7 +2965,11 @@
     "paymentReview": "කවුන්ටරයේ මෙම විකිණීම පරීක්ෂා කරන්න. නැවත මුදල් අය නොකරන්න.",
     "filterChoices": "විකල්ප පෙරන්න",
     "emptyChoices": "ගැළපීම් නැත",
-    "stockSaveUnconfirmed": "තොග වෙනස තහවුරු වී නැත. නැවත සම්බන්ධ වී විස්තර වෙනස් නොකර මෙතැනින් නැවත උත්සාහ කරන්න."
+    "stockSaveUnconfirmed": "තොග වෙනස තහවුරු වී නැත. නැවත සම්බන්ධ වී විස්තර වෙනස් නොකර මෙතැනින් නැවත උත්සාහ කරන්න.",
+    "exchangeSaved": "හුවමාරුව සටහන් විය",
+    "exchangeWait": "මුදල් හෝ භාණ්ඩ දීමට පෙර හුවමාරුව බලන්න.",
+    "returnAmount": "ආපසු දීම",
+    "replacement": "ආදේශකය"
   },
   "ne": {
     "assistNoSpeech": "बोली बुझिएन। फेरि प्रयास गर्नुहोस् वा आफ्नो सन्देश टाइप गर्नुहोस्।",
@@ -3436,7 +3460,11 @@
     "paymentReview": "काउन्टरमा यो बिक्री जाँच गर्नुहोस्। फेरि भुक्तानी नलिनुहोस्।",
     "filterChoices": "विकल्पहरू छान्नुहोस्",
     "emptyChoices": "कुनै मिलान छैन",
-    "stockSaveUnconfirmed": "स्टक परिवर्तन पुष्टि भएको छैन। पुनः जडान गरी विवरण नबदली यहीँ फेरि प्रयास गर्नुहोस्।"
+    "stockSaveUnconfirmed": "स्टक परिवर्तन पुष्टि भएको छैन। पुनः जडान गरी विवरण नबदली यहीँ फेरि प्रयास गर्नुहोस्।",
+    "exchangeSaved": "साटफेर दर्ता भयो",
+    "exchangeWait": "पैसा वा सामान दिनुअघि साटफेर जाँच्नुहोस्।",
+    "returnAmount": "फिर्ता",
+    "replacement": "बदली सामान"
   },
   "ar": {
     "assistNoSpeech": "لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.",
@@ -3928,7 +3956,11 @@
     "paymentReview": "تحقق من عملية البيع هذه عند صندوق الدفع. لا تحصّل المبلغ مرة أخرى.",
     "filterChoices": "تصفية الخيارات",
     "emptyChoices": "لا توجد نتائج مطابقة",
-    "stockSaveUnconfirmed": "لم يتم تأكيد تحديث المخزون. أعد الاتصال وحاول مجددًا هنا دون تغيير التفاصيل."
+    "stockSaveUnconfirmed": "لم يتم تأكيد تحديث المخزون. أعد الاتصال وحاول مجددًا هنا دون تغيير التفاصيل.",
+    "exchangeSaved": "تم تسجيل الاستبدال",
+    "exchangeWait": "تحقق من الاستبدال قبل تسليم المال أو البضاعة.",
+    "returnAmount": "المرتجع",
+    "replacement": "البديل"
   },
   "fr": {
     "assistNoSpeech": "Aucune parole reconnue. Réessayez ou saisissez votre message.",
@@ -4419,7 +4451,11 @@
     "paymentReview": "Vérifiez cette vente en caisse. Ne faites pas payer le client une deuxième fois.",
     "filterChoices": "Filtrer les options",
     "emptyChoices": "Aucun résultat",
-    "stockSaveUnconfirmed": "Mise à jour du stock non confirmée. Reconnectez-vous et réessayez ici sans modifier les détails."
+    "stockSaveUnconfirmed": "Mise à jour du stock non confirmée. Reconnectez-vous et réessayez ici sans modifier les détails.",
+    "exchangeSaved": "Échange enregistré",
+    "exchangeWait": "Vérifiez l’échange avant de remettre les espèces ou les articles.",
+    "returnAmount": "Retour",
+    "replacement": "Remplacement"
   },
   "es": {
     "assistNoSpeech": "No se reconoció la voz. Inténtalo de nuevo o escribe tu mensaje.",
@@ -4910,7 +4946,11 @@
     "paymentReview": "Revise esta venta en caja. No vuelva a cobrar.",
     "filterChoices": "Filtrar opciones",
     "emptyChoices": "Sin coincidencias",
-    "stockSaveUnconfirmed": "Cambio de stock sin confirmar. Vuelve a conectarte e inténtalo aquí sin cambiar los datos."
+    "stockSaveUnconfirmed": "Cambio de stock sin confirmar. Vuelve a conectarte e inténtalo aquí sin cambiar los datos.",
+    "exchangeSaved": "Cambio registrado",
+    "exchangeWait": "Compruebe el cambio antes de entregar dinero o productos.",
+    "returnAmount": "Devolución",
+    "replacement": "Reemplazo"
   },
   "pt": {
     "assistNoSpeech": "Não foi possível reconhecer a fala. Tente novamente ou digite a mensagem.",
@@ -5401,7 +5441,11 @@
     "paymentReview": "Confira esta venda no caixa. Não cobre novamente.",
     "filterChoices": "Filtrar opções",
     "emptyChoices": "Nenhuma correspondência",
-    "stockSaveUnconfirmed": "Atualização de estoque não confirmada. Reconecte-se e tente novamente aqui sem alterar os dados."
+    "stockSaveUnconfirmed": "Atualização de estoque não confirmada. Reconecte-se e tente novamente aqui sem alterar os dados.",
+    "exchangeSaved": "Troca registrada",
+    "exchangeWait": "Confira a troca antes de entregar dinheiro ou produtos.",
+    "returnAmount": "Devolução",
+    "replacement": "Substituição"
   },
   "id": {
     "assistNoSpeech": "Ucapan tidak dikenali. Coba lagi atau ketik pesan Anda.",
@@ -5892,7 +5936,11 @@
     "paymentReview": "Periksa penjualan ini di kasir. Jangan menagih lagi.",
     "filterChoices": "Filter pilihan",
     "emptyChoices": "Tidak ada yang cocok",
-    "stockSaveUnconfirmed": "Perubahan stok belum dikonfirmasi. Sambungkan kembali dan coba lagi di sini tanpa mengubah data."
+    "stockSaveUnconfirmed": "Perubahan stok belum dikonfirmasi. Sambungkan kembali dan coba lagi di sini tanpa mengubah data.",
+    "exchangeSaved": "Penukaran tercatat",
+    "exchangeWait": "Periksa penukaran sebelum menyerahkan uang atau barang.",
+    "returnAmount": "Retur",
+    "replacement": "Pengganti"
   },
   "th": {
     "assistNoSpeech": "ระบบไม่เข้าใจเสียงพูด ลองอีกครั้งหรือพิมพ์ข้อความ",
@@ -6383,7 +6431,11 @@
     "paymentReview": "ตรวจสอบการขายนี้ที่จุดชำระเงิน อย่าเรียกเก็บเงินซ้ำ",
     "filterChoices": "กรองตัวเลือก",
     "emptyChoices": "ไม่พบผลลัพธ์",
-    "stockSaveUnconfirmed": "ยังไม่ได้ยืนยันการปรับสต็อก เชื่อมต่ออีกครั้งแล้วลองใหม่ที่นี่โดยไม่เปลี่ยนรายละเอียด"
+    "stockSaveUnconfirmed": "ยังไม่ได้ยืนยันการปรับสต็อก เชื่อมต่ออีกครั้งแล้วลองใหม่ที่นี่โดยไม่เปลี่ยนรายละเอียด",
+    "exchangeSaved": "บันทึกการแลกแล้ว",
+    "exchangeWait": "ตรวจสอบการแลกก่อนส่งมอบเงินหรือสินค้า",
+    "returnAmount": "คืนสินค้า",
+    "replacement": "สินค้าใหม่"
   },
   "de": {
     "assistNoSpeech": "Keine Sprache erkannt. Versuche es erneut oder tippe deine Nachricht.",
@@ -6874,7 +6926,11 @@
     "paymentReview": "Diesen Verkauf an der Kasse prüfen. Nicht erneut kassieren.",
     "filterChoices": "Optionen filtern",
     "emptyChoices": "Keine Treffer",
-    "stockSaveUnconfirmed": "Bestandsänderung nicht bestätigt. Verbindung wiederherstellen und hier mit unveränderten Angaben erneut versuchen."
+    "stockSaveUnconfirmed": "Bestandsänderung nicht bestätigt. Verbindung wiederherstellen und hier mit unveränderten Angaben erneut versuchen.",
+    "exchangeSaved": "Umtausch erfasst",
+    "exchangeWait": "Vor Übergabe von Geld oder Ware den Umtausch prüfen.",
+    "returnAmount": "Rückgabe",
+    "replacement": "Ersatz"
   },
   "sw": {
     "assistNoSpeech": "Hotuba haikutambuliwa. Jaribu tena au andika ujumbe wako.",
@@ -7365,7 +7421,11 @@
     "paymentReview": "Kagua mauzo haya kwenye kaunta. Usitoze tena.",
     "filterChoices": "Chuja chaguo",
     "emptyChoices": "Hakuna matokeo",
-    "stockSaveUnconfirmed": "Mabadiliko ya stoo hayajathibitishwa. Unganisha tena na ujaribu hapa bila kubadilisha maelezo."
+    "stockSaveUnconfirmed": "Mabadiliko ya stoo hayajathibitishwa. Unganisha tena na ujaribu hapa bila kubadilisha maelezo.",
+    "exchangeSaved": "Badilisho limerekodiwa",
+    "exchangeWait": "Kagua badilisho kabla ya kutoa pesa au bidhaa.",
+    "returnAmount": "Marejesho",
+    "replacement": "Bidhaa mbadala"
   },
   "nl": {
     "assistNoSpeech": "Geen spraak herkend. Probeer het opnieuw of typ je bericht.",
@@ -7856,7 +7916,11 @@
     "paymentReview": "Controleer deze verkoop bij de kassa. Laat de klant niet opnieuw betalen.",
     "filterChoices": "Opties filteren",
     "emptyChoices": "Geen overeenkomsten",
-    "stockSaveUnconfirmed": "Voorraadwijziging niet bevestigd. Maak opnieuw verbinding en probeer het hier opnieuw zonder de gegevens te wijzigen."
+    "stockSaveUnconfirmed": "Voorraadwijziging niet bevestigd. Maak opnieuw verbinding en probeer het hier opnieuw zonder de gegevens te wijzigen.",
+    "exchangeSaved": "Ruil vastgelegd",
+    "exchangeWait": "Controleer de ruil voordat u geld of goederen meegeeft.",
+    "returnAmount": "Retour",
+    "replacement": "Vervanging"
   },
   "it": {
     "assistNoSpeech": "Voce non riconosciuta. Riprova o scrivi il messaggio.",
@@ -8347,6 +8411,10 @@
     "paymentReview": "Verifica la vendita alla cassa. Non riscuotere di nuovo il pagamento.",
     "filterChoices": "Filtra opzioni",
     "emptyChoices": "Nessun risultato",
-    "stockSaveUnconfirmed": "Aggiornamento scorte non confermato. Riconnettiti e riprova qui senza modificare i dati."
+    "stockSaveUnconfirmed": "Aggiornamento scorte non confermato. Riconnettiti e riprova qui senza modificare i dati.",
+    "exchangeSaved": "Cambio registrato",
+    "exchangeWait": "Verifica il cambio prima di consegnare denaro o merce.",
+    "returnAmount": "Reso",
+    "replacement": "Sostituzione"
   }
 }

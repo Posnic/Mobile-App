@@ -3,6 +3,7 @@ import {
   cashStatusRequest,
   cashPreviewLimit,
   receiptReturnFields,
+  linkedReturnIds,
   checkedHistory,
 } from "./receiptReturns";
 import { responseReason } from "./connectionFailure";
@@ -642,6 +643,7 @@ const receiptPage = z.object({
         received: minor.optional(),
         change: minor.optional(),
         ...receiptReturnFields,
+        returnIds: linkedReturnIds,
         canMarkDamaged: z.boolean().optional().catch(false),
         createdAt: z.string(),
         total: minor,
