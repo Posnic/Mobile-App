@@ -4,6 +4,7 @@ const server = "http://192.168.50.4:5555/api";
 
 const flows = [
   "status",
+  "weighed",
   "first confirmation",
   "lost confirmation",
   "damaged",
@@ -23,6 +24,7 @@ async function checkRefund(
   page: import("@playwright/test").Page,
   flow: (typeof flows)[number],
 ) {
+  const weighed = flow === "weighed";
   const partial = flow === "over balance" || flow === "exact balance";
   const damage = flow === "damaged" || flow === "changed condition";
   const reason = damage ? "Broken" : "Unopened";
@@ -38,7 +40,7 @@ async function checkRefund(
   };
   const journal = "a".repeat(64),
     returnId = "RFS" + "b".repeat(24),
-    amount = 1050;
+    amount = weighed ? 131 : 1050;
   const proof = { returnId, amount };
   const prior = { returnId: "RFS" + "c".repeat(24), amount: 1050 };
   const receipt = {
@@ -47,8 +49,8 @@ async function checkRefund(
     createdAt: new Date().toISOString(),
     method: "cash",
     currency: "INR",
-    total: 2100,
-    tax: 100,
+    total: weighed ? 315 : 2100,
+    tax: weighed ? 15 : 100,
     customer: "",
     lines: [{ name: "Tea", quantity: 2, price: 1050 }],
     pendingRefund: { review: "private" },
@@ -68,7 +70,9 @@ async function checkRefund(
       expect(route.request().postDataJSON()).toEqual({
         journal,
         count: partial ? 1 : 0,
-        selection: [{ key: "tea", quantity: 1, damaged: damage }],
+        selection: [
+          { key: "tea", quantity: weighed ? 0.125 : 1, damaged: damage },
+        ],
         reason,
       });
       return route.fulfill({
@@ -83,7 +87,7 @@ async function checkRefund(
           items: [
             {
               name: "Tea",
-              quantity: 1,
+              quantity: weighed ? 0.125 : 1,
               damaged: damage && flow !== "changed condition",
               quickSale: flow === "quick sale",
             },
@@ -140,7 +144,10 @@ async function checkRefund(
                         ...receipt.lines[0],
                         quickSale: flow === "quick sale",
                         returnKey: "tea",
-                        returnableQuantity: 2,
+                        returnableQuantity: weighed ? 0.3 : 2,
+                        ...(weighed
+                          ? { quantityScale: 1000, unit: "kg", quantity: 0.3 }
+                          : {}),
                       },
                     ],
                   },
@@ -209,9 +216,22 @@ async function checkRefund(
   if (flow !== "status") {
     await page.getByRole("button", { name: "QA-FRESH" }).click();
     await page.getByTestId("return-open").click();
-    await page.getByTestId("return-qty-0").fill("1");
+    if (weighed) {
+      const field = page.getByTestId("return-qty-0");
+      await expect(field).toHaveAttribute("aria-label", /0\.3 kg/);
+      await page.getByTestId("return-reason").fill(reason);
+      for (const invalid of ["0.1251", "0.301", "1e-2"]) {
+        await field.fill(invalid);
+        await expect(page.getByTestId("return-preview")).toBeDisabled();
+      }
+      await field.fill("٠٫١٢٥");
+      if (process.env.QS_EVIDENCE)
+        await page.screenshot({
+          path: process.env.QS_EVIDENCE + "/weighed.png",
+        });
+    } else await page.getByTestId("return-qty-0").fill("1");
     const condition = page.getByTestId("return-condition-0");
-    if (damage || flow === "lost confirmation") {
+    if (damage || weighed || flow === "lost confirmation") {
       await expect(condition).toContainText("Damaged");
       await condition.click();
       await expect(condition).toContainText("Return to stock");
@@ -227,6 +247,7 @@ async function checkRefund(
       expect(confirmed).toBe(0);
       return;
     }
+    if (weighed) await expect(page.getByText(/Tea × 0\.125 kg/)).toBeVisible();
     if (damage) {
       await expect(page.getByText(/Tea.*Damaged/)).toBeVisible();
       await expect(page.getByText(/Return to stock/)).toHaveCount(0);
@@ -252,9 +273,15 @@ async function checkRefund(
     }
     // A previous return has the same label. Wait for this specific posting.
     await expect(
-      page.getByText("Cash refund recorded · ₹10.50 · " + returnId, {
-        exact: true,
-      }),
+      page.getByText(
+        "Cash refund recorded · " +
+          (weighed ? "₹1.31" : "₹10.50") +
+          " · " +
+          returnId,
+        {
+          exact: true,
+        },
+      ),
     ).toBeVisible();
     if (partial)
       await expect(page.getByTestId("recorded-return-history")).toContainText(

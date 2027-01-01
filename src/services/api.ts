@@ -369,7 +369,7 @@ export class PosnicApi {
           .array(
             z.object({
               name: z.string(),
-              quantity: z.number().int().positive(),
+              quantity: z.number().positive(),
               damaged: z.boolean(),
               quickSale: z.boolean().optional(),
             }),
@@ -472,7 +472,7 @@ export class PosnicApi {
   async receipts(shop: Shop, query: string, before?: string) {
     const result = receiptPage.parse(
       await this.request(
-        "/mobile/v1/receipts?digital=1&cashRecovery=1&q=" +
+        "/mobile/v1/receipts?digital=1&cashRecovery=1&quantity=fixed3&q=" +
           encodeURIComponent(query) +
           (before ? "&before=" + encodeURIComponent(before) : ""),
         undefined,
@@ -659,7 +659,8 @@ const receiptPage = z.object({
               amount: minor.optional(),
               quickSale: z.boolean().optional(),
               returnKey: z.string().optional(),
-              returnableQuantity: z.number().int().nonnegative().optional(),
+              quantityScale: z.literal(1000).optional(),
+              returnableQuantity: z.number().nonnegative().optional(),
             }),
           )
           .max(500),
