@@ -52,3 +52,25 @@ test("do not submit extra quantities, stale line keys, duplicates or unsupported
     assert.equal(validCashSelection(eligible, selection), false);
   }
 });
+
+test("weighed refunds require the original scale and a precise remaining balance", () => {
+  const weighed = {
+    ...line,
+    quantityScale: 1000,
+    quantity: 0.3,
+    returnableQuantity: 0.175,
+  };
+  const eligible = cashReturnLines([weighed]);
+  assert.equal(eligible[0]?.quantity, 0.175);
+  for (const quantity of [0.001, 0.125, 0.175])
+    assert.equal(validCashSelection(eligible, [{ ...input, quantity }]), true);
+  for (const quantity of [0.0001, 0.176, 0.3, NaN, Infinity])
+    assert.equal(validCashSelection(eligible, [{ ...input, quantity }]), false);
+  for (const patch of [
+    { quantityScale: 10 },
+    { quantityScale: undefined },
+    { quickSale: true },
+    { returnableQuantity: 0.1751 },
+  ])
+    assert.deepEqual(cashReturnLines([{ ...weighed, ...patch }]), []);
+});

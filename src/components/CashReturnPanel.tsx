@@ -6,7 +6,7 @@ import { cashPreviewLimit } from "../services/receiptReturns";
 import React, { useState } from "react";
 import { View, Keyboard } from "react-native";
 import { PosnicApi, type ServerReceipt } from "../services/api";
-import { normalizeDigits } from "../domain/money";
+import { normalizeDigits, parseQuantity } from "../domain/money";
 type Quote = Awaited<ReturnType<PosnicApi["returnPreview"]>>;
 type Render = React.ReactNode;
 interface Props {
@@ -32,6 +32,16 @@ interface Props {
     options?: { numeric?: boolean; testID?: string },
   ) => Render;
 }
+function refundQuantity(value: string, scale = 1) {
+  if (!value || /^0+$/.test(value)) return 0;
+  if (scale === 1) return /^\d{1,8}$/.test(value) ? Number(value) : NaN;
+  try {
+    return parseQuantity(value, scale);
+  } catch {
+    return NaN;
+  }
+}
+
 export function CashReturnPanel({
   stockWrite,
   receipt,
@@ -104,6 +114,17 @@ export function CashReturnPanel({
         {cancel}
       </>
     );
+  const selection = lines
+    .map((l) => ({
+      key: l.returnKey!,
+      quantity: refundQuantity(
+        draft[l.returnKey!]?.value || "",
+        l.quantityScale,
+      ),
+      damaged: draft[l.returnKey!]?.damaged ?? false,
+    }))
+    .filter((s) => s.quantity !== 0);
+  const units = new Map(lines.map((l) => [l.returnKey, l.unit]));
   if (quote)
     return (
       <>
@@ -114,6 +135,9 @@ export function CashReturnPanel({
               i.name +
                 " × " +
                 i.quantity +
+                (units.get(selection[n]?.key ?? "")
+                  ? " " + units.get(selection[n]?.key ?? "")
+                  : "") +
                 (i.quickSale
                   ? ""
                   : " · " + (i.damaged ? labels.damaged : labels.restock)),
@@ -147,13 +171,6 @@ export function CashReturnPanel({
         {!uncertain && cancel}
       </>
     );
-  const selection = lines
-    .map((l) => ({
-      key: l.returnKey!,
-      quantity: Number(draft[l.returnKey!]?.value || 0),
-      damaged: draft[l.returnKey!]?.damaged ?? false,
-    }))
-    .filter((s) => s.quantity !== 0);
   const valid =
     validCashSelection(lines, selection, canMarkDamaged) &&
     reason.trim().length > 0;
@@ -162,20 +179,26 @@ export function CashReturnPanel({
       {lines.map((l, n) => {
         const key = l.returnKey!;
         const current = draft[key] ?? { value: "", damaged: false };
+        const quantity = refundQuantity(current.value, l.quantityScale);
         return (
           <View key={key}>
             {field(
-              l.name + " (0–" + l.quantity + ")",
+              l.name +
+                " (0–" +
+                l.quantity +
+                (l.quantityScale && l.unit ? " " + l.unit : "") +
+                ")",
               current.value,
               (value) => {
-                const v = normalizeDigits(value);
-                if (/^\d{0,8}$/.test(v))
-                  setDraft({ ...draft, [key]: { ...current, value: v } });
+                const v = normalizeDigits(value).replace(/[,\u066b]/g, ".");
+                setDraft({ ...draft, [key]: { ...current, value: v } });
               },
               { numeric: true, testID: "return-qty-" + n },
             )}
+            {(!Number.isFinite(quantity) || quantity > l.quantity) &&
+              help(t("invalidQuantity"))}
             {!l.quickSale &&
-              Number(current.value) > 0 &&
+              quantity > 0 &&
               (canMarkDamaged || current.damaged) && (
                 <>
                   {help(current.damaged ? labels.damaged : labels.restock)}

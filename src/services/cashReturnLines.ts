@@ -2,9 +2,25 @@ type ReturnLine = {
   name: string;
   quickSale?: boolean;
   quantity: number;
+  quantityScale?: number;
   returnKey?: string;
   returnableQuantity?: number;
 };
+
+function validUnits(
+  line: ReturnLine,
+  quantity: number | undefined,
+): quantity is number {
+  const scale = line.quantityScale ?? 1;
+  if (
+    quantity === undefined ||
+    (scale !== 1 && scale !== 1000) ||
+    (line.quickSale && scale !== 1)
+  )
+    return false;
+  const units = Math.round(quantity * scale);
+  return Number.isSafeInteger(units) && units > 0 && units / scale === quantity;
+}
 
 export function cashReturnLines<T extends ReturnLine>(lines: T[]) {
   const keys = lines.flatMap((line) =>
@@ -16,10 +32,8 @@ export function cashReturnLines<T extends ReturnLine>(lines: T[]) {
     const quantity = line.returnableQuantity;
     if (
       !key ||
-      quantity === undefined ||
-      !Number.isSafeInteger(quantity) ||
-      !Number.isSafeInteger(line.quantity) ||
-      quantity <= 0 ||
+      !validUnits(line, quantity) ||
+      !validUnits(line, line.quantity) ||
       quantity > line.quantity
     )
       return [];
@@ -42,8 +56,7 @@ export function validCashSelection(
         line !== undefined &&
         (damaged === false ||
           (allowDamage && damaged === true && !line.quickSale)) &&
-        Number.isSafeInteger(quantity) &&
-        quantity > 0 &&
+        validUnits(line, quantity) &&
         quantity <= line.quantity
       );
     })
