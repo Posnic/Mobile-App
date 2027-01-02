@@ -1422,3 +1422,123 @@ test("held payment survives restart and forced sync only uploads the next sale",
   );
   assert.equal(state.sales.find((s) => s.id === next.id)?.sync, "synced");
 });
+for (const first of [
+  "accepted",
+  "review",
+  "retry",
+  "empty",
+  "conflicting",
+] as const) {
+  test(`late sync replies preserve the original receipt after ${first}`, async () => {
+    const { repo, storage } = setup();
+    await repo.pair(
+      {
+        ...trainingShop,
+        mode: "live",
+        baseUrl: "https://shop.example/api",
+        capabilities: { ...trainingShop.capabilities, saleSync: true },
+      },
+      trainingItems,
+    );
+    await repo.addItem(trainingItems[0]!);
+    const paid = await repo.checkout((await repo.load()).cart.id, {
+      method: "cash",
+      received: 5000,
+      change: 0,
+    });
+    let resume!: () => void, signal!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signal = resolve;
+    });
+    const blocked = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const worker = (delay: boolean) =>
+      new SyncWorker(repo, () => ({
+        upload: async (sale) => {
+          if (delay) {
+            signal();
+            await blocked;
+          }
+          if ((!delay && first === "review") || (delay && first === "accepted"))
+            throw new ApiError("paymentReview", 409);
+          if (!delay && first === "retry")
+            throw new ApiError("networkError", 0);
+          return {
+            saleId: sale.id,
+            shopId: sale.shopId,
+            branchId: sale.branchId,
+            serverId: first === "empty" ? "  " : delay ? "late" : "original",
+          };
+        },
+      }));
+    const late = worker(true).run();
+    await started;
+    await worker(false).run();
+    const before = await repo.load();
+    resume();
+    await late;
+    const reopened = new Repository(
+      storage,
+      () => "unused",
+      () => 2000,
+    );
+    const after = await reopened.load();
+    assert.equal(after.sales[0]?.receipt, paid.receipt);
+    assert.equal(after.sales.length, 1);
+    assert.equal(
+      after.sales[0]?.sync,
+      first === "review"
+        ? "review"
+        : first === "retry" || first === "empty"
+          ? "pending"
+          : "synced",
+    );
+    assert.deepEqual(after.sales, before.sales);
+    assert.deepEqual(after.outbox, before.outbox);
+    if (first === "retry" || first === "empty") {
+      await new SyncWorker(reopened, () => ({
+        upload: async (sale) => ({
+          saleId: sale.id,
+          shopId: sale.shopId,
+          branchId: sale.branchId,
+          serverId: "recovered",
+        }),
+      })).run(true);
+      const final = await reopened.load();
+      assert.equal(final.outbox.length, 0);
+      assert.equal(final.sales[0]?.serverId, "recovered");
+    }
+  });
+}
+
+test("refresh finishing after a receipt is held cannot upload the stale snapshot", async () => {
+  const { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    capabilities: { ...trainingShop.capabilities, saleSync: true },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  await repo.checkout((await repo.load()).cart.id, {
+    method: "cash",
+    received: 5000,
+    change: 0,
+  });
+  const [attempt] = (await repo.load()).outbox;
+  let uploads = 0;
+  await new SyncWorker(repo, () => ({
+    catalogue: async () => {
+      await repo.retry(attempt!, "paymentReview", true);
+      return { shop, items: trainingItems };
+    },
+    upload: async () => {
+      uploads++;
+      throw new Error("unexpected upload");
+    },
+  })).run(true);
+  assert.equal(uploads, 0);
+  assert.equal((await repo.load()).sales[0]?.sync, "review");
+});

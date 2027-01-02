@@ -67,7 +67,8 @@ export class SyncWorker {
         (!force && entry.nextAttemptAt > Date.now())
       )
         continue;
-      const sale = state.sales.find((s) => s.id === entry.saleId);
+      // The catalogue request may have outlived another worker’s sync.
+      const sale = await this.repository.pendingUpload(entry);
       if (
         !sale ||
         entry.authority !== state.shop.baseUrl ||
@@ -79,7 +80,7 @@ export class SyncWorker {
       }
       try {
         const response = await client.upload(sale);
-        await this.repository.acknowledge(sale.id, response.serverId);
+        await this.repository.acknowledge(sale.id, response.serverId, entry);
       } catch (error) {
         const review =
           error instanceof ApiError &&
