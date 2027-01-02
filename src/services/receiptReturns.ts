@@ -53,7 +53,7 @@ export const receiptReturnFields = {
     .transform((ids) => [...new Set(ids)])
     .optional()
     .catch(undefined),
-  cashStatus: posting.optional().catch(undefined),
+  cashStatus: posting.nullable().optional().catch(null),
   recordedCash: z.array(posting).nullable().optional().catch(null),
   pendingRefund: z
     .unknown()
@@ -70,7 +70,7 @@ type CashReceipt = {
   returnJournal?: string;
   returnIds?: string[];
   recordedCash?: z.infer<typeof posting>[] | null;
-  cashStatus?: z.infer<typeof posting>;
+  cashStatus?: z.infer<typeof posting> | null;
 };
 
 // Never let a partial status response overwrite a recorded posting or make
@@ -106,7 +106,7 @@ export function cashPreviewLimit(receipt: CashReceipt) {
     receipt.method !== "cash" ||
     receipt.refundReviewRequired ||
     receipt.pendingRefund ||
-    receipt.cashStatus ||
+    receipt.cashStatus !== undefined ||
     !receipt.returnJournal ||
     !receipt.returnIds ||
     receipt.returnIds.length !==
@@ -125,10 +125,12 @@ export function checkedHistory<T extends CashReceipt>(receipt: T): T {
       (receipt.recordedExchanges?.length ?? 0);
     // An older return can lack an amount even after the latest posting
     // reconciles. Retain the till warning on both status and fresh searches.
+    // A reference alone cannot establish the amount handed over. A status
+    // without a pending review cannot be checked against that review either.
     const incomplete =
       !receipt.pendingRefund &&
-      verified > 0 &&
-      verified !== receipt.returnIds?.length;
+      (receipt.cashStatus !== undefined ||
+        verified !== (receipt.returnIds?.length ?? 0));
     if (!receipt.refundReviewRequired && !incomplete) return receipt;
     return {
       ...receipt,
