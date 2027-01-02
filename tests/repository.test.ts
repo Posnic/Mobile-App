@@ -1472,7 +1472,8 @@ for (const first of [
           };
         },
       }));
-    const late = worker(true).run();
+    const delayed = worker(true);
+    const late = delayed.run();
     await started;
     await worker(false).run();
     const before = await repo.load();
@@ -1496,6 +1497,7 @@ for (const first of [
     );
     assert.deepEqual(after.sales, before.sales);
     assert.deepEqual(after.outbox, before.outbox);
+    assert.equal(delayed.lastError, null);
     if (first === "retry" || first === "empty") {
       await new SyncWorker(reopened, () => ({
         upload: async (sale) => ({

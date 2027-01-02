@@ -1397,7 +1397,7 @@ export class Repository {
   async retry(entry: Outbox, message: string, review = false) {
     return this.serial(async () => {
       const current = await this.pendingAttempt(entry.id, entry);
-      if (!current) return;
+      if (!current) return false;
       const attempts = current.attempts + 1;
       const changes: Change[] = [
         {
@@ -1426,6 +1426,7 @@ export class Repository {
           });
       }
       await this.store.batch(changes);
+      return true;
     });
   }
 }
