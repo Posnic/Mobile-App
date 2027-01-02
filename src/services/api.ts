@@ -409,6 +409,7 @@ export class PosnicApi {
               name: z.string(),
               quantity: z.number().positive(),
               damaged: z.boolean(),
+              returnKey: z.string().optional(),
               quickSale: z.boolean().optional(),
             }),
           )
@@ -430,6 +431,13 @@ export class PosnicApi {
     if (quote.managerRequired) throw new ApiError("permissionDenied", 403);
     if (quote.amount > limit) throw Error("refundDetailsChanged");
     const byKey = new Map(eligible.map((line) => [line.returnKey, line]));
+    // Legacy previews have no line key. A label alone cannot resolve siblings.
+    const names = new Set<string>();
+    const ambiguous = new Set<string>();
+    for (const { name } of eligible) {
+      if (names.has(name)) ambiguous.add(name);
+      names.add(name);
+    }
     if (
       quote.items.some((item, n) => {
         const selected = selection[n];
@@ -437,6 +445,9 @@ export class PosnicApi {
         const line = byKey.get(selected.key);
         return (
           !line ||
+          (item.returnKey === undefined
+            ? ambiguous.has(line.name)
+            : item.returnKey !== selected.key) ||
           item.name !== line.name ||
           !!item.quickSale !== !!line.quickSale ||
           item.quantity !== selected.quantity ||
