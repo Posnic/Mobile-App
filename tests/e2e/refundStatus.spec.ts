@@ -12,6 +12,8 @@ const flows = [
   "quick sale",
   "wrong line",
   "missing line",
+  "returned sibling",
+  "keyed sibling",
   "changed condition",
   "invalid capability",
   "over balance",
@@ -34,7 +36,9 @@ async function checkRefund(
   const custom =
     flow === "quick sale" || flow === "wrong line" || flow === "missing line";
   const weighed = flow === "weighed";
+  const sibling = flow === "returned sibling" || flow === "keyed sibling";
   const partial =
+    sibling ||
     flow === "over balance" ||
     flow === "exact balance" ||
     flow === "reused reference";
@@ -113,7 +117,7 @@ async function checkRefund(
               returnKey:
                 flow === "wrong line"
                   ? "second"
-                  : flow === "quick sale"
+                  : flow === "quick sale" || flow === "keyed sibling"
                     ? "tea"
                     : undefined,
             },
@@ -151,7 +155,7 @@ async function checkRefund(
                   {
                     ...receipt,
                     receipt: "QA-FRESH",
-                    total: custom ? 2445 : receipt.total,
+                    total: sibling ? 3150 : custom ? 2445 : receipt.total,
                     pendingRefund: undefined,
                     returnIds: partial ? [prior.returnId] : [],
                     recordedCash: partial
@@ -182,6 +186,17 @@ async function checkRefund(
                           ? { quantityScale: 1000, unit: "kg", quantity: 0.3 }
                           : {}),
                       },
+                      ...(sibling
+                        ? [
+                            {
+                              name: "Tea",
+                              quantity: 1,
+                              price: 1050,
+                              returnKey: "earlier",
+                              returnableQuantity: 0,
+                            },
+                          ]
+                        : []),
                       ...(custom
                         ? [
                             {
@@ -387,11 +402,16 @@ async function checkRefund(
       flow === "over balance" ||
       flow === "wrong line" ||
       flow === "missing line" ||
+      flow === "returned sibling" ||
       flow === "wrong item" ||
       flow === "wrong type"
     ) {
       await expect(page.getByTestId("return-preview")).toBeEnabled();
       await expect(page.getByText(/No refund was submitted/)).toBeVisible();
+      if (flow === "returned sibling" && process.env.QS_EVIDENCE)
+        await page.screenshot({
+          path: process.env.QS_EVIDENCE + "/ambiguous.png",
+        });
       await expect(confirm).toHaveCount(0);
       expect(confirmed).toBe(0);
       return;

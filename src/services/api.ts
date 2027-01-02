@@ -434,7 +434,8 @@ export class PosnicApi {
     // Legacy previews have no line key. A label alone cannot resolve siblings.
     const names = new Set<string>();
     const ambiguous = new Set<string>();
-    for (const { name } of eligible) {
+    // A fully returned sibling still makes a legacy name-only reply ambiguous.
+    for (const { name } of receipt.lines) {
       if (names.has(name)) ambiguous.add(name);
       names.add(name);
     }
