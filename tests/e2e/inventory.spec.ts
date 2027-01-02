@@ -554,6 +554,16 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   };
   let writes = 0;
   let interruptedId: string | undefined;
+  const rice = {
+    ...product,
+    id: "d".repeat(24),
+    name: "Rice",
+    barcode: "00090",
+    price: 550,
+    quantity: 1500,
+    unit: "kg",
+    quantityScale: 1000,
+  };
   await page.route("http://192.168.50.4:5555/api/**", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -569,8 +579,9 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
         shop: {
           ...shop,
           permissions: { ...shop.permissions, quickStock: true },
+          snapshotVersion: writes === 2 ? "2" : "1",
         },
-        items: [product],
+        items: writes === 2 ? [product, rice] : [product],
       };
     else if (url.pathname.includes("inventory/catalogue"))
       json = {
@@ -599,7 +610,7 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
           });
           writes++;
           await route.fulfill({
-            json: { item: { ...product, quantity: 1500 } },
+            json: { item: rice },
           });
           return;
         }
@@ -783,6 +794,11 @@ test("Quick Stock scans a leading zero and restores focus after receiving", asyn
   await choose("Create Item & Scan Next");
   await expect(scan).toBeFocused();
   expect(writes).toBe(2);
+  await choose("Back");
+  await expect(page.getByTestId("item-" + rice.id)).toContainText("Rice");
+  if (process.env.QS_EVIDENCE)
+    await page.screenshot({ path: process.env.QS_EVIDENCE + "/sell-rice.png" });
+  expect(writes).toBe(2);
 });
 
 for (const entry of ["Count stock", "Find stock"])
@@ -849,6 +865,7 @@ for (const entry of ["Count stock", "Find stock"])
 
 for (const scenario of [
   "edit",
+  "sell after rename",
   "read only",
   "stale",
   "old server",
@@ -883,13 +900,17 @@ for (const scenario of [
         json = {
           shop: {
             ...shop,
+            snapshotVersion: writes.length ? "2" : "1",
             permissions: {
               ...shop.permissions,
               inventoryWrite: write,
               supplierRead: scenario !== "no suppliers",
             },
           },
-          items: [product],
+          items:
+            writes.length && scenario === "sell after rename"
+              ? [{ ...product, name: "New beans" }]
+              : [product],
         };
       else if (url.includes("inventory/catalogue"))
         json = {
@@ -964,6 +985,16 @@ for (const scenario of [
     await expect(
       page.getByText("New beans", { exact: true }).first(),
     ).toBeVisible();
+    if (scenario === "sell after rename") {
+      await btn("Back").click();
+      await btn("Back").click();
+      await btn("Back").click();
+      await expect(page.getByTestId("item-" + product.id)).toContainText(
+        "New beans",
+      );
+      expect(writes).toHaveLength(1);
+      return;
+    }
     await btn("Adjust stock").click();
     const qty = page.getByRole("textbox", { name: "Quantity", exact: true });
     await expect(qty).toHaveValue("10.1");
