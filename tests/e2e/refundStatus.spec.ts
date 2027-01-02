@@ -187,6 +187,27 @@ async function checkRefund(
                     cashStatus: proof,
                   },
                   { ...receipt, id: "old", receipt: "QA-OLD" },
+                  {
+                    ...receipt,
+                    id: "missing",
+                    receipt: "QA-MISSING",
+                    pendingRefund: undefined,
+                  },
+                  {
+                    ...receipt,
+                    id: "malformed",
+                    receipt: "QA-MALFORMED",
+                    pendingRefund: undefined,
+                    returnIds: [],
+                    cashStatus: { returnId, amount: "1050" },
+                    lines: [
+                      {
+                        ...receipt.lines[0],
+                        returnKey: "tea",
+                        returnableQuantity: 2,
+                      },
+                    ],
+                  },
                 ],
         },
       });
@@ -310,6 +331,20 @@ async function checkRefund(
     expect(confirmed).toBe(flow === "lost confirmation" ? 2 : 1);
     expect(attempts).toBe(0);
     return;
+  }
+  for (const name of ["QA-MISSING", "QA-MALFORMED"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    if (process.env.QS_EVIDENCE)
+      await page.screenshot({
+        path: process.env.QS_EVIDENCE + "/" + name + ".png",
+      });
+    await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+    await expect(page.getByTestId("check-cash-refund")).toHaveCount(0);
+    await expect(page.getByTestId("return-open")).toHaveCount(0);
+    await expect(page.getByTestId("recorded-return-history")).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Find an older receipt", exact: true })
+      .click();
   }
   await page.getByRole("button", { name: "QA-OLD" }).click();
   const check = page.getByTestId("check-cash-refund");

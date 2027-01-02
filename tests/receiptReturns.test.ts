@@ -32,6 +32,28 @@ test("unknown refund outcomes stay visible without storing review details", () =
   assert.equal(history.parse({ returnIds: [""] }).returnIds, undefined);
 });
 
+test("an incomplete cash history cannot appear clear for another payment", () => {
+  const fresh = {
+    method: "cash",
+    total: 2100,
+    returnJournal: "a".repeat(64),
+    returnIds: [],
+  };
+  for (const evidence of [
+    { returnIds: [ref] },
+    { cashStatus: { returnId: ref, amount: 1050 } },
+    { cashStatus: { returnId: ref, amount: "1050" } },
+    { cashStatus: null },
+  ]) {
+    const held = checkedHistory({ ...fresh, ...history.parse(evidence) });
+    assert.equal(held.pendingRefund, true);
+    assert.equal(held.returnJournal, undefined);
+    assert.equal(cashPreviewLimit(held), 0);
+    assert.equal(cashStatusRequest(held), null);
+  }
+  assert.equal(cashPreviewLimit(checkedHistory(fresh)), 2100);
+});
+
 test("only an exact posted cash reference permits a status check", () => {
   const journal = "a".repeat(64);
   const data = {
@@ -65,7 +87,7 @@ test("only an exact posted cash reference permits a status check", () => {
       ...data,
       cashStatus: { amount, returnId: ref },
     });
-    assert.equal(row.cashStatus, undefined);
+    assert.equal(row.cashStatus, null);
     assert.equal(row.pendingRefund, true);
   }
 });
