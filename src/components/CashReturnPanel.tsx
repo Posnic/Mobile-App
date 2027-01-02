@@ -55,6 +55,8 @@ export function CashReturnPanel({
   field,
 }: Props) {
   const [open, setOpen] = useState(false);
+  // A cashier can keep typing while a slow preview is in flight.
+  const revision = React.useRef(0);
   const [draft, setDraft] = useState<
     Record<string, { value: string; damaged: boolean }>
   >({});
@@ -106,6 +108,7 @@ export function CashReturnPanel({
       </>
     );
   const cancel = button(labels.cancel, () => {
+    revision.current++;
     setQuote(undefined);
     setOpen(false);
     setDraft({});
@@ -168,6 +171,11 @@ export function CashReturnPanel({
                   quote.review,
                   quote.amount,
                 );
+                // An older posting cannot acknowledge this handover.
+                if (receipt.returnIds?.includes(outcome.returnId)) {
+                  setUncertain(true);
+                  return;
+                }
                 setDone({ returnId: outcome.returnId, recovered: uncertain });
               } catch (error) {
                 if (
@@ -216,6 +224,7 @@ export function CashReturnPanel({
               current.value,
               (value) => {
                 const v = normalizeDigits(value).replace(/[,\u066b]/g, ".");
+                revision.current++;
                 setDraft({ ...draft, [key]: { ...current, value: v } });
               },
               { numeric: true, testID: "return-qty-" + n },
@@ -230,11 +239,13 @@ export function CashReturnPanel({
                   {canMarkDamaged
                     ? button(
                         current.damaged ? labels.restock : labels.damaged,
-                        () =>
+                        () => {
+                          revision.current++;
                           setDraft({
                             ...draft,
                             [key]: { ...current, damaged: !current.damaged },
-                          }),
+                          });
+                        },
                         false,
                         false,
                         "return-condition-" + n,
@@ -245,22 +256,30 @@ export function CashReturnPanel({
           </View>
         );
       })}
-      {field(labels.reason, reason, (value) => setReason(value.slice(0, 160)), {
-        testID: "return-reason",
-      })}
+      {field(
+        labels.reason,
+        reason,
+        (value) => {
+          revision.current++;
+          setReason(value.slice(0, 160));
+        },
+        {
+          testID: "return-reason",
+        },
+      )}
       {button(
         labels.preview,
         () =>
           void run(async () => {
             Keyboard.dismiss();
-            setQuote(
-              await new PosnicApi(base).returnPreview(
-                receipt,
-                selection,
-                reason,
-                stockWrite,
-              ),
+            const requested = ++revision.current;
+            const preview = await new PosnicApi(base).returnPreview(
+              receipt,
+              selection,
+              reason,
+              stockWrite,
             );
+            if (requested === revision.current) setQuote(preview);
           }),
         true,
         !valid,

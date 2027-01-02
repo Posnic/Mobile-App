@@ -380,6 +380,7 @@ export class PosnicApi {
     stockWrite = false,
   ) {
     const limit = cashPreviewLimit(receipt);
+    const eligible = cashReturnLines(receipt.lines);
     if (
       limit <= 0 ||
       receipt.method !== "cash" ||
@@ -387,7 +388,7 @@ export class PosnicApi {
       !receipt.returnIds ||
       receipt.pendingRefund ||
       !validCashSelection(
-        cashReturnLines(receipt.lines),
+        eligible,
         selection,
         stockWrite && receipt.canMarkDamaged === true,
       )
@@ -428,13 +429,21 @@ export class PosnicApi {
       );
     if (quote.managerRequired) throw new ApiError("permissionDenied", 403);
     if (quote.amount > limit) throw Error("refundDetailsChanged");
+    const byKey = new Map(eligible.map((line) => [line.returnKey, line]));
     if (
-      quote.items.some(
-        (i, n) =>
-          i.quantity !== selection[n]?.quantity ||
-          i.damaged !== selection[n]?.damaged ||
-          (i.damaged && i.quickSale === true),
-      )
+      quote.items.some((item, n) => {
+        const selected = selection[n];
+        if (!selected) return true;
+        const line = byKey.get(selected.key);
+        return (
+          !line ||
+          item.name !== line.name ||
+          !!item.quickSale !== !!line.quickSale ||
+          item.quantity !== selected.quantity ||
+          item.damaged !== selected.damaged ||
+          (item.damaged && item.quickSale === true)
+        );
+      })
     )
       throw Error("refundDetailsChanged");
     return quote;
