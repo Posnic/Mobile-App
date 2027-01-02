@@ -1072,9 +1072,9 @@ export class Repository {
         if (shop.capabilities.cashAuthorization !== "online" || !shop.baseUrl)
           throw Error("cashAtTill");
         const { PosnicApi } = await import("../services/api");
-        sale.cashDecision = await new PosnicApi(shop.baseUrl).authorizeCash(
-          sale,
-        );
+        const started = this.now();
+        const monotonic = performance.now();
+        const approval = await new PosnicApi(shop.baseUrl).authorizeCash(sale);
         const current = await this.authorized("sell");
         if (
           current.mode !== "live" ||
@@ -1093,6 +1093,20 @@ export class Repository {
           )
         )
           throw new Error("grantExpired");
+        // Count the whole request and local recheck against the remaining
+        // server window. Wall time also covers a suspended handset.
+        const elapsed = this.now() - started;
+        const active = performance.now() - monotonic;
+        const windowMs = approval.validForMs;
+        if (
+          typeof windowMs !== "number" ||
+          !Number.isSafeInteger(windowMs) ||
+          windowMs <= 0 ||
+          windowMs > 60000 ||
+          !(elapsed >= 0 && active >= 0 && Math.max(elapsed, active) < windowMs)
+        )
+          throw new Error("cashAtTill");
+        sale.cashDecision = approval.decision;
       }
       const writes: Change[] = [
         { key: "sale:" + sale.id, value: sale },

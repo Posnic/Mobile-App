@@ -205,6 +205,7 @@ export class PosnicApi {
         shopId: z.literal(sale.shopId),
         staffId: z.literal(sale.staffId),
         decision: z.string().uuid(),
+        validForMs: z.unknown(),
       })
       .parse(
         await this.request(
@@ -213,7 +214,7 @@ export class PosnicApi {
           await credentials.get(this.base),
         ),
       );
-    return answer.decision;
+    return answer;
   }
   async upload(sale: Sale) {
     const payload = this.salePayload(sale);

@@ -1191,7 +1191,7 @@ test("cash authorisation precedes the receipt and cannot be reissued by a retry"
       assert.equal((await storage.list("sale:")).length, 0);
       if (++calls === 1) throw Error("offline");
       if (calls === 2) return { ...result, decision, branchId: "foreign" };
-      return { ...result, decision };
+      return { ...result, decision, validForMs: 30000 };
     },
   );
   await assert.rejects(take(), /offline/);
@@ -1212,6 +1212,64 @@ test("cash authorisation precedes the receipt and cannot be reissued by a retry"
     assert.equal(request.body.cashDecision, decision);
     assert.deepEqual(request.body.sale, requests[2].body.sale);
     assert.equal(request.body.sale.cashDecision, undefined);
+  }
+});
+
+test("cash approval cannot outlive its server window while the catalogue is still valid", async (t) => {
+  let now = 1000;
+  const storage = new MemoryStore();
+  let id = 0;
+  const repo = new Repository(
+    storage,
+    () => String(++id),
+    () => now,
+  );
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "https://shop.example/api",
+    offlineUntil: new Date(100000).toISOString(),
+    capabilities: {
+      ...trainingShop.capabilities,
+      saleSync: true,
+      cashAuthorization: "online" as const,
+    },
+  };
+  await repo.pair(shop, trainingItems);
+  await repo.addItem(trainingItems[0]!);
+  const { cart } = await repo.load();
+  const initial = structuredClone(storage.records);
+  t.mock.method(credentials, "get", async () => null);
+  let delay = 0;
+  let validForMs: unknown;
+  t.mock.method(PosnicApi.prototype, "request", async () => {
+    now += delay;
+    return {
+      saleId: cart.id,
+      shopId: shop.id,
+      branchId: shop.branchId,
+      staffId: shop.staffId,
+      decision: "5d489b1a-a509-4d3d-9355-a703b5408e4f",
+      validForMs,
+    };
+  });
+  for (const [elapsed, window] of [
+    [5000, 5000],
+    [6000, 5000],
+    [-1, 5000],
+    [1, undefined],
+    [1, 0],
+    [1, 60001],
+    [1, 9.5],
+    [1, "3000"],
+  ] as const) {
+    delay = elapsed;
+    validForMs = window;
+    await assert.rejects(
+      repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 }),
+      /cashAtTill/,
+    );
+    assert.deepEqual(storage.records, initial);
   }
 });
 
