@@ -10,6 +10,8 @@ const flows = [
   "damaged",
   "no stock rights",
   "quick sale",
+  "wrong line",
+  "missing line",
   "changed condition",
   "invalid capability",
   "over balance",
@@ -29,6 +31,8 @@ async function checkRefund(
   page: import("@playwright/test").Page,
   flow: (typeof flows)[number],
 ) {
+  const custom =
+    flow === "quick sale" || flow === "wrong line" || flow === "missing line";
   const weighed = flow === "weighed";
   const partial =
     flow === "over balance" ||
@@ -105,7 +109,13 @@ async function checkRefund(
               name: flow === "wrong item" ? "Coffee" : "Tea",
               quantity,
               damaged: damage && flow !== "changed condition",
-              quickSale: flow === "quick sale" || flow === "wrong type",
+              quickSale: custom || flow === "wrong type",
+              returnKey:
+                flow === "wrong line"
+                  ? "second"
+                  : flow === "quick sale"
+                    ? "tea"
+                    : undefined,
             },
           ],
         },
@@ -141,7 +151,7 @@ async function checkRefund(
                   {
                     ...receipt,
                     receipt: "QA-FRESH",
-                    total: flow === "quick sale" ? 2445 : receipt.total,
+                    total: custom ? 2445 : receipt.total,
                     pendingRefund: undefined,
                     returnIds: partial ? [prior.returnId] : [],
                     recordedCash: partial
@@ -165,14 +175,14 @@ async function checkRefund(
                     lines: [
                       {
                         ...receipt.lines[0],
-                        quickSale: flow === "quick sale",
+                        quickSale: custom,
                         returnKey: "tea",
                         returnableQuantity: weighed ? 0.3 : 2,
                         ...(weighed
                           ? { quantityScale: 1000, unit: "kg", quantity: 0.3 }
                           : {}),
                       },
-                      ...(flow === "quick sale"
+                      ...(custom
                         ? [
                             {
                               name: "Tea",
@@ -375,6 +385,8 @@ async function checkRefund(
     if (
       flow === "changed condition" ||
       flow === "over balance" ||
+      flow === "wrong line" ||
+      flow === "missing line" ||
       flow === "wrong item" ||
       flow === "wrong type"
     ) {
@@ -384,6 +396,10 @@ async function checkRefund(
       expect(confirmed).toBe(0);
       return;
     }
+    if (custom)
+      await expect(
+        page.getByText("Tea · ₹10.50 × 1", { exact: true }),
+      ).toBeVisible();
     if (weighed) await expect(page.getByText(/Tea × 0\.125 kg/)).toBeVisible();
     if (damage) {
       await expect(page.getByText(/Tea.*Damaged/)).toBeVisible();

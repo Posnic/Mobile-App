@@ -136,26 +136,28 @@ export function CashReturnPanel({
       damaged: draft[l.returnKey!]?.damaged ?? false,
     }))
     .filter((s) => s.quantity !== 0);
-  const units = new Map(lines.map((l) => [l.returnKey, l.unit]));
+  const byKey = new Map(lines.map((l) => [l.returnKey, l]));
   if (quote)
     return (
       <>
         {help(quote.receipt + " · " + quote.reason)}
-        {quote.items.map((i, n) => (
-          <View key={n}>
-            {help(
-              i.name +
-                " × " +
-                i.quantity +
-                (units.get(selection[n]?.key ?? "")
-                  ? " " + units.get(selection[n]?.key ?? "")
-                  : "") +
-                (i.quickSale
-                  ? ""
-                  : " · " + (i.damaged ? labels.damaged : labels.restock)),
-            )}
-          </View>
-        ))}
+        {quote.items.map((i, n) => {
+          const line = byKey.get(selection[n]?.key ?? "");
+          return (
+            <View key={n}>
+              {help(
+                i.name +
+                  (line?.quickSale ? " · " + money(line.price) : "") +
+                  " × " +
+                  i.quantity +
+                  (line?.unit ? " " + line.unit : "") +
+                  (i.quickSale
+                    ? ""
+                    : " · " + (i.damaged ? labels.damaged : labels.restock)),
+              )}
+            </View>
+          );
+        })}
         {uncertain && (
           <View accessibilityRole="alert">{help(labels.check)}</View>
         )}
