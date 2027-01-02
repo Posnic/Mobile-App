@@ -44,7 +44,9 @@ export const linkedReturnIds = z
   .array(z.string().regex(/^RFS[a-f0-9]{24}$/))
   .refine((ids) => new Set(ids).size === ids.length)
   .optional()
-  .catch(undefined);
+  // Older servers can omit the list. Invalid evidence must stay distinct.
+  .nullable()
+  .catch(null);
 export const receiptReturnFields = {
   recordedExchanges: z.array(exchange).nullable().optional().catch(null),
   refundReviewRequired: z.boolean().optional().catch(true),
@@ -68,7 +70,7 @@ type CashReceipt = {
   pendingRefund?: boolean;
   refundReviewRequired?: boolean;
   returnJournal?: string;
-  returnIds?: string[];
+  returnIds?: string[] | null;
   recordedCash?: z.infer<typeof posting>[] | null;
   cashStatus?: z.infer<typeof posting> | null;
 };
@@ -77,6 +79,7 @@ type CashReceipt = {
 // the combined refund larger than the original cash sale.
 function remainingCash(receipt: CashReceipt) {
   if (
+    receipt.returnIds === null ||
     receipt.recordedCash === null ||
     receipt.recordedExchanges === null ||
     !Number.isSafeInteger(receipt.total)

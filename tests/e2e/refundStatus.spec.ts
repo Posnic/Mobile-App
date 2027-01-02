@@ -195,6 +195,20 @@ async function checkRefund(
                   },
                   {
                     ...receipt,
+                    id: "duplicate",
+                    receipt: "QA-DUPLICATE",
+                    pendingRefund: undefined,
+                    returnIds: [returnId, returnId],
+                  },
+                  {
+                    ...receipt,
+                    id: "invalid",
+                    receipt: "QA-INVALID",
+                    pendingRefund: undefined,
+                    returnIds: ["broken"],
+                  },
+                  {
+                    ...receipt,
                     id: "malformed",
                     receipt: "QA-MALFORMED",
                     pendingRefund: undefined,
@@ -332,7 +346,12 @@ async function checkRefund(
     expect(attempts).toBe(0);
     return;
   }
-  for (const name of ["QA-MISSING", "QA-MALFORMED"]) {
+  for (const name of [
+    "QA-DUPLICATE",
+    "QA-INVALID",
+    "QA-MISSING",
+    "QA-MALFORMED",
+  ]) {
     await page.getByRole("button", { name, exact: true }).click();
     if (process.env.QS_EVIDENCE)
       await page.screenshot({
