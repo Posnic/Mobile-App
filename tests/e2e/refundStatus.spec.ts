@@ -14,6 +14,11 @@ const flows = [
   "invalid capability",
   "over balance",
   "exact balance",
+  "reused reference",
+  "edited quantity",
+  "edited reason",
+  "wrong item",
+  "wrong type",
 ] as const;
 for (const flow of flows)
   test("cash refund handover · " + flow, async ({ page }) =>
@@ -25,7 +30,11 @@ async function checkRefund(
   flow: (typeof flows)[number],
 ) {
   const weighed = flow === "weighed";
-  const partial = flow === "over balance" || flow === "exact balance";
+  const partial =
+    flow === "over balance" ||
+    flow === "exact balance" ||
+    flow === "reused reference";
+  const edited = flow === "edited quantity" || flow === "edited reason";
   const damage = flow === "damaged" || flow === "changed condition";
   const reason = damage ? "Broken" : "Unopened";
   const shop = {
@@ -61,19 +70,26 @@ async function checkRefund(
   const delayed = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let previews = 0;
   let attempts = 0,
     confirmed = 0;
   await page.route(server + "/**", async (route) => {
     const url = route.request().url();
     const review = "d".repeat(24);
     if (url.endsWith("/returns/preview")) {
+      const revised = ++previews === 2 && edited;
+      const quantity = weighed
+        ? 0.125
+        : revised && flow === "edited quantity"
+          ? 2
+          : 1;
+      const note = revised && flow === "edited reason" ? "Changed" : reason;
+      if (edited) await delayed;
       expect(route.request().postDataJSON()).toEqual({
         journal,
         count: partial ? 1 : 0,
-        selection: [
-          { key: "tea", quantity: weighed ? 0.125 : 1, damaged: damage },
-        ],
-        reason,
+        selection: [{ key: "tea", quantity, damaged: damage }],
+        reason: note,
       });
       return route.fulfill({
         json: {
@@ -81,15 +97,15 @@ async function checkRefund(
           journal,
           receipt: "QA-FRESH",
           currency: "INR",
-          amount,
-          reason,
+          amount: quantity === 2 ? 2100 : amount,
+          reason: note,
           managerRequired: false,
           items: [
             {
-              name: "Tea",
-              quantity: weighed ? 0.125 : 1,
+              name: flow === "wrong item" ? "Coffee" : "Tea",
+              quantity,
               damaged: damage && flow !== "changed condition",
-              quickSale: flow === "quick sale",
+              quickSale: flow === "quick sale" || flow === "wrong type",
             },
           ],
         },
@@ -101,6 +117,8 @@ async function checkRefund(
       expect(route.request().postDataJSON()).toEqual({ review });
       if (flow === "lost confirmation" && confirmed === 1)
         return route.fulfill({ json: {} });
+      if (flow === "reused reference" && confirmed === 1)
+        return route.fulfill({ json: { review, ...prior } });
       return route.fulfill({ json: { review, returnId, amount } });
     }
     if (url.endsWith("/returns/status")) {
@@ -137,7 +155,11 @@ async function checkRefund(
                     canMarkDamaged:
                       flow === "invalid capability"
                         ? "true"
-                        : flow === "first confirmation" || partial
+                        : flow === "first confirmation" ||
+                            partial ||
+                            edited ||
+                            flow === "wrong item" ||
+                            flow === "wrong type"
                           ? undefined
                           : true,
                     lines: [
@@ -320,9 +342,42 @@ async function checkRefund(
       if (!damage) await condition.click();
     } else await expect(condition).toHaveCount(0);
     await page.getByTestId("return-reason").fill(reason);
+    if (edited) {
+      const sent = page.waitForRequest((r) =>
+        r.url().endsWith("/returns/preview"),
+      );
+      const field = page.getByTestId(
+        flow === "edited quantity" ? "return-qty-0" : "return-reason",
+      );
+      const newValue = flow === "edited quantity" ? "2" : "Changed";
+      try {
+        await page.getByTestId("return-preview").click();
+        await sent;
+        await field.fill(newValue);
+      } finally {
+        release();
+      }
+      await expect(page.getByTestId("return-preview")).toBeEnabled();
+      await expect(field).toHaveValue(newValue);
+      await expect(page.getByTestId("return-confirm")).toHaveCount(0);
+      await page.getByTestId("return-preview").click();
+      await expect(page.getByTestId("return-confirm")).toContainText(
+        flow === "edited quantity" ? "₹21" : "₹10.50",
+      );
+      if (flow === "edited reason")
+        await expect(page.getByText("QA-FRESH · Changed")).toBeVisible();
+      expect(previews).toBe(2);
+      expect(confirmed).toBe(0);
+      return;
+    }
     await page.getByTestId("return-preview").click();
     const confirm = page.getByTestId("return-confirm");
-    if (flow === "changed condition" || flow === "over balance") {
+    if (
+      flow === "changed condition" ||
+      flow === "over balance" ||
+      flow === "wrong item" ||
+      flow === "wrong type"
+    ) {
       await expect(page.getByTestId("return-preview")).toBeEnabled();
       await expect(page.getByText(/No refund was submitted/)).toBeVisible();
       await expect(confirm).toHaveCount(0);
@@ -347,9 +402,13 @@ async function checkRefund(
     } finally {
       release();
     }
-    if (flow === "lost confirmation") {
+    if (flow === "lost confirmation" || flow === "reused reference") {
       await expect(confirm).toContainText("Retry this same refund");
       await expect(page.getByText(/Confirmation uncertain/)).toBeVisible();
+      if (flow === "reused reference" && process.env.QS_EVIDENCE)
+        await page.screenshot({
+          path: process.env.QS_EVIDENCE + "/reused.png",
+        });
       await confirm.click();
       await expect(reminder).toBeVisible();
     }
@@ -373,7 +432,9 @@ async function checkRefund(
     await expect(reminder).toHaveCount(
       flow === "lost confirmation" || partial ? 1 : 0,
     );
-    expect(confirmed).toBe(flow === "lost confirmation" ? 2 : 1);
+    expect(confirmed).toBe(
+      flow === "lost confirmation" || flow === "reused reference" ? 2 : 1,
+    );
     expect(attempts).toBe(0);
     return;
   }
