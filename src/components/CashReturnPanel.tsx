@@ -208,6 +208,7 @@ export function CashReturnPanel({
           <View key={key}>
             {field(
               l.name +
+                (l.quickSale ? " · " + money(l.price) : "") +
                 " (0–" +
                 l.quantity +
                 (l.quantityScale && l.unit ? " " + l.unit : "") +

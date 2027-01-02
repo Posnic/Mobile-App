@@ -123,6 +123,7 @@ async function checkRefund(
                   {
                     ...receipt,
                     receipt: "QA-FRESH",
+                    total: flow === "quick sale" ? 2445 : receipt.total,
                     pendingRefund: undefined,
                     returnIds: partial ? [prior.returnId] : [],
                     recordedCash: partial
@@ -149,6 +150,18 @@ async function checkRefund(
                           ? { quantityScale: 1000, unit: "kg", quantity: 0.3 }
                           : {}),
                       },
+                      ...(flow === "quick sale"
+                        ? [
+                            {
+                              name: "Tea",
+                              quantity: 1,
+                              price: 345,
+                              quickSale: true,
+                              returnKey: "second",
+                              returnableQuantity: 1,
+                            },
+                          ]
+                        : []),
                     ],
                   },
                 ]
@@ -267,6 +280,24 @@ async function checkRefund(
   if (flow !== "status") {
     await page.getByRole("button", { name: "QA-FRESH" }).click();
     await page.getByTestId("return-open").click();
+    if (flow === "quick sale") {
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.getByTestId("return-qty-1").scrollIntoViewIfNeeded();
+        if (process.env.QS_EVIDENCE)
+          await page.screenshot({
+            path: process.env.QS_EVIDENCE + "/amounts-" + width + ".png",
+          });
+        await expect(page.getByTestId("return-qty-0")).toHaveAttribute(
+          "aria-label",
+          "Tea · ₹10.50 (0–2)",
+        );
+        await expect(page.getByTestId("return-qty-1")).toHaveAttribute(
+          "aria-label",
+          "Tea · ₹3.45 (0–1)",
+        );
+      }
+    }
     if (weighed) {
       const field = page.getByTestId("return-qty-0");
       await expect(field).toHaveAttribute("aria-label", /0\.3 kg/);
