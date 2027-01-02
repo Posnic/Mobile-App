@@ -43,6 +43,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import Feather from "@expo/vector-icons/Feather";
 import { CameraView } from "expo-camera";
+import { itemBarcodeTypes } from "./domain/scanning";
 import { useScanPermission } from "./platform/useScanPermission";
 import * as Crypto from "expo-crypto";
 import * as Localization from "expo-localization";
@@ -1114,10 +1115,10 @@ function Till() {
     setScreen("quantity");
   }
   const [unmatchedBarcode, setUnmatchedBarcode] = useState("");
-  async function acceptProductScan(value: string) {
+  async function acceptProductScan(value: string, format?: string) {
     let item: Item;
     try {
-      item = await repo!.scanItem(value);
+      item = await repo!.scanItem(value, format);
       setUnmatchedBarcode("");
     } catch (e) {
       if (e instanceof Error && e.message === "noMatch")
@@ -2073,17 +2074,9 @@ function Till() {
               style={styles.camera}
               facing="back"
               barcodeScannerSettings={{
-                barcodeTypes: [
-                  "qr",
-                  "ean13",
-                  "ean8",
-                  "code128",
-                  "code39",
-                  "upc_a",
-                  "upc_e",
-                ],
+                barcodeTypes: shop ? itemBarcodeTypes : ["qr"],
               }}
-              onBarcodeScanned={({ data }) => {
+              onBarcodeScanned={({ data, type }) => {
                 if (scannerHandled.current) return;
                 scannerHandled.current = true;
                 if (!shop) {
@@ -2097,7 +2090,7 @@ function Till() {
                 } else {
                   go("sell");
                   void run(async () => {
-                    await acceptProductScan(data);
+                    await acceptProductScan(data, type);
                   });
                 }
               }}

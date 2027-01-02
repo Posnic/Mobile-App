@@ -14,6 +14,12 @@ import {
   StyleSheet,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
 import * as Picker from "expo-image-picker";
@@ -196,7 +202,11 @@ export function NewProduct({
       clearTimeout(timer);
     };
   }, [picker, query, shop]);
-  const update = (key: keyof ProductForm, value: string | boolean) => {
+  const update = (
+    key: keyof ProductForm,
+    value: string | boolean,
+    cameraFormat?: string,
+  ) => {
     setNotice((previous) =>
       previous === t("productOfflineDraft") ? "" : previous,
     );
@@ -206,7 +216,11 @@ export function NewProduct({
       setError("");
       setNotice("");
     }
-    setDraft((d) => ({ ...d, form: { ...d.form, [key]: value } }));
+    setDraft((d) => ({
+      ...d,
+      ...(key === "barcode" ? { cameraFormat } : {}),
+      form: { ...d.form, [key]: value },
+    }));
   };
   const run = async (fn: () => Promise<void>) => {
     if (lock.current) return;
@@ -286,27 +300,30 @@ export function NewProduct({
       />
     </View>
   );
-  async function scan(code: string) {
-    if (
-      !code ||
-      code.length > 128 ||
-      /[\x00-\x1f\x7f]/.test(code) ||
-      /^(https?:|upi:|posnic:)/i.test(code)
-    )
-      throw Error("invalidScan");
+  async function lookupBarcode(code: string, format?: string) {
+    const api = new ProductApi(shop);
+    const result = await api.lookup(code);
+    const alternate = cameraAlternate(code, format);
+    if (!alternate) return result.rows;
+    const other = await api.lookup(alternate);
+    return combineScans(result.rows, other.rows);
+  }
+  async function scan(code: string, format = draft.cameraFormat) {
     setScanner(false);
-    update("barcode", code);
+    if (!isItemScan(code, 128)) throw Error("invalidScan");
+    update("barcode", code, format);
     setMatches([]);
     try {
-      const result = await new ProductApi(shop).lookup(code);
+      const rows = await lookupBarcode(code, format);
       retryBarcode.current = "";
-      setMatches(result.rows as Item[]);
+      setMatches(rows as Item[]);
       setNotice(
-        result.rows.length ? t("productAlreadyExists") : t("productNewBarcode"),
+        rows.length ? t("productAlreadyExists") : t("productNewBarcode"),
       );
     } catch (e) {
-      if (e instanceof ApiError && e.message === "networkError")
+      if (e instanceof ApiError && e.message === "networkError") {
         retryBarcode.current = code;
+      }
       setNotice("");
       throw e;
     }
@@ -344,6 +361,18 @@ export function NewProduct({
   async function submit(next: boolean, add = false) {
     productPayload(draft.form);
     retryBarcode.current = "";
+    if (
+      !draft.submitted &&
+      cameraAlternate(draft.form.barcode, draft.cameraFormat)
+    ) {
+      const rows = await lookupBarcode(draft.form.barcode, draft.cameraFormat);
+      if (rows.length) {
+        setMatches(rows as Item[]);
+        setReview(false);
+        setNotice(t("productAlreadyExists"));
+        return;
+      }
+    }
     const pending = { ...draft, submitted: true };
     await repo.saveProductDraft(pending);
     setDraft(pending);
@@ -466,20 +495,9 @@ export function NewProduct({
         {permission?.granted ? (
           <CameraView
             style={{ height: 360 }}
-            barcodeScannerSettings={{
-              barcodeTypes: [
-                "ean13",
-                "ean8",
-                "upc_a",
-                "upc_e",
-                "code128",
-                "code39",
-                "qr",
-                "datamatrix",
-              ],
-            }}
-            onBarcodeScanned={({ data }) => {
-              if (!lock.current) void run(() => scan(data));
+            barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+            onBarcodeScanned={({ data, type }) => {
+              if (!lock.current) void run(() => scan(data, type));
             }}
           />
         ) : (

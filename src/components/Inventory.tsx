@@ -8,6 +8,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import { useScanPermission } from "../platform/useScanPermission";
 import Feather from "@expo/vector-icons/Feather";
@@ -106,6 +112,7 @@ export function Inventory({
       shop.permissions.inventoryWrite === true,
     ),
     [scanning, setScanning] = useState(false);
+  const scannedFormat = useRef<string | undefined>(undefined);
   const [permission, requestPermission] = useScanPermission();
   useEffect(
     () => setCanWrite(shop.permissions.inventoryWrite === true),
@@ -171,27 +178,37 @@ export function Inventory({
     forceOnline = false,
   ) {
     const request = ++sequence.current;
+    const alternate =
+      catalogue === "items"
+        ? cameraAlternate(exactBarcode, scannedFormat.current)
+        : "";
     const cachedPage = async (offset: number) => {
       if (!(Date.parse(shop.offlineUntil) > Date.now()))
         throw Error("grantExpired");
-      const found = await store.cached(
+      let found = await store.cached(
         catalogue,
         search,
         offset,
         201,
         catalogue === "items" ? selectedFilter || undefined : undefined,
+        exactBarcode,
       );
+      if (alternate && !offset && request === sequence.current) {
+        found = combineScans(
+          found,
+          await store.cached(
+            catalogue,
+            alternate,
+            0,
+            201,
+            selectedFilter || undefined,
+            alternate,
+          ),
+        );
+      }
       if (request !== sequence.current) return;
-      const exact = exactBarcode
-        ? found.filter(
-            (r) =>
-              "tracked" in r &&
-              (r.barcode === exactBarcode ||
-                r.barcodes?.includes(exactBarcode)),
-          )
-        : found;
       setRows((old) =>
-        offset ? [...old, ...exact.slice(0, 200)] : exact.slice(0, 200),
+        offset ? [...old, ...found.slice(0, 200)] : found.slice(0, 200),
       );
       setNext(found.length > 200 ? "offline:" + (offset + 200) : null);
       setOffline(true);
@@ -216,6 +233,18 @@ export function Inventory({
           exactBarcode,
         );
         if (request !== sequence.current) return;
+        if (alternate && !cursor) {
+          const other = await api.catalogue(
+            catalogue,
+            alternate,
+            "",
+            alternate,
+          );
+          if (request !== sequence.current) return;
+          page.rows = combineScans(page.rows, other.rows);
+          page.permissions.write =
+            page.permissions.write && other.permissions.write;
+        }
         await store.cache(
           catalogue,
           search + ":" + cursor,
@@ -986,24 +1015,18 @@ export function Inventory({
           {scanning && (
             <CameraView
               style={{ height: 240 }}
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  "ean13",
-                  "ean8",
-                  "code128",
-                  "code39",
-                  "qr",
-                  "upc_a",
-                  "upc_e",
-                  "itf14",
-                ],
-              }}
-              onBarcodeScanned={({ data }) => {
+              barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
+              onBarcodeScanned={({ data, type }) => {
                 setScanning(false);
+                if (!isItemScan(data)) {
+                  setMessage(t("invalidScan"));
+                  return;
+                }
                 setQuery(data);
+                scannedFormat.current = type;
                 setBarcodeFilter(data);
                 void run(async () => {
-                  await load(data, "", "items", null, data);
+                  await load(data, "", "items", filter || null, data);
                   if (!draft) setView("availability");
                 });
               }}
