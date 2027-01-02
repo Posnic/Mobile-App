@@ -39,6 +39,7 @@ import { isLocalServer } from "../services/serverAddress";
 type Props = {
   onQuickStockOffline: (offline: boolean) => void;
   onQuickStockChange: (active: boolean) => void;
+  onChanged: () => void;
   connectionError: string;
   reconnect: () => void;
   repo: Repository;
@@ -57,6 +58,7 @@ type Props = {
 export function Inventory({
   onQuickStockOffline,
   onQuickStockChange,
+  onChanged,
   repo,
   shop,
   t,
@@ -393,6 +395,7 @@ export function Inventory({
           : {}),
       });
       setRows((old) => old.map((r) => (r.id === fresh.id ? fresh : r)));
+      onChanged();
       setSelected(fresh);
       setEditing(false);
       setMessage(t("itemEditSaved"));
@@ -788,6 +791,7 @@ export function Inventory({
             <QuickStock
               store={store}
               onActive={setQuickActive}
+              onChanged={onChanged}
               onOffline={onQuickStockOffline}
               key={shop.branchId + ":" + shop.staffId}
               api={api}

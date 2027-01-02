@@ -27,6 +27,7 @@ export function QuickStock({
   store,
   api,
   onActive,
+  onChanged,
   onOffline,
   colors,
   t,
@@ -35,6 +36,7 @@ export function QuickStock({
   api: InventoryApi;
   onOffline: (offline: boolean) => void;
   onActive: (active: boolean) => void;
+  onChanged: () => void;
   colors: {
     ink: string;
     accent: string;
@@ -235,6 +237,7 @@ export function QuickStock({
         throw error;
       }
     });
+    onChanged();
     setMessage(input.label + " → " + closing / 1000);
     reset();
   }

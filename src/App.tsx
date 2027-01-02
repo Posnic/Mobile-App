@@ -692,6 +692,38 @@ function Till() {
     },
     [worker, repo, locked, confirmSignOut, choosingConnection],
   );
+  // Coalesce stock edits until Sell is visible. Wait out a catalogue request
+  // started before the edit and never carry a refresh into another session.
+  const [inventoryRefresh, setInventoryRefresh] = useState<SyncWorker | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!inventoryRefresh) return;
+    if (inventoryRefresh !== worker) {
+      setInventoryRefresh(null);
+      return;
+    }
+    if (
+      screen !== "sell" ||
+      syncing ||
+      locked ||
+      confirmSignOut ||
+      choosingConnection ||
+      syncLock.current
+    )
+      return;
+    setInventoryRefresh(null);
+    void syncNow().catch(() => setError("storageUnavailable"));
+  }, [
+    inventoryRefresh,
+    worker,
+    screen,
+    syncing,
+    locked,
+    confirmSignOut,
+    choosingConnection,
+    syncNow,
+  ]);
   const refreshList = useCallback(async () => {
     if (actionLock.current || locked || syncLock.current) return;
     setRefreshingList(true);
@@ -2134,6 +2166,7 @@ function Till() {
       return (
         <Inventory
           onQuickStockChange={setQuickStockActive}
+          onChanged={() => setInventoryRefresh(worker)}
           onQuickStockOffline={setQuickStockOffline}
           connectionError={connectionError}
           reconnect={() => {
