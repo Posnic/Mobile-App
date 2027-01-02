@@ -8,6 +8,12 @@ import {
   Platform,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+import {
+  isItemScan,
+  itemBarcodeTypes,
+  cameraAlternate,
+  combineScans,
+} from "../domain/scanning";
 import { CameraView } from "expo-camera";
 import * as Crypto from "expo-crypto";
 import { useScanPermission } from "../platform/useScanPermission";
@@ -162,7 +168,16 @@ export function QuickStock({
     setSupplier("");
     setCamera(false);
   }
-  function select(row: Row | null) {
+  function rejectScan() {
+    revision.current++;
+    setCamera(false);
+    setScan("");
+    setChoices([]);
+    setMessage(t("invalidScan"));
+    requestAnimationFrame(() => scanner.current?.focus());
+  }
+  function select(row: Row | null, code = scan) {
+    if (!row && code && !isItemScan(code)) return rejectScan();
     if (
       row &&
       (!row.tracked || row.requiresConfiguration || row.quantity === null)
@@ -178,19 +193,30 @@ export function QuickStock({
     setPrice(row ? String(row.selling) : "");
     setSupplier(row?.supplierId || "");
   }
-  function lookup(code: string) {
+  function lookup(code: string, format?: string) {
     return run(async () => {
       setCamera(false);
+      if (code && !isItemScan(code)) return rejectScan();
       setScan(code);
       setChoices([]);
       if (!code.trim()) return;
       const request = ++revision.current;
-      const result = await stockRequest(() => api.quickLookup(code.trim()));
+      let result = await stockRequest(() => api.quickLookup(code.trim()));
+      const alternate = cameraAlternate(code, format);
+      if (alternate && request === revision.current) {
+        const other = await stockRequest(() => api.quickLookup(alternate));
+        if (!result.rows || !other.rows) throw Error("Check the shop server.");
+        if (other.exact) {
+          result = result.exact
+            ? { ...result, rows: combineScans(result.rows, other.rows) }
+            : other;
+        }
+      }
       if (request !== revision.current) return;
       if (!result.rows) throw Error("Check the shop server.");
       if (!result.rows.length) {
         if (!result.prices) throw Error("Ask a manager to create the item.");
-        select(null);
+        select(null, code);
       } else if (result.rows.length === 1 && result.exact)
         select(result.rows[0]!);
       else setChoices(result.rows);
@@ -384,12 +410,13 @@ export function QuickStock({
             )}
             {camera && (
               <CameraView
-                style={{ height: 220 }}
+                style={{ minHeight: 220, maxHeight: 220 }}
+                barcodeScannerSettings={{ barcodeTypes: itemBarcodeTypes }}
                 onMountError={() => {
                   setCamera(false);
                   setMessage(t("cameraPermission"));
                 }}
-                onBarcodeScanned={(e) => lookup(e.data)}
+                onBarcodeScanned={(e) => lookup(e.data, e.type)}
               />
             )}
             {choices.map((r) => (

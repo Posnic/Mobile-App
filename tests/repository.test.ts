@@ -591,6 +591,33 @@ test("transport failures preserve an unexpired offline grant", async () => {
   assert.equal((await repo.load()).cart.lines.length, 1);
 });
 
+test("UPC and EAN camera aliases are exact, checksum checked and collision safe", async () => {
+  const { repo } = setup();
+  const shop = {
+    ...trainingShop,
+    mode: "live" as const,
+    baseUrl: "http://localhost:5555",
+  };
+  const upc = "012345678905",
+    ean = "0" + upc;
+  const item = { ...trainingItems[0]!, barcode: upc },
+    other = { ...trainingItems[1]!, barcode: ean };
+  await repo.pair(shop, [item]);
+  assert.equal((await repo.scanItem(ean, "ean13")).id, item.id);
+  await assert.rejects(repo.scanItem(ean), /noMatch/);
+  await assert.rejects(repo.scanItem(ean, "code128"), /noMatch/);
+  await repo.refreshCatalogue(shop, [other]);
+  assert.equal((await repo.scanItem(upc, "upc_a")).id, other.id);
+  await repo.refreshCatalogue(shop, [{ ...item, barcodes: [ean] }]);
+  assert.equal((await repo.scanItem(ean, "ean13")).id, item.id);
+  await repo.refreshCatalogue(shop, [item, other]);
+  await assert.rejects(repo.scanItem(ean, "ean13"), /multipleMatches/);
+  assert.equal((await repo.scanItem(ean)).id, other.id);
+  await repo.refreshCatalogue(shop, [{ ...item, barcode: "012345678906" }]);
+  await assert.rejects(repo.scanItem("0012345678906", "ean13"), /noMatch/);
+  assert.equal((await repo.load()).cart.lines.length, 0);
+});
+
 test("scanner writes use the offline catalogue and the same current selling ACL", async () => {
   const { repo, storage } = setup();
   await repo.startTraining();

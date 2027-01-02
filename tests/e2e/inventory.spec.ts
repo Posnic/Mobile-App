@@ -1,3 +1,4 @@
+import { installRetailVideo, labels } from "./retailVideo";
 import { test, expect, type Page } from "@playwright/test";
 const product = {
   id: "a".repeat(24),
@@ -976,3 +977,102 @@ for (const scenario of [
     expect(writes).toHaveLength(1);
   });
 }
+
+for (const mode of ["Quick Stock", "Find stock"])
+  test(
+    mode + " looks up both camera encodings without creating a second item",
+    async ({ page, context }) => {
+      const upc = labels[0]!,
+        item = {
+          ...product,
+          barcode: upc.barcode,
+          selling: 10,
+          cost: 5,
+          requiresConfiguration: false,
+        };
+      const scope = {
+        shopId: shop.id,
+        branchId: shop.branchId,
+        staffId: shop.staffId,
+      };
+      const seen: string[] = [];
+      let writes = 0;
+      await page.route("http://192.168.50.4:5555/api/**", async (route) => {
+        const url = new URL(route.request().url());
+        let json: unknown = { token: "test-token" };
+        if (url.pathname.includes("runtime-info"))
+          json = {
+            edition: "community",
+            apiSchema: 1,
+            features: { mobilePosV1: true },
+          };
+        else if (url.pathname.includes("bootstrap"))
+          json = {
+            shop: {
+              ...shop,
+              permissions: { ...shop.permissions, quickStock: true },
+            },
+            items: [item],
+          };
+        else if (url.pathname.includes("/inventory/")) {
+          if (route.request().method() !== "GET") {
+            writes++;
+            return route.abort();
+          }
+          const quick = url.pathname.endsWith("quick-stock"),
+            q = url.searchParams.get(quick ? "q" : "barcode");
+          if (q) seen.push(q);
+          const match = q === item.barcode,
+            rows = match ? [item] : [];
+          json = quick
+            ? {
+                scope,
+                branch: "Main",
+                digits: 2,
+                prices: true,
+                ...(q
+                  ? { exact: match, rows }
+                  : { options: { suppliers: [] } }),
+              }
+            : {
+                ...scope,
+                rows,
+                asOf: new Date().toISOString(),
+                permissions: { read: true, write: true, approvalActions: [] },
+                next: null,
+              };
+        }
+        await route.fulfill({ json });
+      });
+      await context.grantPermissions(["camera"]);
+      await login(page);
+      await installRetailVideo(page, upc.rows);
+      await page.getByRole("button", { name: mode, exact: true }).click();
+      await page
+        .getByRole("button", { name: "Scan item barcode", exact: true })
+        .click();
+      await page.waitForFunction(
+        () => (document.querySelector("video")?.currentTime ?? 0) > 0.6,
+      );
+      expect(seen).toEqual([]);
+      await page.evaluate(() => {
+        document.body.dataset.showBarcode = "1";
+      });
+      await expect(page.locator("video")).toHaveCount(0, { timeout: 15000 });
+      await expect
+        .poll(() => seen.slice().sort())
+        .toEqual(["0" + upc.barcode, upc.barcode]);
+      await expect(
+        page.getByText(item.name, { exact: false }).first(),
+      ).toBeVisible();
+      if (mode === "Quick Stock")
+        await expect(
+          page.getByPlaceholder("Quantity", { exact: true }),
+        ).toBeFocused();
+      expect(writes).toBe(0);
+      if (process.env.QS_EVIDENCE)
+        await page.screenshot({
+          path: process.env.QS_EVIDENCE + "/" + mode.replace(" ", "-") + ".png",
+        });
+    },
+  );
