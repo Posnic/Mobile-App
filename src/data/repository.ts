@@ -1295,10 +1295,55 @@ export class Repository {
       ]);
     });
   }
-  async acknowledge(id: string, serverId: string) {
+  // Two workers can finish the same upload in either order. Only the
+  // still-pending attempt may change the receipt or its retry record.
+  private async pendingAttempt(id: string, attempt?: Outbox) {
+    const current = await this.store.get<Outbox>("outbox:" + id);
+    if (
+      !current ||
+      current.state !== "pending" ||
+      current.id !== id ||
+      current.saleId !== id ||
+      (attempt &&
+        (attempt.id !== id ||
+          attempt.saleId !== id ||
+          attempt.state !== "pending" ||
+          attempt.attempts !== current.attempts ||
+          attempt.shopId !== current.shopId ||
+          attempt.branchId !== current.branchId ||
+          attempt.authority !== current.authority))
+    )
+      return;
+    return current;
+  }
+  async pendingUpload(entry: Outbox) {
     return this.serial(async () => {
+      if (!(await this.pendingAttempt(entry.id, entry))) return;
+      const sale = await this.store.get<Sale>("sale:" + entry.saleId);
+      if (
+        sale?.sync === "pending" &&
+        !sale.training &&
+        sale.id === entry.saleId &&
+        sale.shopId === entry.shopId &&
+        sale.branchId === entry.branchId
+      )
+        return sale;
+    });
+  }
+  async acknowledge(id: string, serverId: string, attempt?: Outbox) {
+    return this.serial(async () => {
+      const current = await this.pendingAttempt(id, attempt);
+      if (!current) return;
       const sale = await this.store.get<Sale>("sale:" + id);
-      if (!sale) return;
+      if (
+        !sale ||
+        sale.sync !== "pending" ||
+        sale.id !== id ||
+        sale.shopId !== current.shopId ||
+        sale.branchId !== current.branchId
+      )
+        return;
+      if (!serverId.trim()) throw Error("savedLocally");
       await this.store.batch([
         { key: "sale:" + id, value: { ...sale, sync: "synced", serverId } },
         { key: "outbox:" + id, value: null },
@@ -1351,12 +1396,14 @@ export class Repository {
   }
   async retry(entry: Outbox, message: string, review = false) {
     return this.serial(async () => {
-      const attempts = entry.attempts + 1;
+      const current = await this.pendingAttempt(entry.id, entry);
+      if (!current) return false;
+      const attempts = current.attempts + 1;
       const changes: Change[] = [
         {
           key: "outbox:" + entry.id,
           value: {
-            ...entry,
+            ...current,
             attempts,
             error: message,
             state: review ? "review" : "pending",
@@ -1367,13 +1414,19 @@ export class Repository {
       ];
       if (review) {
         const sale = await this.store.get<Sale>("sale:" + entry.saleId);
-        if (sale)
+        if (
+          sale?.sync === "pending" &&
+          sale.id === current.saleId &&
+          sale.shopId === current.shopId &&
+          sale.branchId === current.branchId
+        )
           changes.push({
             key: "sale:" + sale.id,
             value: { ...sale, sync: "review" },
           });
       }
       await this.store.batch(changes);
+      return true;
     });
   }
 }
