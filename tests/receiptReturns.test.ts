@@ -32,6 +32,24 @@ test("unknown refund outcomes stay visible without storing review details", () =
   assert.equal(history.parse({ returnIds: [""] }).returnIds, undefined);
 });
 
+test("invalid references without amounts still require a till check", () => {
+  const sale = { method: "cash", total: 2100, returnJournal: "a".repeat(64) };
+  for (const ids of [[ref, ref], ["bad"], null, "bad", [ref, ""]]) {
+    const receipt = checkedHistory({
+      ...sale,
+      pendingRefund: false,
+      returnIds: linkedReturnIds.parse(ids),
+    });
+    assert.equal(receipt.pendingRefund, true);
+    assert.equal(receipt.returnJournal, undefined);
+    assert.equal(receipt.returnIds, undefined);
+    assert.equal(cashPreviewLimit(receipt), 0);
+    assert.equal(cashStatusRequest(receipt), null);
+  }
+  assert.equal(linkedReturnIds.parse(undefined), undefined);
+  assert.deepEqual(linkedReturnIds.parse([]), []);
+});
+
 test("an incomplete cash history cannot appear clear for another payment", () => {
   const fresh = {
     method: "cash",
