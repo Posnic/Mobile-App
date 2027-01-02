@@ -1105,7 +1105,7 @@ export class Repository {
           windowMs > 60000 ||
           !(elapsed >= 0 && active >= 0 && Math.max(elapsed, active) < windowMs)
         )
-          throw new Error("cashAtTill");
+          throw new Error("paymentReview");
         sale.cashDecision = approval.decision;
       }
       const writes: Change[] = [

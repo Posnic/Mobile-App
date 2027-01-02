@@ -1267,7 +1267,7 @@ test("cash approval cannot outlive its server window while the catalogue is stil
     validForMs = window;
     await assert.rejects(
       repo.checkout(cart.id, { method: "cash", received: 5000, change: 0 }),
-      /cashAtTill/,
+      /paymentReview/,
     );
     assert.deepEqual(storage.records, initial);
   }
